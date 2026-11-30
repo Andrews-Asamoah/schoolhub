@@ -86,6 +86,8 @@ function LoginPage() {
     return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : null;
   });
   const finishSignIn = useCallback((user: { role?: string | null; mustChangePassword?: boolean | null } | undefined) => {
+    // Session refresh can remount the sign-in screen while navigation is still settling.
+    if (window.location.pathname.replace(/\/+$/, "") !== "/login") return;
     if (user?.mustChangePassword) {
       return navigate({ to: "/change-password", replace: true });
     }

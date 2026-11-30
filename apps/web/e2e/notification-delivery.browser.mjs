@@ -25,6 +25,7 @@ try{for(const role of ['owner','admin','guardian'])for(const viewport of [{width
   if(path.endsWith('/schools/roles'))return route.fulfill({json:{primaryRole:role,roles:[role]}});
   if(path.endsWith('/schools/academic-context'))return route.fulfill({json:null});
   if(path.includes('/schools/public/')||path.endsWith('/schools/current'))return route.fulfill({json:school});
+  if(path.endsWith('/sync/devices'))return route.fulfill({json:{items:[],total:0,page:1,limit:10}});
   if(path.endsWith('/delivery/preferences'))return route.fulfill({json:preferences});
   if(path.endsWith('/delivery/settings'))return route.fulfill({json:settings});
   if(path.endsWith('/delivery/history')||path.endsWith('/delivery/school-history'))return route.fulfill({json:{items:[delivery],total:1,page:1,limit:25}});
@@ -32,7 +33,8 @@ try{for(const role of ['owner','admin','guardian'])for(const viewport of [{width
   if(path.endsWith('/notifications'))return route.fulfill({json:{items:[],unreadCount:0}});
   return route.fulfill({json:[]});
  });
- await page.goto(base+'/notifications?school=test-school');await page.getByRole('heading',{name:'Email & SMS preferences',exact:true}).waitFor();
+ const notificationPage=base+(role==='guardian'?'/notifications':'/settings')+'?school=test-school';
+ await page.goto(notificationPage);await page.getByRole('heading',{name:'Email & SMS preferences',exact:true}).waitFor();
  await page.getByLabel('Email me school alerts',{exact:true}).check();await page.getByLabel('Text me school alerts',{exact:true}).check();await page.getByRole('button',{name:'Save my delivery preferences',exact:true}).click();await page.getByText('Delivery preferences saved.',{exact:true}).waitFor();
  assert.deepEqual(writes.find(item=>item.path.endsWith('/preferences')).body,{emailEnabled:true,smsEnabled:true});
  if(role!=='owner'){
@@ -43,7 +45,7 @@ try{for(const role of ['owner','admin','guardian'])for(const viewport of [{width
   assert.equal(await verify.isEnabled(),true);
   await verify.click();await panel.getByRole('status').filter({hasText:'Verification email requested.'}).waitFor();
   const requests=writes.filter(item=>item.path.endsWith('/auth/send-verification-email'));assert.equal(requests.length,2);
-  assert.equal(requests[1].body.email,session.user.email);assert.equal(requests[1].body.callbackURL,base+'/notifications?school=test-school');
+  assert.equal(requests[1].body.email,session.user.email);assert.equal(requests[1].body.callbackURL,notificationPage);
   await page.getByRole('button',{name:'Check email verification status',exact:true}).click();
   await panel.getByRole('alert').filter({hasText:'Your email is not verified yet.'}).waitFor();
   session.user.emailVerified=true;

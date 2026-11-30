@@ -300,7 +300,12 @@ function WorkspaceContent({ pageId }: { pageId: string }) {
           {pageId === "inventory" && <InventoryManagementWorkspace />}
           {pageId === "documents" && <DocumentsWorkspace />}
           {pageId === "messages" && <MessagesWorkspace />}
-          {pageId === "notifications" && <NotificationsHistoryWorkspace />}
+          {pageId === "notifications" && (
+            <>
+              <NotificationsHistoryWorkspace />
+              {activeRole !== "owner" && activeRole !== "admin" && <NotificationDeliveryWorkspace />}
+            </>
+          )}
           {pageId === "timetable" && (
             activeRole === "student" ? <StudentPortalWorkspace page="timetable" /> : <TimetableWorkspace />
           )}

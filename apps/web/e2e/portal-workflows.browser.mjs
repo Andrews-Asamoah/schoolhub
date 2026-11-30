@@ -46,7 +46,7 @@ try{for(const role of ['teacher','headteacher','admin','student','guardian'])for
   await page.locator('#password').fill('BrowserTest123!');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await page.waitForURL(url=>url.pathname==='/guardian-fees'&&url.searchParams.get('school')==='test-school');
-  await page.getByRole('combobox').getByText('Ama Mensah',{exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Child',exact:true}).filter({hasText:'Ama Mensah'}).waitFor();
   await page.goto(handoff);
   await page.waitForURL(url=>url.pathname==='/guardian-fees'&&url.searchParams.get('school')==='test-school');
   await page.goto(base+'/login?school=test-school&continue=https%3A%2F%2Funtrusted.example');
@@ -58,8 +58,8 @@ try{for(const role of ['teacher','headteacher','admin','student','guardian'])for
   await page.getByText('Ama Mensah',{exact:true}).waitFor();
   await page.goto(base+'/guardian-attendance');
   await page.getByRole('combobox',{name:'Child',exact:true}).click();await page.getByRole('option',{name:'Kofi Mensah',exact:true}).click();
-  await page.goto(base+'/guardian-timetable');await page.getByRole('combobox',{name:'Child',exact:true}).getByText('Kofi Mensah',{exact:true}).waitFor();
-  await page.goto(base+'/guardian-fees');await page.getByRole('combobox').getByText('Kofi Mensah',{exact:true}).waitFor();
+  await page.goto(base+'/guardian-timetable');await page.getByRole('combobox',{name:'Child',exact:true}).filter({hasText:'Kofi Mensah'}).waitFor();
+  await page.goto(base+'/guardian-fees');await page.getByRole('combobox',{name:'Child',exact:true}).filter({hasText:'Kofi Mensah'}).waitFor();
   await page.goto(base+'/guardian-reports');await page.getByLabel('Report child',{exact:true}).selectOption('ward-1');assert.equal(await page.getByLabel('Report child',{exact:true}).inputValue(),'ward-1');
   assert.equal(calls.includes('/api/dashboard/analytics'),false);
  }else{
