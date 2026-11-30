@@ -44,7 +44,7 @@ export class PrivateStorageService {
   }
 
   assertOwned(schoolId: string, key: string) {
-    if (!key.startsWith(`schools/${schoolId}/`) || key.includes("..") || key.includes("\\") || [...key].some(character => character.charCodeAt(0) < 32)) {
+    if (!key.startsWith(`schools/${schoolId}/`) || key.includes("..") || key.includes("\\") || key.split("").some(character => character.charCodeAt(0) < 32)) {
       throw new NotFoundException("File not found.");
     }
   }

@@ -37,6 +37,12 @@ The status should report that the database is up to date and the diff should be 
 
 If an ordinary update unexpectedly asks for a migration name, cancel with Ctrl+C and inspect the diff before creating anything. Do not reset the database, delete migration history, or mark migrations as applied to dismiss the prompt. If you already created a local migration, review its SQL and `git status` before proceeding; an applied migration must not simply be deleted. CI checks the migrated database against the schema to catch this mismatch before merge.
 
+## Formatting in VS Code
+
+Install the recommended **Prettier - Code formatter** extension when VS Code prompts, or run `code --install-extension esbenp.prettier-vscode`. Open the repository root in VS Code to use the workspace's format-on-save settings.
+
+From the repository root, format a file with `pnpm exec prettier --write path/to/file.ts`. Use `--check` in place of `--write` to check a file without editing it.
+
 ## Checks
 
 ```bash
@@ -45,6 +51,8 @@ pnpm --filter @schoolhub/api lint
 pnpm --filter @schoolhub/api test       # database tests need TEST_DATABASE_URL, see apps/api/TESTING.md
 pnpm --filter @schoolhub/web test
 pnpm --filter @schoolhub/web lint:theme
+pnpm --filter @schoolhub/mobile lint
+pnpm --filter @schoolhub/mobile format:check
 ```
 
 ## Configuration

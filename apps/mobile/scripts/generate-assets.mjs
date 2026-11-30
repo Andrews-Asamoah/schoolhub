@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -67,4 +68,7 @@ for (const [index, size] of sizes.entries()) {
   directory.writeUInt32LE(offset, entry + 12);
   offset += frames[index].length;
 }
-await writeFile(new URL("icon.ico", desktopIcons), Buffer.concat([directory, ...frames]));
+await writeFile(
+  new URL("icon.ico", desktopIcons),
+  Buffer.concat([directory, ...frames]),
+);

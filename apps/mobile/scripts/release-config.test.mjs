@@ -16,8 +16,8 @@ test("preview and production builds require a bare HTTPS API origin", (t) => {
       ["EAS_BUILD_PROFILE", oldProfile],
       ["EXPO_PUBLIC_API_URL", oldOrigin],
     ]) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+      if (value === undefined) delete process.env.EXPO_PUBLIC_PORTAL_ORIGIN;
+      else process.env.EXPO_PUBLIC_PORTAL_ORIGIN = value;
     }
   });
 
@@ -76,11 +76,10 @@ test("Android push config accepts an EAS file variable without replacing package
 });
 
 test("portal configuration scopes HTTPS recovery links and preserves Expo settings", (t) => {
-  const key = "EXPO_PUBLIC_PORTAL_ORIGIN";
-  const prior = process.env[key];
+  const prior = process.env.EXPO_PUBLIC_PORTAL_ORIGIN;
   t.after(() => {
-    if (prior === undefined) delete process.env[key];
-    else process.env[key] = prior;
+    if (prior === undefined) delete process.env.EXPO_PUBLIC_PORTAL_ORIGIN;
+    else process.env.EXPO_PUBLIC_PORTAL_ORIGIN = prior;
   });
 
   for (const invalid of [
@@ -90,11 +89,11 @@ test("portal configuration scopes HTTPS recovery links and preserves Expo settin
     "https://example.test@app.schoolhub.example",
     "https://app.schoolhub.example?redirect=1",
   ]) {
-    process.env[key] = invalid;
+    process.env.EXPO_PUBLIC_PORTAL_ORIGIN = invalid;
     assert.throws(() => configure(input), /EXPO_PUBLIC_PORTAL_ORIGIN/);
   }
 
-  process.env[key] = "https://app.schoolhub.example/";
+  process.env.EXPO_PUBLIC_PORTAL_ORIGIN = "https://app.schoolhub.example/";
   const config = configure({
     config: {
       android: { package: "com.schoolhub.mobile" },

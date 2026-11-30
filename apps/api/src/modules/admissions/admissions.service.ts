@@ -546,7 +546,7 @@ export class AdmissionsService {
         }
         this.assertFeeSettled(app, "recording the exam score");
         if (input.score > Number(app.cycle.examMaxScore)) {
-          throw new BadRequestException(`The score cannot be above ${app.cycle.examMaxScore}.`);
+          throw new BadRequestException(`The score cannot be above ${String(app.cycle.examMaxScore)}.`);
         }
         examScore = input.score;
       }
@@ -581,7 +581,7 @@ export class AdmissionsService {
   private assertFeeSettled(app: { feeStatus: string; feeDue: Prisma.Decimal }, doing: string) {
     if (app.feeStatus === "PENDING") {
       throw new ConflictException(
-        `The admission fee of ${app.feeDue} is still unpaid. Receive the cash fee or record an exemption before ${doing}.`,
+        `The admission fee of ${String(app.feeDue)} is still unpaid. Receive the cash fee or record an exemption before ${doing}.`,
       );
     }
   }
@@ -593,7 +593,7 @@ export class AdmissionsService {
       throw new ConflictException("Schedule the entrance exam before recording a score.");
     }
     if (input.score > Number(app.cycle.examMaxScore)) {
-      throw new BadRequestException(`The score cannot be above ${app.cycle.examMaxScore}.`);
+      throw new BadRequestException(`The score cannot be above ${String(app.cycle.examMaxScore)}.`);
     }
     return this.prisma.client.application.update({
       where: { id },
@@ -620,7 +620,7 @@ export class AdmissionsService {
           throw new BadRequestException(
             score === null
               ? "Record the entrance exam score before accepting, or override with a reason."
-              : `The score (${score}) is below the pass mark (${app.cycle.passMark}). Waitlist or reject, or override with a reason.`,
+              : `The score (${score}) is below the pass mark (${String(app.cycle.passMark)}). Waitlist or reject, or override with a reason.`,
           );
         }
         if (app.cycleClass.seats !== null) {

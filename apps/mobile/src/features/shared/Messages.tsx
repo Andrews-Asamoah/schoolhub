@@ -258,8 +258,14 @@ export default function MessagesScreen() {
 
 function sentRecipientLabel(message: SchoolMessage, fallback: string) {
   const count = message._count?.recipients ?? message.recipients.length;
-  if (count > message.recipients.length) return `${count.toLocaleString()} recipients`;
-  return message.recipients.map((item) => item.recipient?.name).filter(Boolean).join(", ") || fallback;
+  if (count > message.recipients.length)
+    return `${count.toLocaleString()} recipients`;
+  return (
+    message.recipients
+      .map((item) => item.recipient?.name)
+      .filter(Boolean)
+      .join(", ") || fallback
+  );
 }
 
 function MessageRow({

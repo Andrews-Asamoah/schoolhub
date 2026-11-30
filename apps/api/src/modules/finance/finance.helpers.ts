@@ -39,7 +39,8 @@ export function isIdempotencyRace(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const err = error as { code?: unknown; meta?: { target?: unknown }; message?: unknown };
   if (err.code !== "P2002") return false;
-  const target = Array.isArray(err.meta?.target) ? err.meta!.target.join(",") : String(err.meta?.target ?? "");
+  const metaTarget = err.meta?.target;
+  const target = Array.isArray(metaTarget) ? metaTarget.join(",") : typeof metaTarget === "string" ? metaTarget : "";
   const message = typeof err.message === "string" ? err.message : "";
   return /idempotencyKey/i.test(target) || /idempotencyKey/i.test(message);
 }
