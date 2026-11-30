@@ -150,6 +150,8 @@ model SupportTicket {
   @@index([submittedById])
   @@index([schoolId])
   @@index([status])
+  @@index([schoolId, isInternal, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([updatedAt(sort: Desc), id(sort: Desc)])
   @@map("support_tickets")
 }
 

@@ -1138,6 +1138,14 @@ const pageQuery = z.coerce.number().int().min(1).max(100000).default(1);
 const limitQuery = z.coerce.number().int().min(1).max(100).default(20);
 const searchQuery = z.string().trim().max(100).optional();
 
+export const supportTicketListQuerySchema = z.object({
+  page: pageQuery,
+  limit: limitQuery,
+  q: searchQuery,
+  status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]).optional(),
+});
+export type SupportTicketListQuery = z.infer<typeof supportTicketListQuerySchema>;
+
 export const superAdminSchoolsQuerySchema = z.object({
   page: pageQuery,
   limit: limitQuery,

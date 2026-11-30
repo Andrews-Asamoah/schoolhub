@@ -5,14 +5,17 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
   createSupportTicketSchema,
   supportTicketReplySchema,
   updateSupportTicketSchema,
+  supportTicketListQuerySchema,
   type CreateSupportTicketInput,
   type SupportTicketReplyInput,
+  type SupportTicketListQuery,
   type UpdateSupportTicketInput,
 } from "@schoolhub/shared";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
@@ -37,8 +40,11 @@ export class SupportController {
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
   @Roles("owner", "admin")
-  listSchoolTickets(@CurrentSchool() school: School) {
-    return this.supportService.listSchoolTickets(school.id);
+  listSchoolTickets(
+    @CurrentSchool() school: School,
+    @Query(new ZodValidationPipe(supportTicketListQuerySchema)) query: SupportTicketListQuery,
+  ) {
+    return this.supportService.listSchoolTickets(school.id, query);
   }
 
   @Post("tickets")
@@ -105,8 +111,10 @@ export class SupportController {
 
   @Get("platform/tickets")
   @UseGuards(SuperAdminGuard)
-  listPlatformTickets() {
-    return this.supportService.listPlatformTickets();
+  listPlatformTickets(
+    @Query(new ZodValidationPipe(supportTicketListQuerySchema)) query: SupportTicketListQuery,
+  ) {
+    return this.supportService.listPlatformTickets(query);
   }
 
   @Get("platform/tickets/:ticketId")

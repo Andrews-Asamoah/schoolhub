@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Building2,
@@ -21,6 +21,9 @@ import {
   ReplyForm,
 } from "@/components/support/ticket-forms";
 import { apiFetch } from "@/lib/api";
+import { FilterChips } from "@/components/superadmin/filter-chips";
+import { SearchInput } from "@/components/superadmin/search-input";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -28,7 +31,6 @@ type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 interface TicketSummary {
   id: string;
   subject: string;
-  description: string;
   status: TicketStatus;
   priority: TicketPriority;
   category: string | null;
@@ -39,7 +41,14 @@ interface TicketSummary {
   _count: { replies: number };
 }
 
+interface TicketListResponse {
+  data: TicketSummary[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+  counts: { all: number; needsAttention: number; resolved: number };
+}
+
 interface TicketDetail extends TicketSummary {
+  description: string;
   replies: {
     id: string;
     message: string;
@@ -53,6 +62,7 @@ interface TicketWorkspaceProps {
 }
 
 const SUPPORT_REFRESH_INTERVAL_MS = 30_000;
+const EMPTY_TICKETS: TicketSummary[] = [];
 
 const statusLabels: Record<TicketStatus, string> = {
   OPEN: "Open",
@@ -100,20 +110,28 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showComposer, setShowComposer] = useState(false);
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<TicketStatus | "ALL">("ALL");
+  const [search, setSearch] = useState("");
+  const q = useDebouncedValue(search.trim());
   const basePath =
     mode === "platform" ? "/support/platform/tickets" : "/support/tickets";
   const listKey = ["support", mode, "tickets"] as const;
   const detailKey = ["support", mode, "ticket", selectedId] as const;
+  const params = new URLSearchParams({ page: String(page), limit: "20" });
+  if (status !== "ALL") params.set("status", status);
+  if (q) params.set("q", q);
 
   const ticketsQuery = useQuery({
-    queryKey: listKey,
-    queryFn: () => apiFetch<TicketSummary[]>(basePath),
+    queryKey: [...listKey, params.toString()],
+    queryFn: () => apiFetch<TicketListResponse>(`${basePath}?${params.toString()}`),
     staleTime: 10_000,
     refetchInterval: SUPPORT_REFRESH_INTERVAL_MS,
     refetchOnWindowFocus: true,
+    placeholderData: keepPreviousData,
     retry: false,
   });
-  const tickets = ticketsQuery.data ?? [];
+  const tickets = ticketsQuery.data?.data ?? EMPTY_TICKETS;
 
   useEffect(() => {
     if (!selectedId && tickets.length) setSelectedId(tickets[0]!.id);
@@ -122,6 +140,13 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
       setSelectedId(tickets[0]!.id);
     }
   }, [selectedId, tickets]);
+
+  useEffect(() => {
+    const totalPages = ticketsQuery.data?.meta.totalPages;
+    if (!ticketsQuery.isPlaceholderData && totalPages !== undefined && page > Math.max(totalPages, 1)) {
+      setPage(Math.max(totalPages, 1));
+    }
+  }, [page, ticketsQuery.data?.meta.totalPages, ticketsQuery.isPlaceholderData]);
 
   const detailQuery = useQuery({
     queryKey: detailKey,
@@ -154,6 +179,9 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
       }),
     onSuccess: async (created) => {
       setSelectedId(created.id);
+      setPage(1);
+      setStatus("ALL");
+      setSearch("");
       setShowComposer(false);
       await queryClient.invalidateQueries({ queryKey: listKey });
     },
@@ -182,9 +210,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
     onSuccess: refreshTickets,
   });
 
-  const openCount = tickets.filter(
-    ({ status }) => status === "OPEN" || status === "IN_PROGRESS",
-  ).length;
+  const counts = ticketsQuery.data?.counts;
 
   return (
     <div className="support-workspace space-y-6">
@@ -228,11 +254,11 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryCard label="All requests" value={tickets.length} icon={Ticket} />
-        <SummaryCard label="Needs attention" value={openCount} icon={CircleDashed} />
+        <SummaryCard label="All requests" value={counts?.all ?? 0} icon={Ticket} />
+        <SummaryCard label="Needs attention" value={counts?.needsAttention ?? 0} icon={CircleDashed} />
         <SummaryCard
           label="Resolved"
-          value={tickets.filter(({ status }) => status === "RESOLVED" || status === "CLOSED").length}
+          value={counts?.resolved ?? 0}
           icon={Check}
         />
       </div>
@@ -251,7 +277,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
           <div className="support-inbox-header flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div>
               <h2 className="support-text-primary text-sm font-semibold">Request inbox</h2>
-              <p className="support-text-muted mt-0.5 text-[11px]">{tickets.length} conversations</p>
+              <p className="support-text-muted mt-0.5 text-[11px]">{ticketsQuery.data?.meta.total ?? 0} matching conversations</p>
             </div>
             <button
               type="button"
@@ -263,6 +289,21 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
               <RefreshCw className={`size-4 ${ticketsQuery.isFetching ? "animate-spin" : ""}`} />
             </button>
           </div>
+          <div className="space-y-3 border-b border-border/60 p-3">
+            <SearchInput label="Search support tickets" placeholder="Search subject, details, requester…" value={search} onChange={(value) => { setSearch(value); setPage(1); }} />
+            <FilterChips
+              label="Filter support tickets by status"
+              value={status}
+              onChange={(value) => { setStatus(value); setPage(1); }}
+              options={[
+                { value: "ALL", label: "All" },
+                { value: "OPEN", label: "Open" },
+                { value: "IN_PROGRESS", label: "In progress" },
+                { value: "RESOLVED", label: "Resolved" },
+                { value: "CLOSED", label: "Closed" },
+              ]}
+            />
+          </div>
           {ticketsQuery.isPending ? (
             <div className="support-text-muted p-6 text-sm">Loading requests…</div>
           ) : ticketsQuery.error ? (
@@ -270,9 +311,9 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
           ) : !tickets.length ? (
             <div className="px-5 py-12 text-center">
               <LifeBuoy className="support-text-soft mx-auto mb-3 size-8" />
-              <p className="support-text-primary text-sm font-semibold">No requests yet</p>
+              <p className="support-text-primary text-sm font-semibold">{q || status !== "ALL" ? "No matching requests" : "No requests yet"}</p>
               <p className="support-text-muted mt-1 text-xs">
-                {mode === "school" ? "Create a request and the support team will respond here." : "School requests will appear here."}
+                {q || status !== "ALL" ? "Try changing the search or status filter." : mode === "school" ? "Create a request and the support team will respond here." : "School requests will appear here."}
               </p>
             </div>
           ) : (
@@ -310,6 +351,15 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
                 </button>
               ))}
             </div>
+          )}
+          {ticketsQuery.data?.meta && ticketsQuery.data.meta.totalPages > 1 && (
+            <nav aria-label="Support ticket pages" className="flex items-center justify-between gap-2 border-t border-border/60 p-3">
+              <span className="support-text-muted text-[11px]">Page {page} of {ticketsQuery.data.meta.totalPages}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={page <= 1 || ticketsQuery.isFetching} onClick={() => setPage((current) => current - 1)} className="support-refresh-button rounded-lg border border-border px-2.5 py-1.5 text-xs disabled:opacity-50">Previous</button>
+                <button type="button" disabled={page >= ticketsQuery.data.meta.totalPages || ticketsQuery.isFetching} onClick={() => setPage((current) => current + 1)} className="support-refresh-button rounded-lg border border-border px-2.5 py-1.5 text-xs disabled:opacity-50">Next</button>
+              </div>
+            </nav>
           )}
         </aside>
 

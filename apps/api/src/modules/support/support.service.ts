@@ -7,6 +7,7 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import type {
   CreateSupportTicketInput,
   SupportTicketReplyInput,
+  SupportTicketListQuery,
   UpdateSupportTicketInput,
 } from "@schoolhub/shared";
 
@@ -14,42 +15,70 @@ import type {
 export class SupportService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listSchoolTickets(schoolId: string) {
-    return this.prisma.client.supportTicket.findMany({
-      where: { schoolId, isInternal: false },
-      orderBy: { updatedAt: "desc" },
-      take: 100,
-      select: {
-        id: true,
-        subject: true,
-        status: true,
-        priority: true,
-        category: true,
-        createdAt: true,
-        updatedAt: true,
-        submittedBy: { select: { id: true, name: true, email: true } },
-        _count: { select: { replies: true } },
-      },
-    });
+  listSchoolTickets(schoolId: string, query: SupportTicketListQuery) {
+    return this.listTickets({ schoolId, isInternal: false }, query, false);
   }
 
-  listPlatformTickets() {
-    return this.prisma.client.supportTicket.findMany({
-      orderBy: { updatedAt: "desc" },
-      take: 200,
-      select: {
-        id: true,
-        subject: true,
-        status: true,
-        priority: true,
-        category: true,
-        createdAt: true,
-        updatedAt: true,
-        school: { select: { id: true, name: true, code: true } },
-        submittedBy: { select: { id: true, name: true, email: true } },
-        _count: { select: { replies: true } },
+  listPlatformTickets(query: SupportTicketListQuery) {
+    return this.listTickets({}, query, true);
+  }
+
+  private async listTickets(
+    scope: { schoolId?: string; isInternal?: boolean },
+    query: SupportTicketListQuery,
+    includeSchool: boolean,
+  ) {
+    const { page, limit, status, q } = query;
+    const where = {
+      ...scope,
+      ...(status ? { status } : {}),
+      ...(q ? {
+        OR: [
+          { subject: { contains: q, mode: "insensitive" as const } },
+          { description: { contains: q, mode: "insensitive" as const } },
+          { category: { contains: q, mode: "insensitive" as const } },
+          { submittedBy: { name: { contains: q, mode: "insensitive" as const } } },
+          ...(includeSchool ? [{ school: { name: { contains: q, mode: "insensitive" as const } } }] : []),
+        ],
+      } : {}),
+    };
+    const [data, total, statuses] = await Promise.all([
+      this.prisma.client.supportTicket.findMany({
+        where,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          subject: true,
+          status: true,
+          priority: true,
+          category: true,
+          createdAt: true,
+          updatedAt: true,
+          ...(includeSchool ? { school: { select: { id: true, name: true, code: true } } } : {}),
+          submittedBy: { select: { id: true, name: true, email: true } },
+          _count: { select: { replies: true } },
+        },
+      }),
+      this.prisma.client.supportTicket.count({ where }),
+      this.prisma.client.supportTicket.groupBy({
+        by: ["status"],
+        where: scope,
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = Object.fromEntries(statuses.map(({ status: value, _count }) => [value, _count._all]));
+    const totalPages = Math.ceil(total / limit);
+    return {
+      data,
+      meta: { total, page, limit, totalPages },
+      counts: {
+        all: Object.values(counts).reduce((sum, count) => sum + count, 0),
+        needsAttention: (counts.OPEN ?? 0) + (counts.IN_PROGRESS ?? 0),
+        resolved: (counts.RESOLVED ?? 0) + (counts.CLOSED ?? 0),
       },
-    });
+    };
   }
 
   async getSchoolTicket(schoolId: string, ticketId: string) {
