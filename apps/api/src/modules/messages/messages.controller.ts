@@ -58,7 +58,7 @@ export class MessagesController {
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
     @CurrentSchoolRole() role: string | undefined,
-    @Body() body: { recipientIds?: unknown; subject?: unknown; body?: unknown },
+    @Body() body: { recipientIds?: unknown; subject?: unknown; body?: unknown; bodyHtml?: unknown },
   ) {
     return this.messages.send(school, user, role ?? "", body);
   }
