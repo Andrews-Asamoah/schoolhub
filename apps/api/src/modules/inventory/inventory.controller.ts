@@ -52,8 +52,9 @@ export class InventoryController {
     @Query("to") toDate?: string,
     @Query("itemId") itemId?: string,
     @Query("type") transactionType?: string,
+    @Query("cursor") cursor?: string,
   ) {
-    return this.inventoryService.listTransactions(school.id, fromDate, toDate, itemId, transactionType);
+    return this.inventoryService.listTransactions(school.id, fromDate, toDate, itemId, transactionType, cursor);
   }
 
   @Post("items")

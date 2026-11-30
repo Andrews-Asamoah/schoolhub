@@ -234,6 +234,10 @@
     color: var(--foreground);
   }
 
+  a[href] {
+    cursor: pointer;
+  }
+
   /* Native form controls inherit the selected app theme, not the OS theme.
      Component utility classes can still override these base-layer defaults. */
   input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"])),

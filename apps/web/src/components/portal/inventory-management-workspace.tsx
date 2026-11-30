@@ -2,7 +2,7 @@ import { toast } from "@/components/ui/toaster";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, History, LoaderCircle, Package, Pencil, Plus, Search, Warehouse } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { PortalModal } from "@/components/portal/portal-modal";
@@ -20,7 +20,6 @@ interface InventoryItem {
   unit?: string | null;
   minQuantity: number;
   updatedAt: string;
-  transactions?: InventoryMovement[];
 }
 interface InventoryCategory {
   id: string;
@@ -113,27 +112,30 @@ export function InventoryManagementWorkspace() {
   });
   const itemList = itemsQuery.data ?? [];
   const inventoryCategories = categoriesQuery.data ?? [];
-  const transactionQuery = useQuery({
+  const transactionQuery = useInfiniteQuery({
     queryKey:["inventory","transactions",fromDate,toDate,movementItemId,movementType],
-    queryFn:()=>{
+    initialPageParam: null as string | null,
+    queryFn:({ pageParam })=>{
       const params=new URLSearchParams();
       if(fromDate) params.set("from",fromDate);
       if(toDate) params.set("to",toDate);
       if(movementItemId!=="ALL") params.set("itemId",movementItemId);
       if(movementType!=="ALL") params.set("type",movementType);
+      if(pageParam) params.set("cursor",pageParam);
       const query=params.toString();
-      return apiFetch<InventoryMovement[]>("/inventory/transactions"+(query?"?"+query:""));
+      return apiFetch<{items:InventoryMovement[];nextCursor:string|null}>("/inventory/transactions"+(query?"?"+query:""));
     },
+    getNextPageParam:(lastPage)=>lastPage.nextCursor,
     enabled:!rangeInvalid,
     retry:false,
   });
-  const transactions = transactionQuery.data ?? [];
-  const categoryNames = [...new Set([
+  const transactions = transactionQuery.data?.pages.flatMap(page=>page.items) ?? [];
+  const categoryNames = useMemo(() => [...new Set([
     ...inventoryCategories.map(category => category.name),
     ...itemList.map(item => item.category?.trim()).filter((value):value is string=>Boolean(value)),
-  ])].sort((a,b)=>a.localeCompare(b));
-  const lowCount = itemList.filter(item=>item.quantity<=item.minQuantity).length;
-  const totalUnits = itemList.reduce((sum,item)=>sum+item.quantity,0);
+  ])].sort((a,b)=>a.localeCompare(b)),[inventoryCategories,itemList]);
+  const lowCount = useMemo(()=>itemList.filter(item=>item.quantity<=item.minQuantity).length,[itemList]);
+  const totalUnits = useMemo(()=>itemList.reduce((sum,item)=>sum+item.quantity,0),[itemList]);
   const visibleItems = useMemo(()=>itemList.filter(item=>{
     const term=search.trim().toLowerCase();
     const textMatch=!term||[item.name,item.category,item.description,item.unit].some(value=>String(value??"").toLowerCase().includes(term));
@@ -236,7 +238,7 @@ export function InventoryManagementWorkspace() {
     </section>
 
     {categoriesQuery.isError&&<ErrorState message={"Inventory categories could not be loaded: "+categoriesQuery.error.message}/>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Stocked items" value={itemsQuery.isPending?"—":String(itemList.length)} detail="Items in the register" icon={Package}/><Metric label="Low stock alerts" value={itemsQuery.isPending?"—":String(lowCount)} detail="At or below minimum quantity" icon={AlertTriangle}/><Metric label="Total quantity recorded" value={itemsQuery.isPending?"—":String(totalUnits)} detail="Quantities across mixed units" icon={Warehouse}/><Metric label="Movements in period" value={transactionQuery.isPending?"—":String(transactions.length)} detail="History is filtered by dates below" icon={History}/></div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Stocked items" value={itemsQuery.isPending?"—":String(itemList.length)} detail="Items in the register" icon={Package}/><Metric label="Low stock alerts" value={itemsQuery.isPending?"—":String(lowCount)} detail="At or below minimum quantity" icon={AlertTriangle}/><Metric label="Total quantity recorded" value={itemsQuery.isPending?"—":String(totalUnits)} detail="Quantities across mixed units" icon={Warehouse}/><Metric label="Movements loaded" value={transactionQuery.isPending?"—":String(transactions.length)} detail="Filtered history, 50 per page" icon={History}/></div>
 
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"><div className="min-w-0 flex-1"><label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Search stock register</label><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground"/><input className={cn(fieldClass,"pl-9")} value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search item, description or category…"/></div></div><div className="grid gap-2 sm:grid-cols-2 lg:w-[420px]"><div><label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Category</label><Select value={categoryFilter} onValueChange={setCategoryFilter}><SelectTrigger className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="ALL">All categories</SelectItem>{categoryNames.map(name=><SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div><label className="flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={lowStockOnly} onChange={event=>setLowStockOnly(event.target.checked)}/>Low stock only</label></div></div>
@@ -252,7 +254,7 @@ export function InventoryManagementWorkspace() {
     </section>
 
     <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-semibold text-foreground">Stock movement history</h2><p className="mt-1 text-sm text-muted-foreground">Latest 1,000 matching transactions. Each movement updates on-hand quantities.</p></div><TableExportMenu build={() => ({ title: "Inventory movement history", headers: ["Date","Item","Movement","Quantity","Unit","Description","Recipient","Recorded by"], columnTypes: ["date","text","text","number","text","text","text","text"], rows: transactions.map(tx => [dateLabel(tx.date),tx.item?.name ?? "",displayType(tx.type),tx.quantity,tx.item?.unit ?? "pcs",tx.description ?? "",tx.recipientName ?? "",tx.performedBy?.name ?? ""]), reportInfo: { period: (fromDate || "Any date") + " to " + (toDate || "Any date"), filters: { item: movementItemId, movementType } } })} note="Movement export contains the currently loaded history." /></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-semibold text-foreground">Stock movement history</h2><p className="mt-1 text-sm text-muted-foreground">Each page loads the latest 50 matching transactions. Load older movements when needed.</p></div><TableExportMenu build={() => ({ title: "Inventory movement history", headers: ["Date","Item","Movement","Quantity","Unit","Description","Recipient","Recorded by"], columnTypes: ["date","text","text","number","text","text","text","text"], rows: transactions.map(tx => [dateLabel(tx.date),tx.item?.name ?? "",displayType(tx.type),tx.quantity,tx.item?.unit ?? "pcs",tx.description ?? "",tx.recipientName ?? "",tx.performedBy?.name ?? ""]), reportInfo: { period: (fromDate || "Any date") + " to " + (toDate || "Any date"), filters: { item: movementItemId, movementType } } })} note={`Exports include the ${transactions.length} transaction${transactions.length === 1 ? "" : "s"} currently loaded.`} /></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><LabeledField label="From date"><DatePicker buttonClassName={fieldClass} value={fromDate} max={toDate||undefined} onChange={(value) =>setFromDate(value)}/></LabeledField><LabeledField label="To date"><DatePicker buttonClassName={fieldClass} value={toDate} min={fromDate||undefined} onChange={(value) =>setToDate(value)}/></LabeledField><LabeledField label="Stock item"><Select value={movementItemId} onValueChange={setMovementItemId}><SelectTrigger className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="ALL">All items</SelectItem>{itemList.map(item=><SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></LabeledField><LabeledField label="Movement type"><Select value={movementType} onValueChange={setMovementType}><SelectTrigger className="w-full"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="ALL">All movements</SelectItem><SelectItem value="IN">Stock in</SelectItem><SelectItem value="OUT">Stock out</SelectItem><SelectItem value="ADJUSTMENT">Adjustment</SelectItem></SelectContent></Select></LabeledField></div>
       {rangeInvalid?<ErrorState message="The start date must be on or before the end date."/>:transactionQuery.isPending?<LoadingState/>:transactionQuery.error?<ErrorState message={transactionQuery.error.message}/>:transactions.length?<div className="mt-4"><DataTable rows={transactions} columns={[
 { id: "date", header: "Date", cell: (tx) => dateLabel(tx.date), value: (tx) => tx.date },
@@ -261,7 +263,7 @@ export function InventoryManagementWorkspace() {
 { id: "quantity", header: "Quantity", cell: (tx) => <>{tx.quantity} {tx.item?.unit || "pcs"}</>, value: (tx) => tx.quantity, className: "text-right tabular-nums" },
 { id: "notes", header: "Recipient / description", cell: (tx) => <><p>{tx.description || "—"}</p>{tx.recipientName && <p className="mt-1 text-xs text-muted-foreground">Recipient: {tx.recipientName}</p>}</>, value: (tx) => [tx.description,tx.recipientName].filter(Boolean).join(" ") },
 { id: "by", header: "Recorded by", cell: (tx) => tx.performedBy?.name || "—", value: (tx) => tx.performedBy?.name ?? "" }
-] satisfies DataTableColumn<InventoryMovement>[]} getRowId={(tx) => tx.id} emptyTitle="No stock movements" emptyDescription="No movements match the current selection." exportTitle="Stock movements" searchable={false} embedded /></div>:<p className="py-8 text-center text-sm text-muted-foreground">No stock movements match these filters.</p>}
+] satisfies DataTableColumn<InventoryMovement>[]} getRowId={(tx) => tx.id} emptyTitle="No stock movements" emptyDescription="No movements match the current selection." exportTitle="Stock movements" searchable={false} embedded />{transactionQuery.hasNextPage&&<button type="button" className={`${secondaryButton} mt-3`} disabled={transactionQuery.isFetchingNextPage} onClick={()=>void transactionQuery.fetchNextPage()}>{transactionQuery.isFetchingNextPage?<LoaderCircle className="size-4 animate-spin"/>:null}{transactionQuery.isFetchingNextPage?"Loading older movements…":"Load older movements"}</button>}</div>:<p className="py-8 text-center text-sm text-muted-foreground">No stock movements match these filters.</p>}
     </section>
 
     {categoriesOpen&&<Modal title="Inventory categories" description="Create consistent categories that can be selected on every inventory item." onClose={()=>!createCategory.isPending&&setCategoriesOpen(false)}>

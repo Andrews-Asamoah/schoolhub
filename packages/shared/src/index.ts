@@ -783,7 +783,7 @@ export const generateBillSchema = z.object({
   dueDate: z
     .iso.date()
     .optional(),
-  notes: z.string().optional(),
+  notes: z.string().max(2000, "Invoice messages must be 2,000 characters or fewer.").optional(),
   /** Optional items explicitly selected for the whole batch by existing callers. */
   optionalItemIds: z.array(z.string().min(1)).max(100).default([]),
   /** Opt in only the students who use each optional service. */

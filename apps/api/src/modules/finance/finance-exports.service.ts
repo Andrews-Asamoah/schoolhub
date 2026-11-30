@@ -475,6 +475,16 @@ export class FinanceExportsService {
       styles: { fontSize: 8, cellPadding: { top: 2, bottom: 2, left: 0, right: 0 } },
       margin,
     });
+    if (bill.notes?.trim()) {
+      autoTable(doc, {
+        startY: tableEnd() + 7,
+        head: [["Message from the school"]],
+        body: [[bill.notes.trim().split("\n").map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+\.\s+|>\s?)/, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/~~(.*?)~~/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/`([^`]+)`/g, "$1")).join("\n")]],
+        styles: { fontSize: 8, cellPadding: 5, overflow: "linebreak" },
+        headStyles: { fillColor: primaryRgb(school.primaryColor) },
+        margin,
+      });
+    }
     this.finishPdf(doc, "Invoice", false, ["CANCELLED", "WAIVED"].includes(bill.status) ? "VOID" : undefined);
     const buffer = this.pdfBuffer(doc);
     await this.auditExport(context, "invoice.pdf", bill.items.length + 1, {});

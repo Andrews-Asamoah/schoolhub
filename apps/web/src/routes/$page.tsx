@@ -42,6 +42,7 @@ const ClassRegister = lazy(() => import("@/components/school/class-register").th
 const AttendanceReviewWorkspace = lazy(() => import("@/components/school/attendance-review-workspace").then((m) => ({ default: m.AttendanceReviewWorkspace })));
 const SyncDevicesPanel = lazy(() => import("@/components/school/sync-devices-panel").then((m) => ({ default: m.SyncDevicesPanel })));
 const SchoolSettingsForm = lazy(() => import("@/components/school/school-settings-form").then((m) => ({ default: m.SchoolSettingsForm })));
+const NotificationDeliveryWorkspace = lazy(() => import("@/components/portal/notification-delivery-workspace").then((m) => ({ default: m.NotificationDeliveryWorkspace })));
 const ProfileWorkspace = lazy(() => import("@/components/school/profile-workspace").then((m) => ({ default: m.ProfileWorkspace })));
 const HousesWorkspace = lazy(() => import("@/components/school/houses-workspace").then((m) => ({ default: m.HousesWorkspace })));
 const ClubsWorkspace = lazy(() => import("@/components/school/clubs-workspace").then((m) => ({ default: m.ClubsWorkspace })));
@@ -502,6 +503,8 @@ function SchoolSettings({ query }: { query: UseQueryResult<School, Error> }) {
     <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
       <SchoolLogoUploader logo={school.logo} />
       <SchoolSettingsForm school={school} />
+      <div className="my-6 border-t border-border" />
+      <NotificationDeliveryWorkspace />
       <SyncDevicesPanel scope="school" />
     </div>
   );

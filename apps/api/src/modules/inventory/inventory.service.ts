@@ -45,20 +45,15 @@ export class InventoryService {
     return this.prisma.client.inventoryItem.findMany({
       where: { schoolId },
       orderBy: [{ category: "asc" }, { name: "asc" }],
-      include: {
-        transactions: {
-          orderBy: { createdAt: "desc" },
-          take: 5,
-          select: {
-            id: true,
-            type: true,
-            quantity: true,
-            date: true,
-            description: true,
-            recipientName: true,
-            createdAt: true,
-          },
-        },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: true,
+        quantity: true,
+        unit: true,
+        minQuantity: true,
+        updatedAt: true,
       },
     });
   }
@@ -69,6 +64,7 @@ export class InventoryService {
     toDate?: string,
     itemId?: string,
     transactionType?: string,
+    cursor?: string,
   ) {
     const parseDate = (value: string | undefined, field: string) => {
       if (!value) return undefined;
@@ -96,9 +92,15 @@ export class InventoryService {
       });
       if (!item) throw new NotFoundException("Inventory item not found.");
     }
+    if (cursor) {
+      const cursorRow = await this.prisma.client.inventoryTransaction.findFirst({
+        where: { id: cursor, schoolId },
+        select: { id: true },
+      });
+      if (!cursorRow) throw new BadRequestException("The stock movement page cursor is invalid for this school.");
+    }
     const endExclusive = endDate ? new Date(endDate.getTime() + 24 * 60 * 60 * 1000) : undefined;
-    return this.prisma.client.inventoryTransaction.findMany({
-      where: {
+    const where: Prisma.InventoryTransactionWhereInput = {
         schoolId,
         ...(itemId ? { itemId } : {}),
         ...(transactionType ? { type: transactionType as "IN" | "OUT" | "ADJUSTMENT" } : {}),
@@ -108,14 +110,22 @@ export class InventoryService {
             ...(endExclusive ? { lt: endExclusive } : {}),
           },
         } : {}),
-      },
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      take: 1000,
+      };
+    const rows = await this.prisma.client.inventoryTransaction.findMany({
+      where,
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      take: 51,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: {
         item: { select: { id: true, name: true, category: true, unit: true } },
         performedBy: { select: { name: true } },
       },
     });
+    const items = rows.slice(0, 50);
+    return {
+      items,
+      nextCursor: rows.length > 50 ? items[items.length - 1]?.id ?? null : null,
+    };
   }
 
   async createItem(schoolId: string, performedById: string, input: CreateInventoryItemInput) {
@@ -171,12 +181,15 @@ export class InventoryService {
     if (updated.count !== 1) throw new NotFoundException("Inventory item not found.");
     return this.prisma.client.inventoryItem.findFirst({
       where: { id: itemId, schoolId },
-      include: {
-        transactions: {
-          orderBy: { createdAt: "desc" },
-          take: 5,
-          select: { id: true, type: true, quantity: true, date: true, description: true, recipientName: true, createdAt: true },
-        },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: true,
+        quantity: true,
+        unit: true,
+        minQuantity: true,
+        updatedAt: true,
       },
     });
   }

@@ -6,6 +6,8 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { apiFetch } from "@/lib/api";
 
 import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
+import { TableExportMenu } from "@/components/ui/data-table";
 type Status = "ON_TRACK" | "WATCH" | "AT_RISK";
 type Trend = "IMPROVING" | "STEADY" | "DECLINING" | "NEW";
 interface Options { years: { id: string; name: string; isCurrent: boolean }[]; classes: { id: string; name: string; academicYearId: string | null; yearIds: string[] }[] }
@@ -58,7 +60,7 @@ function TrendBadge({ trend, change }: { trend: Trend; change: number | null }) 
 }
 
 export function MockAnalysisWorkspace() {
-  const options = useQuery({ queryKey: ["mock-analytics", "options"], queryFn: () => apiFetch<Options>("/mock-analytics/options") });
+  const options = useQuery({ queryKey: ["mock-analytics", "options"], queryFn: () => apiFetch<Options>("/mock-analytics/options"), retry: false, staleTime: 60_000 });
   const [yearId, setYearId] = useState("");
   const [classId, setClassId] = useState("");
   const [includeDrafts, setIncludeDrafts] = useState(false);
@@ -79,6 +81,8 @@ export function MockAnalysisWorkspace() {
     queryKey: ["mock-analytics", yearId, classId, includeDrafts],
     enabled: !!yearId && !!classId,
     queryFn: () => apiFetch<Analysis>(`/mock-analytics?academicYearId=${encodeURIComponent(yearId)}&classId=${encodeURIComponent(classId)}&includeDrafts=${includeDrafts}`),
+    retry: false,
+    staleTime: 30_000,
   });
   const data = analysis.data;
   useEffect(() => { setStudentId(null); setSubjectId("ALL"); }, [yearId, classId]);
@@ -94,7 +98,7 @@ export function MockAnalysisWorkspace() {
   const students = useMemo(() => [...(data?.students ?? [])].sort((a, b) => (STATUS_ORDER[a.status ?? ""] ?? 3) - (STATUS_ORDER[b.status ?? ""] ?? 3) || a.name.localeCompare(b.name)), [data]);
   const selected = data?.students.find((s) => s.id === studentId) ?? null;
 
-  if (options.isLoading) return <p className="text-sm text-muted-foreground">Loading mock analysis…</p>;
+  if (options.isLoading) return <div role="status" className="flex min-h-40 items-center justify-center gap-2 rounded-2xl border border-border bg-card text-sm text-muted-foreground"><span className="size-2 animate-pulse rounded-full bg-primary" />Loading mock analysis…</div>;
   // Show a real failure instead of the "no mock exams" message, which would hide the cause.
   if (options.isError) {
     return (
@@ -107,10 +111,11 @@ export function MockAnalysisWorkspace() {
   }
   if (!options.data?.years.length) {
     return (
-      <div className="rounded-2xl border border-dashed border-border p-8 text-center">
-        <BarChart3 className="mx-auto mb-2 size-6 text-muted-foreground" />
+      <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+        <BarChart3 className="mx-auto mb-2 size-7 text-primary" />
         <p className="text-sm font-semibold">No mock exams yet</p>
-        <p className="mt-1 text-xs text-muted-foreground">Create one under Assessments: choose "Mock exam", the academic year and the class (for example JHS 3).</p>
+        <p className="mx-auto mt-1 max-w-lg text-xs leading-5 text-muted-foreground">Create a mock under Assessments, choose its academic year and class, then enter and submit marks to build comparisons here.</p>
+        <Link to="/$page" params={{ page: "assessments" }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open assessments</Link>
       </div>
     );
   }
@@ -138,9 +143,11 @@ export function MockAnalysisWorkspace() {
         </label>
       </div>
 
-      {analysis.isLoading && <p className="text-sm text-muted-foreground">Analysing…</p>}
-      {analysis.isError && <p className="text-sm text-destructive">{(analysis.error as Error).message}</p>}
-      {data && !data.mocks.length && <p className="text-sm text-muted-foreground">This class has no mock exams in {data.year.name}.</p>}
+      {!classes.length && <div className="rounded-2xl border border-dashed border-border bg-card p-7 text-center"><p className="text-sm font-semibold">No classes have mock exams for {options.data.years.find((year) => year.id === yearId)?.name ?? "this year"}.</p><p className="mt-1 text-xs text-muted-foreground">Assign a mock to an active class in Assessments, then return to compare results.</p><Link to="/$page" params={{ page: "assessments" }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Open assessments</Link></div>}
+
+      {analysis.isLoading && <div role="status" className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"><span className="size-2 animate-pulse rounded-full bg-primary" />Analysing mock results…</div>}
+      {analysis.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4"><p className="text-sm text-destructive">{analysis.error.message}</p><button type="button" onClick={() => void analysis.refetch()} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Retry analysis</button></div>}
+      {data && !data.mocks.length && <div className="rounded-2xl border border-dashed border-border p-7 text-center"><p className="text-sm font-semibold">No mock results for this class</p><p className="mt-1 text-xs text-muted-foreground">Create a mock for {data.class.name} in {data.year.name}, then record marks to see the analysis.</p><Link to="/$page" params={{ page: "assessments" }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Open assessments</Link></div>}
 
       {data && data.mocks.length > 0 && (
         <>
@@ -211,14 +218,16 @@ export function MockAnalysisWorkspace() {
           </Panel>
 
           <Panel title="Pupils" note={`On track: latest average ${data.thresholds.onTrack}% or more. Watch: ${data.thresholds.watch}–${data.thresholds.onTrack - 0.1}%. At risk: below ${data.thresholds.watch}%. A move of ${data.thresholds.trendDelta} points or more counts as a trend. Select a pupil for detail.`}>
+            <div className="mb-3 flex justify-end"><TableExportMenu build={() => ({ title: `Mock analysis · ${data.class.name} · ${data.year.name}`, headers: ["Pupil", "Admission number", ...data.mocks.map((mock) => mock.name), "Trend", "Latest status"], rows: students.map((student) => [student.name, student.admissionNumber, ...student.series.map((point) => point.average == null ? "" : point.average.toFixed(1)), student.trend, student.status ? STATUS_LABEL[student.status] : "No marks"]), reportInfo: { period: data.year.name, filters: { class: data.class.name, includesDrafts: data.includeDrafts } } })} note="Exports the current class and mock selection." /></div>
+            {students.length === 0 && <p className="mb-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">No active pupils are enrolled in this class for the selected year.</p>}
             <div className="overflow-x-auto">
               <Table scroll={false} className="w-full text-sm">
                 <TableHeader><TableRow className="border-b border-border text-left text-xs text-muted-foreground">
                   <TableHead>Pupil</TableHead>{data.mocks.map((m) => <TableHead key={m.id}>{m.name}</TableHead>)}<TableHead>Trend</TableHead><TableHead>Status</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>{students.map((student) => (
-                  <TableRow key={student.id} onClick={() => setStudentId(student.id === studentId ? null : student.id)} className={`cursor-pointer border-b border-border/60 hover:bg-muted/40 ${student.id === studentId ? "bg-muted/50" : ""}`}>
-                    <TableCell className="font-medium">{student.name}</TableCell>
+                  <TableRow key={student.id} className={`border-b border-border/60 ${student.id === studentId ? "bg-muted/50" : ""}`}>
+                    <TableCell className="font-medium"><button type="button" aria-pressed={student.id === studentId} onClick={() => setStudentId(student.id === studentId ? null : student.id)} className="rounded text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{student.name}</button></TableCell>
                     {student.series.map((p) => <TableCell key={p.mockId} className="tabular-nums">{fmt(p.average)}{p.position != null && <span className="ml-1 text-[11px] text-muted-foreground">#{p.position}</span>}</TableCell>)}
                     <TableCell>{student.mocksSat ? <TrendBadge trend={student.trend} change={student.change} /> : <span className="text-xs text-muted-foreground">Not sat</span>}</TableCell>
                     <TableCell>{student.status ? <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[student.status]}`}>{STATUS_LABEL[student.status]}</span> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>

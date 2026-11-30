@@ -48,6 +48,7 @@ import { PortalModal } from "@/components/portal/portal-modal";
 import { cn } from "@/lib/utils";
 import { useFinanceAccess } from "@/components/portal/finance-access";
 import { LabeledField } from "@/components/forms/labeled-controls";
+import { FormattedMessageBody, MessageBodyField } from "@/components/ui/message-body-field";
 
 import { formatGhs as currency } from "@/lib/format";
 type AccountantTab =
@@ -95,6 +96,7 @@ interface ApiBill {
   paidAmount: number | string;
   balanceAmount: number | string;
   status: "PAID" | "PARTIALLY_PAID" | "PENDING" | "OVERDUE" | "WAIVED" | "CANCELLED";
+  notes?: string | null;
   dueDate?: string | null;
   issuedAt: string;
   items?: { id: string; description: string; amount: number | string; quantity: number; totalAmount: number | string; discountAmount?: number | string; paidAmount: number | string; balanceAmount: number | string }[];
@@ -209,7 +211,6 @@ interface ApiInventoryItem {
   unit?: string | null;
   minQuantity: number;
   updatedAt: string;
-  transactions?: { id: string; type: string; quantity: number; date: string; description?: string | null }[];
 }
 
 interface ApiPayroll {
@@ -306,6 +307,7 @@ export function AccountantPortalWorkspace({
   const [selectedClassIds, setSelectedClassIds] = useState<string[]>([]);
   const [optionalFees, setOptionalFees] = useState<{ scope: string; recipients: Record<string, string[]> } | null>(null);
   const [showBillForm, setShowBillForm] = useState(false);
+  const [billNote, setBillNote] = useState("");
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [showInventoryForm, setShowInventoryForm] = useState(false);
   const [stockItemId, setStockItemId] = useState("");
@@ -608,6 +610,7 @@ export function AccountantPortalWorkspace({
       setOptionalFees(null);
       setSelectedFeeStructureId("");
       setSelectedClassIds([]);
+      setBillNote("");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["finance", "bills"] }),
         queryClient.invalidateQueries({ queryKey: ["finance", "students", "outstanding"] }),
@@ -679,7 +682,7 @@ export function AccountantPortalWorkspace({
       feeStructureId: selectedFeeStructureId,
       classIds: billingClassIds,
       dueDate: String(form.get("dueDate") ?? "") || undefined,
-      notes: String(form.get("notes") ?? "").trim() || undefined,
+      notes: billNote.trim() || undefined,
       optionalSelections: Object.entries(optionalRecipients)
         .filter(([, studentIds]) => studentIds.length > 0)
         .map(([feeItemId, studentIds]) => ({ feeItemId, studentIds })),
@@ -1060,6 +1063,7 @@ export function AccountantPortalWorkspace({
               <div><p className="text-xs uppercase tracking-wide text-muted-foreground">Academic period</p><p className="mt-1 font-semibold text-foreground">{[selectedInvoiceForPrint.academicYear?.name, selectedInvoiceForPrint.term?.name].filter(Boolean).join(" · ") || "Not specified"}</p></div>
               <div><p className="text-xs uppercase tracking-wide text-muted-foreground">Due date</p><p className="mt-1 font-semibold text-foreground">{dateLabel(selectedInvoiceForPrint.dueDate)}</p></div>
             </div>
+            {selectedInvoiceForPrint.notes?.trim() && <section className="invoice-print-message my-3 rounded-xl border border-border bg-muted/30 p-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Message from the school</h3><FormattedMessageBody value={selectedInvoiceForPrint.notes} className="mt-2 break-words text-sm leading-6 text-foreground" /> </section>}
             {selectedInvoiceForPrint.carryForwards?.length ? <section className="rounded-xl border border-warning/30 bg-warning/5 p-4"><h3 className="text-sm font-semibold text-foreground">Previous balance brought forward</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Amounts below are snapshots from earlier invoices. Those original invoices remain open; this section does not create a second charge.</p><div className="mt-3 space-y-2">{selectedInvoiceForPrint.carryForwards.map((carry) => <div key={carry.id} className="grid grid-cols-[1fr_auto] gap-3 text-sm"><span className="text-foreground">{carry.sourceBillNumber} · {[carry.sourceAcademicYearName,carry.sourceTermName].filter(Boolean).join(" / ") || "Earlier term"}</span><span className="font-semibold tabular-nums">{currency(carry.amount)}</span></div>)}</div><div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm font-semibold"><span>Total of prior-balance snapshots</span><span className="tabular-nums">{currency(selectedInvoiceForPrint.previousBalanceTotal ?? "0.00")}</span></div></section> : null}
             {selectedInvoiceForPrint.items?.length ? <div className="invoice-print-items py-4"><h3 className="mb-2 text-sm font-semibold text-foreground">Fee items</h3><div className="overflow-x-auto"><Table dense scroll={false} className="w-full min-w-[520px] text-left text-sm"><TableHeader><TableRow className="border-b border-border text-xs text-muted-foreground"><TableHead>Description</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Unit amount</TableHead><TableHead className="text-right">Total</TableHead><TableHead className="text-right">Discount</TableHead></TableRow></TableHeader><TableBody>{selectedInvoiceForPrint.items.map(item => <TableRow key={item.id} className="border-b border-border/70 last:border-0"><TableCell className="text-foreground">{item.description}</TableCell><TableCell className="text-right tabular-nums">{item.quantity}</TableCell><TableCell className="text-right tabular-nums">{currency(item.amount)}</TableCell><TableCell className="text-right font-medium tabular-nums">{currency(item.totalAmount)}</TableCell><TableCell className="text-right tabular-nums text-success">{Number(item.discountAmount ?? 0) > 0 ? "−" + currency(item.discountAmount ?? 0) : "—"}</TableCell></TableRow>)}</TableBody></Table></div></div> : null}
             <div className="invoice-print-totals border-y border-border py-4">{Number(selectedInvoiceForPrint.discountAmount ?? 0) > 0 && <><div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Original fees</span><span className="font-medium tabular-nums text-foreground">{currency(selectedInvoiceForPrint.grossAmount ?? selectedInvoiceForPrint.totalAmount)}</span></div>{selectedInvoiceForPrint.concessions?.map((concession) => <div key={concession.id} className="grid grid-cols-[1fr_auto] gap-3 py-1 text-sm"><span className="text-success">{concession.label}</span><span className="font-medium tabular-nums text-success">−{currency(concession.amount)}</span></div>)}<div className="grid grid-cols-[1fr_auto] gap-3 border-t border-border py-2 text-sm"><span className="text-muted-foreground">Discounts & scholarships</span><span className="font-semibold tabular-nums text-success">−{currency(selectedInvoiceForPrint.discountAmount ?? 0)}</span></div></>}<div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Current-term charge</span><span className="font-semibold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.totalAmount)}</span></div><div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Payments recorded</span><span className="font-semibold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.paidAmount)}</span></div><div className="grid grid-cols-[1fr_auto] gap-3 border-t border-border pt-3 text-base"><span className="font-semibold text-foreground">Current-invoice balance</span><span className="font-bold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.balanceAmount)}</span></div></div><p className="mt-3 text-xs leading-5 text-muted-foreground">Previous-term receivables remain open against their original invoices. The total due at issue is shown for family convenience; payment allocation clears the oldest open invoice first.</p>
@@ -1139,7 +1143,7 @@ export function AccountantPortalWorkspace({
         )}
 
       {showBillForm && (
-        <Modal title="Generate student bills" description="Bill multiple classes on the same fee structure in one run." onClose={() => { if (generateBills.isPending) return; setShowBillForm(false); setSelectedFeeStructureId(""); setSelectedClassIds([]); setOptionalFees(null); }}>
+        <Modal title="Generate student bills" description="Bill multiple classes on the same fee structure in one run." onClose={() => { if (generateBills.isPending) return; setShowBillForm(false); setSelectedFeeStructureId(""); setSelectedClassIds([]); setOptionalFees(null); setBillNote(""); }}>
           <form onSubmit={submitBill} className="space-y-4">
 
             {yearsQuery.error && <QueryError message={yearsQuery.error.message} />}
@@ -1213,9 +1217,9 @@ export function AccountantPortalWorkspace({
                 ))}
             </section>}
             <LabeledField label="Due date (optional)"><DatePicker name="dueDate" buttonClassName={inputClass} /></LabeledField>
-            <LabeledField label="Notes (optional)"><textarea name="notes" className={cn(inputClass, "h-20 py-2")} placeholder="Optional note shown on generated bills" /></LabeledField>
+            <MessageBodyField id="generated-bill-note" label="Message for families (optional)" value={billNote} onChange={setBillNote} maxLength={2000} rows={5} helperText="Printed on each generated invoice" placeholder="Add a short note for families about this bill…" />
             </fieldset>
-            <ModalActions onCancel={() => { setShowBillForm(false); setSelectedFeeStructureId(""); setSelectedClassIds([]); setOptionalFees(null); }} busy={generateBills.isPending} disabled={billingUnavailable} submitLabel="Generate bills" />
+            <ModalActions onCancel={() => { setShowBillForm(false); setSelectedFeeStructureId(""); setSelectedClassIds([]); setOptionalFees(null); setBillNote(""); }} busy={generateBills.isPending} disabled={billingUnavailable} submitLabel="Generate bills" />
           </form>
         </Modal>
       )}
