@@ -19,6 +19,64 @@ export class SupportService {
     return this.listTickets({ schoolId, isInternal: false, ...(!canViewAll ? { submittedById: userId } : {}) }, query, false);
   }
 
+  listSchoolRequests(schoolId: string, userId: string, query: SupportTicketListQuery) {
+    return this.listTickets({ schoolId, submittedById: userId }, query, false);
+  }
+
+  async createSchoolRequest(schoolId: string, userId: string, input: CreateSupportTicketInput) {
+    return this.prisma.client.$transaction(async (tx) => {
+      const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { organizationId: true } });
+      const administrators = await tx.member.findMany({
+        where: { organizationId: school.organizationId, banned: false, OR: [
+          { role: { in: ["owner", "admin", "headteacher"] } },
+          { roles: { hasSome: ["owner", "admin", "headteacher"] } },
+        ] },
+        select: { userId: true },
+      });
+      const ticket = await tx.supportTicket.create({
+        data: { schoolId, isInternal: true, submittedById: userId, createdById: userId, subject: input.subject,
+          description: input.description, category: input.category, priority: input.priority, requestChannel: "PORTAL" },
+        select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true,
+          submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
+      });
+      await tx.notification.createMany({ data: [
+        { schoolId, userId, type: "SUPPORT_UPDATE", title: "School support request received", message: "Your school administration has received your request. Follow updates in Support.", link: "/support" },
+        ...administrators.filter(({ userId: adminId }) => adminId !== userId).map(({ userId: adminId }) => ({
+          schoolId, userId: adminId, type: "SUPPORT_UPDATE" as const, title: "New school support request",
+          message: `${ticket.subject} · ${ticket.submittedBy.name}`, link: "/support",
+        })),
+      ] });
+      return ticket;
+    });
+  }
+
+  async getSchoolRequest(schoolId: string, ticketId: string, userId: string) {
+    const ticket = await this.prisma.client.supportTicket.findFirst({ where: { id: ticketId, schoolId, submittedById: userId }, select: { isInternal: true } });
+    if (!ticket) throw new NotFoundException("Support ticket not found");
+    return ticket.isInternal ? this.getSchoolCase(schoolId, ticketId, userId) : this.getSchoolTicket(schoolId, ticketId, userId, false);
+  }
+
+  async replyToSchoolRequest(schoolId: string, ticketId: string, userId: string, input: SupportTicketReplyInput) {
+    const ticket = await this.getSchoolRequest(schoolId, ticketId, userId);
+    await this.createReply(ticketId, userId, input.message);
+    if (!("identityCheck" in ticket)) {
+      const admins = await this.prisma.client.user.findMany({ where: { role: "superAdmin", banned: false }, select: { id: true } });
+      await this.prisma.client.notification.createMany({ data: admins.map(({ id }) => ({
+        schoolId, userId: id, type: "SUPPORT_UPDATE" as const, title: "School replied to an escalated request", message: `${ticket.subject} has a new reply.`, link: "/admin/support",
+      })) });
+      return this.getSchoolTicket(schoolId, ticketId, userId, false);
+    }
+    const school = await this.prisma.client.school.findUniqueOrThrow({ where: { id: schoolId }, select: { organizationId: true } });
+    const admins = await this.prisma.client.member.findMany({ where: {
+      organizationId: school.organizationId, banned: false,
+      OR: [{ role: { in: ["owner", "admin", "headteacher"] } }, { roles: { hasSome: ["owner", "admin", "headteacher"] } }],
+    }, select: { userId: true } });
+    await this.prisma.client.notification.createMany({ data: admins.filter(({ userId: adminId }) => adminId !== userId).map(({ userId: adminId }) => ({
+      schoolId, userId: adminId, type: "SUPPORT_UPDATE" as const, title: "School support request updated", message: `${ticket.subject} has a new reply.`, link: "/support",
+    })) });
+    return this.getSchoolCase(schoolId, ticketId, userId);
+  }
+
   listPlatformTickets(query: SupportTicketListQuery) {
     return this.listTickets({ isInternal: false }, query, true);
   }
@@ -229,7 +287,16 @@ export class SupportService {
     const ticket = await this.getSchoolCase(schoolId, ticketId);
     await this.createReply(ticketId, authorId, message);
     if (ticket.submittedBy.id !== authorId) {
-      await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your school support request has an update", "A school administrator added an update to your request.");
+      await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your school support request has an update", "A school administrator replied to your request.");
+    } else {
+      const school = await this.prisma.client.school.findUniqueOrThrow({ where: { id: schoolId }, select: { organizationId: true } });
+      const admins = await this.prisma.client.member.findMany({ where: {
+        organizationId: school.organizationId, banned: false,
+        OR: [{ role: { in: ["owner", "admin", "headteacher"] } }, { roles: { hasSome: ["owner", "admin", "headteacher"] } }],
+      }, select: { userId: true } });
+      await this.prisma.client.notification.createMany({ data: admins.filter(({ userId }) => userId !== authorId).map(({ userId }) => ({
+        schoolId, userId, type: "SUPPORT_UPDATE" as const, title: "School support request updated", message: `${ticket.subject} has a new reply.`, link: "/support",
+      })) });
     }
     return this.getSchoolCase(schoolId, ticketId);
   }
@@ -251,9 +318,9 @@ export class SupportService {
     return this.listTickets({ schoolId, isInternal: true }, query, false);
   }
 
-  async getSchoolCase(schoolId: string, ticketId: string) {
+  async getSchoolCase(schoolId: string, ticketId: string, submittedById?: string) {
     const ticket = await this.prisma.client.supportTicket.findFirst({
-      where: { id: ticketId, schoolId, isInternal: true },
+      where: { id: ticketId, schoolId, isInternal: true, ...(submittedById ? { submittedById } : {}) },
       select: {
         id: true, subject: true, description: true, status: true, priority: true,
         category: true, requestChannel: true, identityCheck: true, identityCheckNotes: true,
@@ -294,7 +361,7 @@ export class SupportService {
         data: {
           schoolId, userId: input.requesterUserId, type: "SUPPORT_UPDATE",
           title: "Your school recorded a support request",
-          message: "A school administrator recorded your request and will follow up with you directly. You can contact SchoolHub from the Support page if you need platform assistance.",
+          message: "A school administrator recorded your request and will follow up with you directly. Reply to this request in Support to continue the conversation.",
           link: "/support",
         },
       });
@@ -305,6 +372,35 @@ export class SupportService {
       newValues: { requesterUserId: input.requesterUserId, requestChannel: input.requestChannel, identityCheck: input.identityCheck },
     });
     return ticket;
+  }
+
+  async escalateSchoolCase(school: School, ticketId: string, actor: AuditActor, requestedAccessLevel: "READ_ONLY" | "MANAGE" | null) {
+    const source = await this.getSchoolCase(school.id, ticketId);
+    if (["RESOLVED", "CLOSED"].includes(source.status)) {
+      throw new BadRequestException("Only an active school support case can be escalated.");
+    }
+    if (source.replies.some(({ message }) => message.startsWith("Escalated to SchoolHub ticket "))) {
+      throw new BadRequestException("This school support case has already been escalated to SchoolHub.");
+    }
+    return this.prisma.client.$transaction(async (tx) => {
+      const platformAdmins = await tx.user.findMany({ where: { role: "superAdmin", banned: false }, select: { id: true } });
+      const ticket = await tx.supportTicket.create({
+        data: {
+          schoolId: school.id, submittedById: source.submittedBy.id, createdById: actor.id,
+          subject: source.subject, description: source.description, category: source.category,
+          priority: source.priority, requestedAccessLevel, requestChannel: "PORTAL",
+        },
+        select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true,
+          submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
+      });
+      await tx.ticketReply.create({ data: { ticketId: source.id, authorId: actor.id, message: `Escalated to SchoolHub ticket ${ticket.id}.` } });
+      await tx.notification.createMany({ data: [
+        { schoolId: school.id, userId: source.submittedBy.id, type: "SUPPORT_UPDATE", title: "Your issue was escalated to SchoolHub", message: "Your school administration escalated this issue. Follow the SchoolHub response in your Support page.", link: "/support" },
+        ...platformAdmins.map(({ id }) => ({ schoolId: school.id, userId: id, type: "SUPPORT_UPDATE" as const,
+          title: `Escalated request from ${school.name}`, message: `${ticket.subject} · escalated by school administration`, link: "/admin/support" })),
+      ] });
+      return ticket;
+    });
   }
 
   async createUserImpersonationAuthorization(schoolId: string, actor: AuditActor, ticketId: string, reason: string) {
@@ -375,6 +471,11 @@ export class SupportService {
     await this.createReply(ticketId, authorId, input.message);
     if (ticket.submittedBy.id !== authorId) {
       await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your support request has a reply", "A school administrator added an update to your support request.");
+    } else {
+      const admins = await this.prisma.client.user.findMany({ where: { role: "superAdmin", banned: false }, select: { id: true } });
+      await this.prisma.client.notification.createMany({ data: admins.map(({ id }) => ({
+        schoolId, userId: id, type: "SUPPORT_UPDATE" as const, title: "School replied to an escalated request", message: `${ticket.subject} has a new reply.`, link: "/admin/support",
+      })) });
     }
     return this.getSchoolTicket(schoolId, ticketId, authorId, canViewAll);
   }

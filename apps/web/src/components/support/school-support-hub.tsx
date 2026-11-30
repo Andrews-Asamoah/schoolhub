@@ -8,6 +8,8 @@ export function SchoolSupportHub() {
   const [view, setView] = useState<"users" | "platform">("users");
   const { activeRole } = useSchoolRole();
   const canHelpSchoolUsers = ["owner", "admin", "headteacher"].includes(activeRole ?? "");
+  const canEscalateToSchoolHub = [...["owner", "admin", "headteacher"], "accountant"].includes(activeRole ?? "");
+  if (!canEscalateToSchoolHub) return <TicketWorkspace mode="school-local" />;
   if (!canHelpSchoolUsers) return <TicketWorkspace mode="school" />;
   return <div className="space-y-5">
     <nav aria-label="Support areas" className="flex flex-wrap gap-2">

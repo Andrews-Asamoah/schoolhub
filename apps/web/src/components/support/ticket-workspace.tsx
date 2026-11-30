@@ -62,7 +62,7 @@ interface TicketDetail extends TicketSummary {
 }
 
 interface TicketWorkspaceProps {
-  mode: "school" | "platform";
+  mode: "school" | "school-local" | "platform";
 }
 
 const SUPPORT_REFRESH_INTERVAL_MS = 30_000;
@@ -119,8 +119,8 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
   const [status, setStatus] = useState<TicketStatus | "ALL">("ALL");
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim());
-  const basePath =
-    mode === "platform" ? "/support/platform/tickets" : "/support/tickets";
+  const basePath = mode === "platform" ? "/support/platform/tickets" : "/support/tickets";
+  const createPath = mode === "school-local" ? "/support/school-requests" : basePath;
   const listKey = ["support", mode, "tickets"] as const;
   const detailKey = ["support", mode, "ticket", selectedId] as const;
   const params = new URLSearchParams({ page: String(page), limit: "20" });
@@ -178,7 +178,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
       category: string;
       priority: TicketPriority;
     }) =>
-      apiFetch<TicketSummary>(basePath, {
+      apiFetch<TicketSummary>(createPath, {
         method: "POST",
         body: JSON.stringify(input),
       }),
@@ -218,13 +218,14 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
 
   const counts = ticketsQuery.data?.counts;
   const canRequestSchoolAccess = mode === "school" && ["owner", "admin", "headteacher"].includes(activeRole ?? "");
+  const canClosePlatformRequest = mode === "school" && ["owner", "admin", "headteacher"].includes(activeRole ?? "");
 
   return (
     <div className="support-workspace space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="support-text-accent text-xs font-semibold uppercase tracking-[0.14em]">
-            {mode === "platform" ? "Platform operations" : "School administration"}
+            {mode === "platform" ? "Platform operations" : mode === "school-local" ? "School support" : "School administration"}
           </p>
           <h1 className="support-text-primary mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight">
             <LifeBuoy className="support-text-accent size-6" />
@@ -233,7 +234,9 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
           <p className="support-text-muted mt-1 max-w-2xl text-sm">
             {mode === "platform"
               ? "Respond to school requests, keep each case moving, and close the loop with an auditable timeline."
-              : "Raise an issue with the SchoolHub team and follow every reply and status update in one place."}
+              : mode === "school-local"
+                ? "Contact your school administration and follow replies and progress here."
+                : "Raise an issue with the SchoolHub team and follow every reply and status update in one place."}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -241,7 +244,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
             <span className="size-2 animate-pulse rounded-full bg-success" />
             Auto-refresh · 30 sec
           </span>
-          {mode === "school" && (
+          {mode !== "platform" && (
             <button
               type="button"
               onClick={() => setShowComposer((shown) => !shown)}
@@ -270,7 +273,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
         />
       </div>
 
-      {showComposer && mode === "school" && (
+      {showComposer && mode !== "platform" && (
         <CreateTicketForm
           isSubmitting={createMutation.isPending}
           error={createMutation.error && <MutationError error={createMutation.error} />}
@@ -321,7 +324,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
               <LifeBuoy className="support-text-soft mx-auto mb-3 size-8" />
               <p className="support-text-primary text-sm font-semibold">{q || status !== "ALL" ? "No matching requests" : "No requests yet"}</p>
               <p className="support-text-muted mt-1 text-xs">
-                {q || status !== "ALL" ? "Try changing the search or status filter." : mode === "school" ? "Create a request and the support team will respond here." : "School requests will appear here."}
+              {q || status !== "ALL" ? "Try changing the search or status filter." : mode !== "platform" ? "Create a request and your school administration will respond here." : "School requests will appear here."}
               </p>
             </div>
           ) : (
@@ -424,14 +427,14 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
                     onSubmit={(values) => statusMutation.mutateAsync(values)}
                   />
                 )}
-                {mode === "school" && ticket.status === "RESOLVED" && (
+                {canClosePlatformRequest && ticket.status === "RESOLVED" && (
                   <CloseTicketForm
                     isSubmitting={statusMutation.isPending}
                     onSubmit={() => statusMutation.mutateAsync({ status: "CLOSED" })}
                   />
                 )}
-                {mode === "school" && statusMutation.error && <MutationError error={statusMutation.error} />}
-                {mode === "school" && statusMutation.isSuccess && (
+                {canClosePlatformRequest && statusMutation.error && <MutationError error={statusMutation.error} />}
+                {canClosePlatformRequest && statusMutation.isSuccess && (
                   <p role="status" className="support-text-success mt-2 text-xs font-medium">Ticket updates saved. The activity timeline has been refreshed.</p>
                 )}
               </header>

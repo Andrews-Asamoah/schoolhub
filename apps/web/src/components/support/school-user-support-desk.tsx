@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LoaderCircle, MessageCircle, RefreshCw, Search, UserRoundSearch } from "lucide-react";
+import { ArrowUpRight, KeyRound, LoaderCircle, MessageCircle, RefreshCw, Search, UserRoundSearch } from "lucide-react";
 import { authClient, useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
 import { getTenantSubdomain } from "@/lib/tenant-subdomain";
@@ -9,7 +9,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { FilterChips } from "@/components/superadmin/filter-chips";
 
 type Status = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
-type Channel = "PHONE" | "VERBAL" | "IN_PERSON";
+type Channel = "PORTAL" | "PHONE" | "VERBAL" | "IN_PERSON";
 type IdentityCheck = "SCHOOL_ID" | "KNOWN_PHONE" | "IN_PERSON_RECOGNITION" | "STAFF_CONFIRMATION" | "OTHER";
 
 interface SchoolUser { id: string; name: string; email: string; phone: string | null; role: string; }
@@ -20,15 +20,15 @@ interface CaseSummary {
   _count: { replies: number };
 }
 interface CaseDetail extends CaseSummary {
-  description: string; requestChannel: Channel; identityCheck: IdentityCheck;
-  identityCheckNotes: string; identityVerifiedAt: string;
+  description: string; requestChannel: Channel; identityCheck: IdentityCheck | null;
+  identityCheckNotes: string | null; identityVerifiedAt: string | null;
   createdBy: { id: string; name: string };
   replies: { id: string; message: string; createdAt: string; author: { id: string; name: string; role: string } }[];
 }
 interface CasesResponse { data: CaseSummary[]; meta: { total: number; page: number; limit: number; totalPages: number }; }
 interface TempCredentials { loginEmail: string; loginId?: string; temporaryPassword: string; mustChangePassword: true; }
 
-const channelLabels: Record<Channel, string> = { PHONE: "Phone call", VERBAL: "Verbal request", IN_PERSON: "In person" };
+const channelLabels: Record<Channel, string> = { PORTAL: "Support page", PHONE: "Phone call", VERBAL: "Verbal request", IN_PERSON: "In person" };
 const checkLabels: Record<IdentityCheck, string> = {
   SCHOOL_ID: "School ID checked", KNOWN_PHONE: "Known phone number", IN_PERSON_RECOGNITION: "Recognized in person",
   STAFF_CONFIRMATION: "Confirmed by school staff", OTHER: "Other school-approved check",
@@ -59,6 +59,7 @@ export function SchoolUserSupportDesk() {
   const [credentials, setCredentials] = useState<TempCredentials | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [requestedAccessLevel, setRequestedAccessLevel] = useState<"READ_ONLY" | "MANAGE" | "">("");
   const userQuery = useDebouncedValue(userSearch.trim());
   const caseQuery = useDebouncedValue(caseSearch.trim());
   const caseParams = new URLSearchParams({ page: String(page), limit: "15" });
@@ -116,6 +117,15 @@ export function SchoolUserSupportDesk() {
   const statusMutation = useMutation({
     mutationFn: (status: "IN_PROGRESS" | "RESOLVED" | "CLOSED") => apiFetch(`/support/school-cases/${selectedId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["support", "school-case", selectedId] }); await client.invalidateQueries({ queryKey: ["support", "school-cases"] }); },
+  });
+  const escalateMutation = useMutation({
+    mutationFn: () => apiFetch(`/support/school-cases/${selectedId}/escalate`, {
+      method: "POST", body: JSON.stringify({ requestedAccessLevel: requestedAccessLevel || null }),
+    }),
+    onSuccess: async () => {
+      setFeedback("Escalated to SchoolHub. The requester will receive updates in their Support page.");
+      await Promise.all([client.invalidateQueries({ queryKey: ["support", "school-case", selectedId] }), client.invalidateQueries({ queryKey: ["support", "school-cases"] }), client.invalidateQueries({ queryKey: ["notifications"] })]);
+    },
   });
   const resetMutation = useMutation({
     mutationFn: () => apiFetch<TempCredentials>(`/support/school-cases/${selectedId}/reset-login`, { method: "POST" }),
@@ -234,20 +244,23 @@ export function SchoolUserSupportDesk() {
       </aside>
       <div className="min-w-0">
         {!selectedId ? <div className="flex min-h-[420px] flex-col items-center justify-center p-8 text-center"><UserRoundSearch className="mb-3 size-8 text-muted-foreground" /><h3 className="text-sm font-semibold">Select a school case</h3><p className="mt-1 max-w-sm text-xs text-muted-foreground">Review the request and verification record before resetting credentials or starting a support session.</p></div> : caseDetailQuery.isPending ? <p role="status" className="p-6 text-sm text-muted-foreground">Loading case…</p> : caseDetailQuery.error || !activeCase ? <p role="alert" className="p-6 text-sm text-destructive">{messageOf(caseDetailQuery.error)}</p> : <article className="flex min-h-[480px] flex-col">
-          <header className="space-y-3 border-b border-border p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[11px] text-primary">{activeCase.category ?? "General"} · {channelLabels[activeCase.requestChannel]}</p><h3 className="mt-1 text-lg font-bold">{activeCase.subject}</h3><p className="mt-1 text-xs text-muted-foreground">For {activeCase.submittedBy.name} · recorded by {activeCase.createdBy.name} · {new Date(activeCase.createdAt).toLocaleString()}</p></div><span className="rounded-full border border-border px-2.5 py-1 text-xs">{activeCase.status.replaceAll("_", " ")}</span></div><div className="rounded-lg bg-muted/60 p-3 text-xs"><p className="font-semibold">Request verification</p><p className="mt-1">{checkLabels[activeCase.identityCheck]} · {activeCase.identityCheckNotes}</p><p className="mt-1 text-muted-foreground">Verified {new Date(activeCase.identityVerifiedAt).toLocaleString()}</p></div>
+          <header className="space-y-3 border-b border-border p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[11px] text-primary">{activeCase.category ?? "General"} · {channelLabels[activeCase.requestChannel]}</p><h3 className="mt-1 text-lg font-bold">{activeCase.subject}</h3><p className="mt-1 text-xs text-muted-foreground">For {activeCase.submittedBy.name} · recorded by {activeCase.createdBy.name} · {new Date(activeCase.createdAt).toLocaleString()}</p></div><span className="rounded-full border border-border px-2.5 py-1 text-xs">{activeCase.status.replaceAll("_", " ")}</span></div>{activeCase.identityCheck && activeCase.identityCheckNotes && activeCase.identityVerifiedAt ? <div className="rounded-lg bg-muted/60 p-3 text-xs"><p className="font-semibold">Request verification</p><p className="mt-1">{checkLabels[activeCase.identityCheck]} · {activeCase.identityCheckNotes}</p><p className="mt-1 text-muted-foreground">Verified {new Date(activeCase.identityVerifiedAt).toLocaleString()}</p></div> : <p className="rounded-lg bg-muted/60 p-3 text-xs">Submitted directly by the signed-in school user.</p>}
             {activeCase.category === "Account access" && activeCase.status !== "CLOSED" && <button type="button" disabled={resetMutation.isPending} onClick={() => resetMutation.mutate()} className="inline-flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold"><KeyRound className="size-3.5" />{resetMutation.isPending ? "Issuing…" : "Issue temporary password"}</button>}
             {activeCase.status === "OPEN" && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("IN_PROGRESS")} className="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold">Start working</button>}
             {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("RESOLVED")} className="ml-2 rounded-lg border border-success/30 px-3 py-2 text-xs font-semibold text-success">Mark resolved</button>}
             {activeCase.status === "RESOLVED" && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("CLOSED")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">Close case</button>}
+            {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3"><label className="text-xs font-medium">SchoolHub access needed?<select value={requestedAccessLevel} onChange={(event) => setRequestedAccessLevel(event.target.value as "READ_ONLY" | "MANAGE" | "")} className="mt-1 block rounded-lg border border-input bg-background px-2 py-2"><option value="">No portal access requested</option><option value="READ_ONLY">Read-only access</option><option value="MANAGE">Manage access</option></select></label><button type="button" disabled={escalateMutation.isPending} onClick={() => escalateMutation.mutate()} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold">{escalateMutation.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ArrowUpRight className="size-3.5" />}Escalate to SchoolHub</button></div>}
             {resetMutation.error && <p role="alert" className="text-xs text-destructive">Could not issue a temporary password: {messageOf(resetMutation.error)}</p>}
             {statusMutation.error && <p role="alert" className="text-xs text-destructive">Could not update the case: {messageOf(statusMutation.error)}</p>}
+            {escalateMutation.error && <p role="alert" className="text-xs text-destructive">Could not escalate the case: {messageOf(escalateMutation.error)}</p>}
+            {feedback && <p role="status" className="text-xs text-success">{feedback}</p>}
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto bg-muted/50 p-4">
             <div className="rounded-xl border border-border bg-card p-3"><p className="mb-1 text-xs font-semibold">Recorded request</p><p className="whitespace-pre-wrap text-sm">{activeCase.description}</p></div>
             {activeCase.replies.map((item) => <div key={item.id} className="rounded-xl border border-border bg-card p-3"><p className="mb-1 text-xs font-semibold">{item.author.name} · {new Date(item.createdAt).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{item.message}</p></div>)}
           </div>
           {activeCase.status !== "CLOSED" && <form onSubmit={(event) => { event.preventDefault(); if (reply.trim().length >= 2) replyMutation.mutate(); }} className="flex items-end gap-2 border-t border-border p-3"><label htmlFor="school-case-reply" className="min-w-0 flex-1 text-xs font-medium">Add case note<textarea id="school-case-reply" value={reply} onChange={(event) => setReply(event.target.value)} minLength={2} maxLength={10000} rows={2} className="mt-1 block w-full resize-y rounded-lg border border-input bg-background p-2 text-sm" /></label><button type="submit" disabled={reply.trim().length < 2 || replyMutation.isPending} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{replyMutation.isPending ? "Sending…" : "Reply"}</button>{replyMutation.error && <span role="alert" className="text-xs text-destructive">{messageOf(replyMutation.error)}</span>}</form>}
-          {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <div className="space-y-2 border-t border-border p-3"><label htmlFor="school-support-reason" className="block text-xs font-semibold">Start a support session as this user</label><textarea id="school-support-reason" value={assistReason} onChange={(event) => setAssistReason(event.target.value)} minLength={10} maxLength={500} rows={2} placeholder="What are you helping them complete? (10–500 characters)" className="block w-full rounded-lg border border-input bg-background p-2 text-sm" /><div className="flex flex-wrap items-center justify-between gap-2"><p className="max-w-lg text-[11px] text-muted-foreground">This starts a visible, audited session for this issue. Don’t use impersonation for password recovery.</p><button type="button" disabled={assistReason.trim().length < 10 || startingSupport} onClick={() => void startImpersonation()} className="inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">{startingSupport && <LoaderCircle className="size-3.5 animate-spin" />}{startingSupport ? "Starting…" : `Assist as ${activeCase.submittedBy.name}`}</button></div></div>}
+          {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && activeCase.identityVerifiedAt && <div className="space-y-2 border-t border-border p-3"><label htmlFor="school-support-reason" className="block text-xs font-semibold">Start a support session as this user</label><textarea id="school-support-reason" value={assistReason} onChange={(event) => setAssistReason(event.target.value)} minLength={10} maxLength={500} rows={2} placeholder="What are you helping them complete? (10–500 characters)" className="block w-full rounded-lg border border-input bg-background p-2 text-sm" /><div className="flex flex-wrap items-center justify-between gap-2"><p className="max-w-lg text-[11px] text-muted-foreground">This starts a visible, audited session for this issue. Don’t use impersonation for password recovery.</p><button type="button" disabled={assistReason.trim().length < 10 || startingSupport} onClick={() => void startImpersonation()} className="inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold disabled:opacity-50">{startingSupport && <LoaderCircle className="size-3.5 animate-spin" />}{startingSupport ? "Starting…" : `Assist as ${activeCase.submittedBy.name}`}</button></div></div>}
         </article>}
       </div>
     </div>

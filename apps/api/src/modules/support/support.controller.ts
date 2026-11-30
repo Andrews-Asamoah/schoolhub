@@ -40,6 +40,7 @@ import { z } from "zod";
 
 const SCHOOL_SUPPORT_ROLES = ["owner", "admin", "headteacher", "teacher", "accountant", "staff", "student", "guardian"] as const;
 const SCHOOL_ADMIN_ROLES = ["owner", "admin", "headteacher"] as const;
+const SCHOOL_ESCALATION_ROLES = ["owner", "admin", "headteacher", "accountant"] as const;
 
 @Controller("support")
 export class SupportController {
@@ -48,7 +49,7 @@ export class SupportController {
   @Get("school-users")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   listSchoolUsers(
     @CurrentSchool() school: School,
     @Query("q") q = "",
@@ -59,7 +60,7 @@ export class SupportController {
   @Get("school-cases")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   listSchoolCases(
     @CurrentSchool() school: School,
     @Query(new ZodValidationPipe(supportTicketListQuerySchema)) query: SupportTicketListQuery,
@@ -70,7 +71,7 @@ export class SupportController {
   @Post("school-cases")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   createSchoolCase(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
@@ -84,7 +85,7 @@ export class SupportController {
   @Get("school-cases/:ticketId")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   getSchoolCase(@CurrentSchool() school: School, @Param("ticketId") ticketId: string) {
     return this.supportService.getSchoolCase(school.id, ticketId);
   }
@@ -92,7 +93,7 @@ export class SupportController {
   @Post("school-cases/:ticketId/replies")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   replyToSchoolCase(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
@@ -105,7 +106,7 @@ export class SupportController {
   @Patch("school-cases/:ticketId/status")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   updateSchoolCase(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
@@ -152,6 +153,21 @@ export class SupportController {
     return this.supportService.issueCasePasswordReset(school, { id: user.id, schoolRole: role }, ticketId);
   }
 
+  @Post("school-cases/:ticketId/escalate")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin", "headteacher", "accountant")
+  escalateSchoolCase(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("ticketId") ticketId: string,
+    @Body(new ZodValidationPipe(z.object({ requestedAccessLevel: z.enum(["READ_ONLY", "MANAGE"]).nullable().optional() }))) body: { requestedAccessLevel?: "READ_ONLY" | "MANAGE" | null },
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    if (user.id !== actor.id) throw new BadRequestException("Support requests cannot be escalated while impersonating another user.");
+    return this.supportService.escalateSchoolCase(school, ticketId, actor, body.requestedAccessLevel ?? null);
+  }
+
   @Get("tickets")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
@@ -162,13 +178,16 @@ export class SupportController {
     @CurrentSchoolRole() role: string | undefined,
     @Query(new ZodValidationPipe(supportTicketListQuerySchema)) query: SupportTicketListQuery,
   ) {
-    return this.supportService.listSchoolTickets(school.id, user.id, SCHOOL_ADMIN_ROLES.includes(role as typeof SCHOOL_ADMIN_ROLES[number]), query);
+    if (!SCHOOL_ESCALATION_ROLES.includes(role as typeof SCHOOL_ESCALATION_ROLES[number])) {
+      return this.supportService.listSchoolRequests(school.id, user.id, query);
+    }
+    return this.supportService.listSchoolTickets(school.id, user.id, true, query);
   }
 
   @Post("tickets")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles(...SCHOOL_SUPPORT_ROLES)
+  @Roles(...SCHOOL_ESCALATION_ROLES)
   createSchoolTicket(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
@@ -176,9 +195,11 @@ export class SupportController {
     @Body(new ZodValidationPipe(createSupportTicketSchema))
     input: CreateSupportTicketInput,
   ) {
+    const canEscalate = SCHOOL_ESCALATION_ROLES.includes(role as typeof SCHOOL_ESCALATION_ROLES[number]);
+    if (!canEscalate) throw new BadRequestException("Contact your school administrator for support. They can escalate issues to SchoolHub.");
     const canRequestSchoolAccess = SCHOOL_ADMIN_ROLES.includes(role as typeof SCHOOL_ADMIN_ROLES[number]);
-    if (!canRequestSchoolAccess && (input.requestedAccessLevel || input.requestChannel !== "PORTAL")) {
-      throw new BadRequestException("Only school administrators can submit offline escalations or request school-portal access.");
+    if (!canRequestSchoolAccess && input.requestedAccessLevel) {
+      throw new BadRequestException("Only school administrators can request school-portal access.");
     }
     return this.supportService.createTicket(school.id, user.id, input, canRequestSchoolAccess);
   }
@@ -193,7 +214,10 @@ export class SupportController {
     @CurrentSchoolRole() role: string | undefined,
     @Param("ticketId") ticketId: string,
   ) {
-    return this.supportService.getSchoolTicket(school.id, ticketId, user.id, SCHOOL_ADMIN_ROLES.includes(role as typeof SCHOOL_ADMIN_ROLES[number]));
+    if (!SCHOOL_ESCALATION_ROLES.includes(role as typeof SCHOOL_ESCALATION_ROLES[number])) {
+      return this.supportService.getSchoolRequest(school.id, ticketId, user.id);
+    }
+    return this.supportService.getSchoolTicket(school.id, ticketId, user.id, true);
   }
 
   @Post("tickets/:ticketId/replies")
@@ -208,6 +232,9 @@ export class SupportController {
     @Body(new ZodValidationPipe(supportTicketReplySchema))
     input: SupportTicketReplyInput,
   ) {
+    if (!SCHOOL_ESCALATION_ROLES.includes(role as typeof SCHOOL_ESCALATION_ROLES[number])) {
+      return this.supportService.replyToSchoolRequest(school.id, ticketId, user.id, input);
+    }
     return this.supportService.replyToSchoolTicket(
       school.id,
       ticketId,
@@ -217,10 +244,22 @@ export class SupportController {
     );
   }
 
+  @Post("school-requests")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("teacher", "staff", "student", "guardian")
+  createSchoolRequest(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(createSupportTicketSchema)) input: CreateSupportTicketInput,
+  ) {
+    return this.supportService.createSchoolRequest(school.id, user.id, input);
+  }
+
   @Patch("tickets/:ticketId/status")
   @UseGuards(SchoolTenantGuard, RolesGuard)
   @AllowInactiveSubscription()
-  @Roles("owner", "admin")
+  @Roles("owner", "admin", "headteacher")
   updateSchoolTicket(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
