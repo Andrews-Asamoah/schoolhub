@@ -4,15 +4,73 @@ Production releases come from `main`. See the
 [production versioning runbook](../../docs/runbooks/production-versioning.md)
 for Windows setup builds, signed updates and release tags.
 
-## Frontend targets
+## Quick start: build and run the Windows executable
 
-```sh
-pnpm install --frozen-lockfile --filter @schoolhub/web...
-pnpm --filter @schoolhub/shared build
+Use PowerShell from the repository root. Install Node.js 22 or later, pnpm
+12.4.1, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio
+Build Tools with **Desktop development with C++**, WebView2 Runtime, Perl and
+NASM. See the [Tauri Windows prerequisites][tauri-prereqs].
+
+Install the workspace dependencies and choose the API origin that this
+executable will use. The API origin must be bare HTTPS in production, without
+`/api`; for a local debug executable, use `http://127.0.0.1:3001`.
+
+```powershell
+# Run from D:\Projects\schoolhub
+pnpm install --frozen-lockfile --filter '@schoolhub/web...'
+rustup target add x86_64-pc-windows-msvc
+
+# Production executable: replace this with your deployed HTTPS API origin.
+$env:SCHOOLHUB_API_ORIGIN = 'https://api.your-domain.com'
+Set-Location apps/desktop
+pnpm run build:windows
+if ($LASTEXITCODE -ne 0) { throw 'Desktop executable build failed.' }
+```
+
+The build prints the full path to the standalone `.exe`. With the current
+version (`0.1.0`), it is:
+
+```powershell
+.\src-tauri\target\x86_64-pc-windows-msvc\release\schoolHub-v0.1.0.exe
+```
+
+To run the newest version without editing the version in the command:
+
+```powershell
+$exe = Get-ChildItem .\src-tauri\target\x86_64-pc-windows-msvc\release\schoolHub-v*.exe |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $exe) { throw 'Build the executable first.' }
+& $exe.FullName
+```
+
+The build script rebuilds the shared package and desktop frontend, then
+compiles the Windows x64 Tauri shell. It creates a standalone executable; it
+does not create an installer.
+
+## Automated checks
+
+Run these from the repository root before a release:
+
+```powershell
+pnpm --filter @schoolhub/desktop check
+pnpm --filter @schoolhub/desktop test
+pnpm --filter @schoolhub/web typecheck
 pnpm --filter @schoolhub/web build
-pnpm --filter @schoolhub/web test
 pnpm --filter @schoolhub/web build:desktop
 ```
+
+Run the native Rust tests from the repository root as well:
+
+```powershell
+Set-Location apps/desktop/src-tauri
+cargo test --locked --lib
+Set-Location ../../..
+```
+
+`@schoolhub/desktop test` runs the isolated outbox spike tests. The Rust
+command covers the native HTTP, saved-session, Windows credential-store and
+SQLCipher tests. These automated checks do not replace launching the built
+executable against a real API.
 
 The web and desktop outputs are separate (`dist` / `dist-desktop`). The desktop
 build checks that it includes every non-SuperAdmin route, including the public
@@ -21,37 +79,6 @@ components. Select the school before opening `/apply`; admissions staff can also
 copy the public application link from the desktop workspace. For deployments using another web domain, set
 `VITE_SCHOOLHUB_WEB_DOMAIN` to the tenant root domain before building. Native
 imports stay inside `apps/web/src/lib/platform/desktop/`.
-
-## Build a Windows x64 executable
-
-Build from the production source on `main`. On Windows, install Node.js 22 or
-later, pnpm 12.4.1, stable Rust with the MSVC toolchain, Visual Studio Build
-Tools with **Desktop development with C++**, and the Microsoft Edge WebView2
-Runtime. Install Perl and NASM for the vendored OpenSSL build and make sure
-both are on your PATH. See the [Tauri Windows prerequisites][tauri-prereqs].
-
-Open PowerShell at the repository root. Replace the sample value of
-`SCHOOLHUB_API_ORIGIN` with the deployed API's HTTPS origin without `/api`.
-Tauri compiles this value into the executable. Rebuild if it changes. The
-desktop build automatically rebuilds the shared workspace package.
-
-```powershell
-git switch main
-git pull --ff-only origin main
-rustup target add x86_64-pc-windows-msvc
-pnpm install --frozen-lockfile --filter '@schoolhub/web...'
-
-$env:SCHOOLHUB_API_ORIGIN = 'https://api.your-domain.com'
-Set-Location apps/desktop
-pnpm run build:windows
-```
-
-The command prints the path to the versioned standalone executable. Run it from
-`apps/desktop` using the version shown in the output. For example:
-
-```powershell
-& '.\src-tauri\target\x86_64-pc-windows-msvc\release\schoolHub-v0.1.0.exe'
-```
 
 ### Generate the Windows setup installer
 
@@ -67,16 +94,43 @@ Run the generated `*-setup.exe` to install SchoolHub. Local builds are for
 installation testing. Use the [production versioning runbook][release-guide]
 to build and publish the signed updater artifacts for school installations.
 
-### Test against the API on your PC
+### Build and test against a local API
 
-With your database and API running locally, use a debug executable from
-`apps/desktop`. The API must be available at the configured port.
+Start PostgreSQL and run these commands in the first PowerShell window from the
+repository root. `pnpm db:deploy` applies pending migrations without resetting
+the local database; use the same `.env` as the API.
+
+```powershell
+pnpm db:deploy
+pnpm --filter @schoolhub/api dev
+```
+
+Wait for the API to report ready, then use this second PowerShell window from
+the repository root to build and launch a debug executable:
 
 ```powershell
 $env:SCHOOLHUB_API_ORIGIN = 'http://127.0.0.1:3001'
+Set-Location apps/desktop
 pnpm run build:windows --debug
-& '.\src-tauri\target\x86_64-pc-windows-msvc\debug\schoolHub-v0.1.0.exe'
+if ($LASTEXITCODE -ne 0) { throw 'Debug executable build failed.' }
+$exe = Get-ChildItem .\src-tauri\target\x86_64-pc-windows-msvc\debug\schoolHub-v*.exe |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $exe) { throw 'Debug executable was not created.' }
+& $exe.FullName
 ```
+
+The debug executable talks directly to the local API. Confirm it with:
+
+```powershell
+curl.exe --noproxy "*" -i http://127.0.0.1:3001/api/health/ready
+```
+
+For the manual smoke test, select a school, sign in with a school account,
+complete 2FA if enabled, then navigate through the pages available to that
+role. Check one representative read and write workflow, upload and download a
+file, print a report, and sign out. Repeat with accounts for other school
+roles when checking role-specific pages. SuperAdmin pages are intentionally
+not included in the desktop app.
 
 ### Build from Git Bash on Windows
 
@@ -123,14 +177,18 @@ missing module using Strawberry Perl's CPAN client.
 
 At launch, select the school code and sign in online. Rust handles the HTTP
 connection, bearer token and short-lived 2FA cookie jar. Redirects and
-SuperAdmin access are refused. Sign-in can optionally be saved in Windows Credential Manager on a personal
-Windows account. At launch, enter the school and your email, then choose Use
-saved sign-in to validate it online. Forget saved sign-in removes only that
-account's saved credential. Passwords and challenge cookies are never saved.
-Other operating systems have no persistence backend in this increment. Real API and Windows runtime sign-in remain to be
-validated. The server now enforces persisted desktop session channels, plan/school desktop entitlements and a minimum client version. Apply the session-channel migration before deploying the new API; enable desktop access in the web SuperAdmin plan or subscription editor.
-Table reports print from the active desktop window without opening a popup.
-Windows runtime acceptance still covers print preview, file downloads and uploads.
+SuperAdmin access are refused. On Windows, sign-in can optionally be saved in
+Windows Credential Manager. Choose **Use saved sign-in** to validate the stored
+credential online; **Forget saved sign-in** removes only that account's saved
+credential. Passwords and 2FA challenge cookies are never saved. Other
+operating systems do not have a saved-credential backend in this release.
+
+The server enforces desktop session channels, subscription entitlements and a
+minimum client version. Apply the session-channel database migration before
+deploying the API, and enable desktop access on the school's plan or subscription
+in SuperAdmin. Table reports print from the active desktop window. Use the
+manual smoke test above to check print preview, file downloads and uploads on
+the target Windows installation.
 
 For development with an installed Tauri CLI, use `cargo tauri dev --features
 shell` from this directory. Its frontend hook runs `dev:desktop`; debug builds

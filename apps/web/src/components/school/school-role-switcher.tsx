@@ -113,7 +113,7 @@ export function SchoolRoleSwitcher() {
   if (!activeRole) return null;
 
   if (isPlatformSupport) {
-    return <div className="flex h-9 items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-800 dark:text-amber-200"><UserRoundCog className="size-4" />Platform support</div>;
+    return <div className="flex h-9 items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 text-xs font-semibold text-warning"><UserRoundCog className="size-4" />Platform support</div>;
   }
 
   // Single role static badge

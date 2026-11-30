@@ -180,28 +180,28 @@ export function SchoolWorkspaceLayout({
             <TwoFactorNudge />
 
             {isPlatformSupport && supportAccess && (
-              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-950 shadow-sm dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="font-semibold">Platform support session · {supportAccess.schoolName}</p>
                   <p className="mt-1 text-xs">You are signed in as {session.user.name}. Reason: {supportAccess.reason}</p>
                   <p className="mt-1 text-xs">Access ends {new Date(supportAccess.expiresAt).toLocaleString()}.</p>
                 </div>
                 <div className="shrink-0">
-                  <button type="button" disabled={endingSupport} onClick={() => void exitSupportAccess()} className="rounded-lg border border-amber-700/30 px-3 py-2 text-sm font-semibold hover:bg-amber-500/15 disabled:opacity-50">{endingSupport ? "Ending…" : "End support access"}</button>
+                  <button type="button" disabled={endingSupport} onClick={() => void exitSupportAccess()} className="rounded-lg border border-warning/40 px-3 py-2 text-sm font-semibold hover:bg-warning/10 disabled:opacity-50">{endingSupport ? "Ending…" : "End support access"}</button>
                   {supportEndError && <p role="alert" className="mt-1 max-w-56 text-xs text-destructive">{supportEndError}</p>}
                 </div>
               </section>
             )}
 
             {isUserSupportImpersonation && userSupportAccess && (
-              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-violet-500/40 bg-violet-500/10 p-4 text-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 text-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="font-semibold">You are assisting {userSupportAccess.targetName}</p>
                   <p className="mt-1 text-xs">Your administrator identity is recorded. Case: {userSupportAccess.ticketId}. Reason: {userSupportAccess.reason}</p>
                   <p className="mt-1 text-xs">This session expires {new Date(userSupportAccess.expiresAt).toLocaleString()}.</p>
                 </div>
                 <div className="shrink-0">
-                  <button type="button" disabled={endingUserSupport} onClick={() => void stopUserSupport()} className="rounded-lg border border-violet-700/30 px-3 py-2 text-sm font-semibold hover:bg-violet-500/15 disabled:opacity-50">{endingUserSupport ? "Ending…" : "End user support"}</button>
+                  <button type="button" disabled={endingUserSupport} onClick={() => void stopUserSupport()} className="rounded-lg border border-primary/40 px-3 py-2 text-sm font-semibold hover:bg-primary/10 disabled:opacity-50">{endingUserSupport ? "Ending…" : "End user support"}</button>
                   {userSupportError && <p role="alert" className="mt-1 max-w-56 text-xs text-destructive">{userSupportError}</p>}
                 </div>
               </section>

@@ -57,7 +57,7 @@ export function SchoolSupportAccessButton({ ticket }: Props) {
     <button type="button" onClick={() => setOpen(true)} className="superadmin-button-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold">
       <Headset className="size-3.5" /> Open authorized school portal
     </button>
-    {open && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>
+    {open && <div className="fixed inset-0 z-100 flex items-center justify-center bg-overlay p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="support-access-title" className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl">
         <h2 id="support-access-title" className="text-lg font-semibold">Assist {ticket.school.name}</h2>
         <p className="mt-2 text-sm text-muted-foreground">This ticket authorizes a one-hour platform support session. Your platform account remains visible and all access is audited.</p>
