@@ -13,7 +13,7 @@ import {
   Ticket,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   CloseTicketForm,
   CreateTicketForm,
@@ -21,10 +21,9 @@ import {
   ReplyForm,
 } from "@/components/support/ticket-forms";
 import { apiFetch } from "@/lib/api";
-import { FilterChips } from "@/components/superadmin/filter-chips";
-import { SearchInput } from "@/components/superadmin/search-input";
+import { FilterChips } from "@/components/ui/filter-chips";
+import { SearchInput } from "@/components/ui/search-input";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { SchoolSupportAccessButton } from "@/components/superadmin/school-support-access-button";
 import { useSchoolRole } from "@/components/school/school-role-switcher";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
@@ -63,6 +62,7 @@ interface TicketDetail extends TicketSummary {
 
 interface TicketWorkspaceProps {
   mode: "school" | "school-local" | "platform";
+  renderTicketAction?: (ticket: { id: string; status: TicketStatus; requestedAccessLevel: "READ_ONLY" | "MANAGE" | null; school: { id: string; name: string; subdomain: string } }) => ReactNode;
 }
 
 const SUPPORT_REFRESH_INTERVAL_MS = 30_000;
@@ -110,7 +110,7 @@ function getErrorMessage(error: Error | null) {
   return error?.message ?? "Something went wrong. Please try again.";
 }
 
-export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
+export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspaceProps) {
   const queryClient = useQueryClient();
   const { activeRole } = useSchoolRole();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -403,14 +403,12 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
                     </p>
                   </div>
                   <StatusBadge status={ticket.status} />
-                    {mode === "platform" && ticket.school?.subdomain && (
-                      <SchoolSupportAccessButton ticket={{
+                    {mode === "platform" && ticket.school?.subdomain && renderTicketAction?.({
                         id: ticket.id,
                         status: ticket.status,
                         requestedAccessLevel: ticket.requestedAccessLevel ?? null,
                         school: { id: ticket.school.id, name: ticket.school.name, subdomain: ticket.school.subdomain },
-                      }} />
-                    )}
+                      })}
                 </div>
                 {mode === "platform" && (
                   <PlatformTicketUpdateForm

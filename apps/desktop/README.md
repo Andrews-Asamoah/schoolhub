@@ -15,10 +15,10 @@ pnpm --filter @schoolhub/web build:desktop
 ```
 
 The web and desktop outputs are separate (`dist` / `dist-desktop`). The desktop
-build checks that it includes every shared route. All school portals are served
-from the same workspace components. Platform SuperAdmin and the public application
-form run in the browser. Admissions staff can copy the application link from the
-desktop workspace. For deployments using another web domain, set
+build checks that it includes every non-SuperAdmin route, including the public
+school application form. All school portals are served from the same workspace
+components. Select the school before opening `/apply`; admissions staff can also
+copy the public application link from the desktop workspace. For deployments using another web domain, set
 `VITE_SCHOOLHUB_WEB_DOMAIN` to the tenant root domain before building. Native
 imports stay inside `apps/web/src/lib/platform/desktop/`.
 

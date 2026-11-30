@@ -25,7 +25,7 @@ export default defineConfig({
       ...(desktop
         ? {
             generatedRouteTree: "./src/generated/routeTree.desktop.gen.ts",
-            routeFileIgnorePattern: "(^|/)(admin|apply)(/|\\.|$)",
+            routeFileIgnorePattern: "(^|/)admin(/|\\.|$)",
           }
         : {}),
     }),
@@ -58,7 +58,7 @@ export default defineConfig({
             for (const id of Object.keys(chunk.modules ?? {})) {
               if (
                 desktop &&
-                /\/src\/(routes\/admin(?:\/|\.)|routes\/apply(?:\/|\.)|components\/superadmin\/)/.test(
+                /\/src\/(routes\/admin(?:\/|\.)|components\/superadmin\/)/.test(
                   id.replaceAll("\\", "/"),
                 )
               ) {

@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { getTenantSubdomain } from "@/lib/tenant-subdomain";
 import { setSchoolUserSupportAccess } from "@/lib/school-user-support-access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { FilterChips } from "@/components/superadmin/filter-chips";
+import { FilterChips } from "@/components/ui/filter-chips";
 
 type Status = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 type Channel = "PORTAL" | "PHONE" | "VERBAL" | "IN_PERSON";

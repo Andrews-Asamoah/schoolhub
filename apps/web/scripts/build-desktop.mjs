@@ -27,7 +27,7 @@ function fullPaths(file) {
 if (!dev) {
   const webRoutes = fullPaths("../src/routeTree.gen.ts");
   const desktopRoutes = new Set(fullPaths("../src/generated/routeTree.desktop.gen.ts"));
-  const sharedPaths = webRoutes.filter((path) => !/^\/(admin|apply)(\/|$)/.test(path));
+  const sharedPaths = webRoutes.filter((path) => !/^\/admin(\/|$)/.test(path));
   const missing = sharedPaths.filter((path) => !desktopRoutes.has(path));
   if (missing.length) throw new Error(`Web routes missing from desktop: ${missing.join(", ")}`);
   console.log(`Desktop includes all ${sharedPaths.length} shared web routes.`);
