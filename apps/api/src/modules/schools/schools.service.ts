@@ -299,7 +299,11 @@ export class SchoolsService {
 
   async listSchoolMembers(schoolId: string) {
     const members = await this.prisma.client.member.findMany({
-      where: { organization: { school: { id: schoolId } }, banned: false },
+      where: {
+        organization: { school: { id: schoolId } },
+        banned: false,
+        role: { not: "student" },
+      },
       select: {
         userId: true,
         role: true,

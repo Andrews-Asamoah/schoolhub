@@ -29,6 +29,13 @@ export function checkRoleChange({ actorRole, target, requested }: RoleChangeRequ
   }
 
   const existing = new Set([target.role, ...target.roles]);
+  if (existing.has("student") !== wanted.has("student")) {
+    return {
+      ok: false,
+      kind: "bad-request",
+      message: "Student access is managed through student enrollment and cannot be changed here.",
+    };
+  }
   const changesManagementAccess = OWNER_ONLY_ROLES.some((role) => existing.has(role) !== wanted.has(role));
   if (changesManagementAccess && actorRole !== "owner") {
     return {

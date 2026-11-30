@@ -32,7 +32,7 @@ const ROLE_HELP: Record<Role, string> = {
   guardian: "Parent portal for their own children. Can be combined with any other role.",
 };
 
-const assignable = ROLES.filter((role) => role !== "owner");
+const assignable = ROLES.filter((role) => role !== "owner" && role !== "student");
 const inputClass =
   "h-9 rounded-lg border border-border bg-card px-3 text-xs text-foreground/80 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20";
 
@@ -172,7 +172,7 @@ export function TeamRoleWorkspace() {
           <Select value={filter} onValueChange={(value) => setFilter(value as Role | "all")}>
             <SelectTrigger aria-label="Filter team by role" className={inputClass}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Everyone ({members.data?.length ?? 0})</SelectItem>
+              <SelectItem value="all">All team members ({members.data?.length ?? 0})</SelectItem>
               {ROLES.filter((role) => counts.has(role)).map((role) => (
                 <SelectItem key={role} value={role}>{schoolRoleLabel(role)} ({counts.get(role)})</SelectItem>
               ))}
@@ -188,10 +188,10 @@ export function TeamRoleWorkspace() {
         exportTitle="Team roles"
         canExport={canExport}
         searchPlaceholder="Search name or email…"
-        emptyTitle={filter === "all" ? "No school accounts yet" : "No one has this role"}
+        emptyTitle={filter === "all" ? "No team members yet" : "No one has this role"}
         emptyDescription={
           filter === "all"
-            ? "Accounts appear here once people are given a login."
+            ? "School staff accounts appear here once people are given a login."
             : "Choose another role to see who holds it."
         }
       />
