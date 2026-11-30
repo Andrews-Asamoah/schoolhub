@@ -90,6 +90,7 @@ export function useSchoolRole() {
     roles: isPlatformSupport ? ["owner"] : query.data?.roles ?? [],
     isPending: !isPlatformSupport && query.isPending,
     error: query.error,
+    refetch: query.refetch,
     isPlatformSupport,
     selectRole,
   };

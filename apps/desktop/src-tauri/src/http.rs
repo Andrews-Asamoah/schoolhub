@@ -11,6 +11,17 @@ use std::{collections::BTreeMap, time::Duration};
 use tokio::sync::Mutex;
 
 const MAX_BYTES: usize = 32 * 1024 * 1024;
+const NATIVE_AUTH_PATHS: [&str; 9] = [
+    "/api/auth/sign-in/email",
+    "/api/auth/sign-out",
+    "/api/auth/organization/set-active",
+    "/api/auth/change-password",
+    "/api/auth/two-factor/enable",
+    "/api/auth/two-factor/disable",
+    "/api/auth/two-factor/generate-backup-codes",
+    "/api/auth/two-factor/verify-totp",
+    "/api/auth/two-factor/verify-backup-code",
+];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -221,6 +232,7 @@ impl DesktopHttp {
         if method == Method::POST && url.path().trim_end_matches('/') == "/api/sync/devices" {
             return Err("Register this installation through the native device command.".into());
         }
+        let is_native_auth_post = method == Method::POST && NATIVE_AUTH_PATHS.contains(&url.path());
         // One request at a time also prevents an old response resurrecting a
         // token after sign-out. Challenge cookies never enter JS or disk.
         let mut session = self.session.lock().await;
@@ -241,6 +253,11 @@ impl DesktopHttp {
             .request(method, url.clone())
             .header("x-schoolhub-client", "desktop")
             .header("x-schoolhub-client-version", env!("CARGO_PKG_VERSION"));
+        // The API accepts native auth only when the request has this fixed
+        // marker and no browser Origin. Never forward a caller-supplied value.
+        if is_native_auth_post {
+            request = request.header("expo-origin", "schoolhub://");
+        }
         for (name, value) in input.headers {
             let name = name.to_ascii_lowercase();
             if allowed_header(&name) && !(name == "x-school-subdomain" && session.school.is_some())

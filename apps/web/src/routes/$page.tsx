@@ -137,7 +137,7 @@ interface School {
 function WorkspaceRoute() {
   const { page } = useParams({ from: "/$page" });
   const navItem = getSchoolNavItem(page);
-  const { activeRole, isPending: rolePending, error: roleError } = useSchoolRole();
+  const { activeRole, isPending: rolePending, error: roleError, refetch } = useSchoolRole();
   const navigate = useNavigate();
   const blocked = Boolean(navItem && activeRole && !canRoleAccessPage(activeRole, navItem.id));
 
@@ -146,8 +146,36 @@ function WorkspaceRoute() {
   useEffect(() => {
     if (blocked) void navigate({ to: "/dashboard", replace: true });
   }, [blocked, navigate]);
-  if (rolePending) return <p role="status" className="p-6">Loading your role…</p>;
-  if (roleError || !activeRole) return <p role="alert" className="p-6">Your role could not be verified. Please sign in again.</p>;
+  if (rolePending) return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+      <section role="status" aria-live="polite" className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg shadow-foreground/5">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <LoaderCircle className="size-6 animate-spin" aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 text-lg font-semibold text-foreground">Preparing your workspace</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">We’re securely checking your school access and loading the right tools for your role.</p>
+        <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+          Connecting to your school
+        </div>
+      </section>
+    </main>
+  );
+  if (roleError || !activeRole) return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+      <section role="alert" className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg shadow-foreground/5">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+          <CircleAlert className="size-6" aria-hidden="true" />
+        </span>
+        <h1 className="mt-5 text-lg font-semibold text-foreground">We couldn’t load your workspace</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Your account is signed in, but we couldn’t verify its school role. Check your connection and try again.</p>
+        <button type="button" onClick={() => void refetch()} className="mt-6 inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+          Try again
+        </button>
+        <p className="mt-4 text-xs text-muted-foreground">If this keeps happening, sign out and sign in again.</p>
+      </section>
+    </main>
+  );
   if (blocked) return null;
 
   if (!navItem) {
