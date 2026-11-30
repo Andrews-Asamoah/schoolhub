@@ -11,7 +11,14 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { studentLoginEmail } from "@schoolhub/shared";
 import { apiFetch, getClientSubdomain } from "@/lib/api";
@@ -19,14 +26,20 @@ import { ThemeToggle } from "@/components/school/theme-toggle";
 import { consumeLogoutNotice } from "@/hooks/use-logout";
 import { signIn, useSession } from "@/lib/auth-client";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
-import { SchoolEntryLoading, useVerifiedSchool } from "@/components/auth/school-entry";
+import {
+  SchoolEntryLoading,
+  useVerifiedSchool,
+} from "@/components/auth/school-entry";
 import type { SchoolPublicInfo } from "@/lib/tenant";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
-const DesktopSessionControls = import.meta.env.VITE_TARGET === "desktop" ? lazy(() => import("@/lib/platform/desktop/session-controls")) : null;
+const DesktopSessionControls =
+  import.meta.env.VITE_TARGET === "desktop"
+    ? lazy(() => import("@/lib/platform/desktop/session-controls"))
+    : null;
 
 const chartBars = [42, 58, 49, 75, 63, 88, 70, 96, 77, 100, 84, 91];
 
@@ -36,9 +49,18 @@ function useSignInLogo(subdomain: string | null, logo?: string | null) {
     if (platform.target !== "desktop" || !subdomain || !logo) return;
     const controller = new AbortController();
     let localUrl: string | undefined;
-    void platform.fetch(`${platform.apiBase}/schools/public/${subdomain}/logo`, { signal: controller.signal })
+    void platform
+      .fetch(`${platform.apiBase}/schools/public/${subdomain}/logo`, {
+        signal: controller.signal,
+      })
       .then(async (response) => {
-        if (!response.ok || !/^image\/(webp|png|jpeg)$/.test(response.headers.get("content-type") ?? "")) return;
+        if (
+          !response.ok ||
+          !/^image\/(webp|png|jpeg)$/.test(
+            response.headers.get("content-type") ?? "",
+          )
+        )
+          return;
         const image = await response.blob();
         if (controller.signal.aborted) return;
         localUrl = URL.createObjectURL(image);
@@ -51,14 +73,24 @@ function useSignInLogo(subdomain: string | null, logo?: string | null) {
     };
   }, [subdomain, logo]);
 
-  return platform.target === "desktop" ? (localLogo?.source === logo ? localLogo?.url : undefined) : logo;
+  return platform.target === "desktop"
+    ? localLogo?.source === logo
+      ? localLogo?.url
+      : undefined
+    : logo;
 }
 
-function SignInLogo({ source, name }: { source?: string | null; name?: string }) {
+function SignInLogo({
+  source,
+  name,
+}: {
+  source?: string | null;
+  name?: string;
+}) {
   return (
     <img
       src={source || "/schoolhub.webp"}
-      alt={source ? name ?? "" : ""}
+      alt={source ? (name ?? "") : ""}
       className="size-full object-contain"
       onError={(event) => {
         if (!event.currentTarget.src.endsWith("/schoolhub.webp")) {
@@ -76,38 +108,51 @@ function LoginPage() {
   // Capture the allowlisted continuation when login starts, before the router
   // changes location and search during the sign-in transition.
   const [feesSchool] = useState(() =>
-    new URLSearchParams(window.location.search).get("continue") === "guardian-fees"
+    new URLSearchParams(window.location.search).get("continue") ===
+    "guardian-fees"
       ? getClientSubdomain()
       : null,
   );
   // Where an expired session came from. Only same-origin paths are accepted.
   const [returnTo] = useState(() => {
     const value = new URLSearchParams(window.location.search).get("redirect");
-    return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : null;
+    return value &&
+      value.startsWith("/") &&
+      !value.startsWith("//") &&
+      !value.startsWith("/login")
+      ? value
+      : null;
   });
-  const finishSignIn = useCallback((user: { role?: string | null; mustChangePassword?: boolean | null } | undefined) => {
-    // Session refresh can remount the sign-in screen while navigation is still settling.
-    if (window.location.pathname.replace(/\/+$/, "") !== "/login") return;
-    if (user?.mustChangePassword) {
-      return navigate({ to: "/change-password", replace: true });
-    }
-    if (user?.role === PLATFORM_STAFF_ROLE) {
-      return navigate({ to: "/admin/schools", replace: true });
-    }
-    if (returnTo) {
-      return navigate({ href: returnTo, replace: true });
-    }
-    if (user?.role === "superAdmin") {
-      return navigate({ to: "/admin/dashboard", replace: true });
-    }
-    if (feesSchool) {
-      return navigate({
-        href: `/guardian-fees?school=${encodeURIComponent(feesSchool)}`,
-        replace: true,
-      });
-    }
-    return navigate({ to: "/dashboard", replace: true });
-  }, [feesSchool, navigate, returnTo]);
+  const finishSignIn = useCallback(
+    (
+      user:
+        | { role?: string | null; mustChangePassword?: boolean | null }
+        | undefined,
+    ) => {
+      // Session refresh can remount the sign-in screen while navigation is still settling.
+      if (window.location.pathname.replace(/\/+$/, "") !== "/login") return;
+      if (user?.mustChangePassword) {
+        return navigate({ to: "/change-password", replace: true });
+      }
+      if (user?.role === PLATFORM_STAFF_ROLE) {
+        return navigate({ to: "/admin/schools", replace: true });
+      }
+      if (returnTo) {
+        return navigate({ href: returnTo, replace: true });
+      }
+      if (user?.role === "superAdmin") {
+        return navigate({ to: "/admin/dashboard", replace: true });
+      }
+      if (feesSchool) {
+        return navigate({
+          href: `/guardian-fees?school=${encodeURIComponent(feesSchool)}`,
+          replace: true,
+        });
+      }
+      return navigate({ to: "/dashboard", replace: true });
+    },
+    [feesSchool, navigate, returnTo],
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -129,7 +174,9 @@ function LoginPage() {
     retry: false,
   });
 
-  const school = schoolDetails ?? (verifiedSchool?.subdomain === subdomain ? verifiedSchool : null);
+  const school =
+    schoolDetails ??
+    (verifiedSchool?.subdomain === subdomain ? verifiedSchool : null);
   const motto = schoolDetails?.motto;
   const schoolLogo = useSignInLogo(subdomain, school?.logo);
 
@@ -150,24 +197,38 @@ function LoginPage() {
       return (
         <SchoolEntryLoading
           title={school?.name ?? "Opening your school"}
-          detail={sessionPending ? "Checking your session." : "Getting your school portal ready."}
+          detail={
+            sessionPending
+              ? "Checking your session."
+              : "Getting your school portal ready."
+          }
         />
       );
     }
     return (
       <main className="flex min-h-screen items-center justify-center bg-background">
-        <div role="status" className="flex items-center gap-3 text-sm text-muted-foreground">
+        <div
+          role="status"
+          className="flex items-center gap-3 text-sm text-muted-foreground"
+        >
           <span className="size-2 animate-pulse rounded-full bg-primary" />
-          {sessionPending ? "Checking your session…" : "Opening your school portal…"}
+          {sessionPending
+            ? "Checking your session…"
+            : "Opening your school portal…"}
         </div>
       </main>
     );
   }
 
-  async function finishInteractiveSignIn(user: Parameters<typeof finishSignIn>[0]) {
+  async function finishInteractiveSignIn(
+    user: Parameters<typeof finishSignIn>[0],
+  ) {
     if (rememberDevice && platform.rememberSession) {
-      try { await platform.rememberSession(); }
-      catch { platform.savedSignInWarning?.(); }
+      try {
+        await platform.rememberSession();
+      } catch {
+        platform.savedSignInWarning?.();
+      }
     }
     await finishSignIn(user);
   }
@@ -182,7 +243,9 @@ function LoginPage() {
       if (!loginEmail.includes("@")) {
         const schoolSub = getClientSubdomain();
         if (!schoolSub) {
-          setError("Open your school’s schoolHub address to sign in with a username, or use your email.");
+          setError(
+            "Open your school’s schoolHub address to sign in with a username, or use your email.",
+          );
           setLoading(false);
           return;
         }
@@ -190,21 +253,28 @@ function LoginPage() {
           `/schools/public/${schoolSub}/resolve-login`,
           { method: "POST", body: JSON.stringify({ identifier: loginEmail }) },
         ).catch(() => null);
-        loginEmail = resolved?.email ?? studentLoginEmail(loginEmail, schoolSub);
+        loginEmail =
+          resolved?.email ?? studentLoginEmail(loginEmail, schoolSub);
       }
       if (subdomain) await platform.prepareSignIn?.(subdomain);
       const result = await signIn.email({ email: loginEmail, password });
       if (result.error) {
-        setError(result.error.status >= 500
-          ? "The school server couldn’t complete sign-in. Try again or contact your administrator."
-          : result.error.message ?? "Sign-in failed. Check your details and try again.");
+        setError(
+          result.error.status >= 500
+            ? "The school server couldn’t complete sign-in. Try again or contact your administrator."
+            : (result.error.message ??
+                "Sign-in failed. Check your details and try again."),
+        );
         setLoading(false);
         return;
       }
 
       // The password was right but this account uses two-factor authentication:
       // no session exists yet, so ask for the code instead of navigating.
-      if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
+      if (
+        (result.data as { twoFactorRedirect?: boolean } | null)
+          ?.twoFactorRedirect
+      ) {
         setNeedsTwoFactor(true);
         setPassword("");
         return;
@@ -220,7 +290,6 @@ function LoginPage() {
 
   return (
     <main className="grid min-h-screen bg-background lg:grid-cols-[1.04fr_0.96fr]">
-      
       {/* Left Hero Panel with dynamic school motto/branding adaptation */}
       <section className="relative hidden min-h-screen overflow-hidden bg-brand px-12 py-10 text-brand-foreground lg:flex lg:flex-col xl:px-16">
         <div
@@ -245,7 +314,11 @@ function LoginPage() {
         {/* Dynamic Header Brand (Subdomain logo + name) */}
         <div className="relative z-10 flex items-center gap-3">
           <span className="flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-brand-foreground/10 ring-1 ring-brand-foreground/20 backdrop-blur">
-            <SignInLogo key={schoolLogo} source={schoolLogo} name={school?.name} />
+            <SignInLogo
+              key={schoolLogo}
+              source={schoolLogo}
+              name={school?.name}
+            />
           </span>
           <span>
             <span className="block text-lg font-bold tracking-tight">
@@ -260,7 +333,9 @@ function LoginPage() {
         <div className="relative z-10 my-auto max-w-xl py-16">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/[0.07] px-3 py-1.5 text-xs font-medium text-brand-foreground/80 shadow-lg shadow-brand/10 backdrop-blur">
             <Sparkles className="size-3.5 text-brand-accent" />
-            {school?.name ? `Welcome to ${school.name} Portal` : "One connected school community"}
+            {school?.name
+              ? `Welcome to ${school.name} Portal`
+              : "One connected school community"}
           </div>
           <h1 className="max-w-lg text-4xl font-semibold leading-[1.12] tracking-[-0.04em] xl:text-[54px]">
             A brighter way to{" "}
@@ -327,7 +402,11 @@ function LoginPage() {
         <div className="w-full max-w-105">
           <div className="mb-9 flex items-center gap-3 lg:hidden">
             <span className="flex size-11 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-              <SignInLogo key={schoolLogo} source={schoolLogo} name={school?.name} />
+              <SignInLogo
+                key={schoolLogo}
+                source={schoolLogo}
+                name={school?.name}
+              />
             </span>
             <span>
               <span className="block text-base font-bold tracking-tight text-foreground">
@@ -343,127 +422,170 @@ function LoginPage() {
             <TwoFactorChallenge
               onVerified={finishInteractiveSignIn}
               allowTrustDevice={!subdomain}
-              onCancel={() => { setNeedsTwoFactor(false); setError(null); }}
+              onCancel={() => {
+                setNeedsTwoFactor(false);
+                setError(null);
+              }}
             />
           ) : (
             <>
-          <div className="mb-8">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-              Welcome back
-            </p>
-            <h2 className="text-3xl font-bold tracking-[-0.035em] text-foreground sm:text-[34px]">
-              Sign in to your workspace
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Enter your account details to continue to {school?.name ?? "schoolHub"}.
-            </p>
-          </div>
+              <div className="mb-8">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                  Welcome back
+                </p>
+                <h2 className="text-3xl font-bold tracking-[-0.035em] text-foreground sm:text-[34px]">
+                  Sign in to your workspace
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Enter your account details to continue to{" "}
+                  {school?.name ?? "schoolHub"}.
+                </p>
+              </div>
 
-          {logoutNotice && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mb-5 flex items-center gap-3 rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm text-success"
-            >
-              <ShieldCheck className="size-4 shrink-0" />
-              {logoutNotice}
-            </div>
-          )}
+              {logoutNotice && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-5 flex items-center gap-3 rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-sm text-success"
+                >
+                  <ShieldCheck className="size-4 shrink-0" />
+                  {logoutNotice}
+                </div>
+              )}
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm leading-5 text-destructive"
-            >
-              {error}
-            </div>
-          )}
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm leading-5 text-destructive"
+                >
+                  {error}
+                </div>
+              )}
 
-          {DesktopSessionControls && subdomain && <Suspense fallback={null}>
-            <DesktopSessionControls school={subdomain} address={email} disabled={loading} onResumed={finishSignIn} />
-          </Suspense>}
-          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-2 block text-xs font-semibold text-foreground/80"
+              {DesktopSessionControls && subdomain && (
+                <Suspense fallback={null}>
+                  <DesktopSessionControls
+                    school={subdomain}
+                    address={email}
+                    disabled={loading}
+                    onResumed={async (user) => {
+                      await finishSignIn(user);
+                    }}
+                  />
+                </Suspense>
+              )}
+              <form
+                onSubmit={(event) => void handleSubmit(event)}
+                className="space-y-5"
               >
-                Email or username
-              </label>
-              <div className="group relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4.25 -translate-y-1/2 text-muted-foreground/70 transition group-focus-within:text-primary" />
-                <input
-                  id="email"
-                  name="email"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@school.edu or a.asamoah"
-                  className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 hover:border-input focus:border-primary focus:ring-4 focus:ring-primary/10"
-                />
-              </div>
-            </div>
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-xs font-semibold text-foreground/80"
+                  >
+                    Email or username
+                  </label>
+                  <div className="group relative">
+                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4.25 -translate-y-1/2 text-muted-foreground/70 transition group-focus-within:text-primary" />
+                    <input
+                      id="email"
+                      name="email"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      required
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="you@school.edu or a.asamoah"
+                      className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 hover:border-input focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="block text-xs font-semibold text-foreground/80"
-                >
-                  Password
-                </label>
-                <a href={"/forgot-password" + (subdomain ? "?school=" + encodeURIComponent(subdomain) : "")} className="text-xs font-semibold text-primary">Forgot password?</a>
-              </div>
-              <div className="group relative">
-                <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4.25 -translate-y-1/2 text-muted-foreground/70 transition group-focus-within:text-primary" />
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
-                  className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-12 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 hover:border-input focus:border-primary focus:ring-4 focus:ring-primary/10"
-                />
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label
+                      htmlFor="password"
+                      className="block text-xs font-semibold text-foreground/80"
+                    >
+                      Password
+                    </label>
+                    <a
+                      href={
+                        "/forgot-password" +
+                        (subdomain
+                          ? "?school=" + encodeURIComponent(subdomain)
+                          : "")
+                      }
+                      className="text-xs font-semibold text-primary"
+                    >
+                      Forgot password?
+                    </a>
+                  </div>
+                  <div className="group relative">
+                    <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4.25 -translate-y-1/2 text-muted-foreground/70 transition group-focus-within:text-primary" />
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      className="h-12 w-full rounded-xl border border-border bg-card pl-11 pr-12 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 hover:border-input focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    />
+                    <button
+                      type="button"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground/70 transition hover:bg-muted hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4.25" />
+                      ) : (
+                        <Eye className="size-4.25" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {import.meta.env.VITE_TARGET === "desktop" && (
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={rememberDevice}
+                      onChange={(event) =>
+                        setRememberDevice(event.target.checked)
+                      }
+                      className="mt-1 size-4 accent-primary"
+                    />
+                    <span>
+                      Save this sign-in on this Windows account
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Use this only on a personal Windows account. Anyone
+                        using that account can restore a saved sign-in.
+                      </span>
+                    </span>
+                  </label>
+                )}
+
                 <button
-                  type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground/70 transition hover:bg-muted hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  type="submit"
+                  disabled={loading}
+                  className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/25 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:cursor-wait disabled:opacity-70"
                 >
-                  {showPassword ? (
-                    <EyeOff className="size-4.25" />
-                  ) : (
-                    <Eye className="size-4.25" />
+                  {loading ? "Signing you in…" : "Sign in"}
+                  {!loading && (
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   )}
                 </button>
-              </div>
-            </div>
-
-            {import.meta.env.VITE_TARGET === "desktop" && <label className="flex items-start gap-3 text-sm">
-              <input type="checkbox" checked={rememberDevice} onChange={event => setRememberDevice(event.target.checked)} className="mt-1 size-4 accent-primary" />
-              <span>Save this sign-in on this Windows account<span className="mt-1 block text-xs text-muted-foreground">Use this only on a personal Windows account. Anyone using that account can restore a saved sign-in.</span></span>
-            </label>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/25 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:cursor-wait disabled:opacity-70"
-            >
-              {loading ? "Signing you in…" : "Sign in"}
-              {!loading && (
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              )}
-            </button>
-          </form>
+              </form>
             </>
           )}
 
