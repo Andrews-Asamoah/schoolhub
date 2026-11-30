@@ -155,6 +155,7 @@ export const schoolMessageSchema = z.object({
   createdAt: dateTime,
   sender: messagePersonSchema,
   recipients: z.array(messageDeliveryRecipientSchema),
+  _count: z.object({ recipients: z.number().int().nonnegative() }).optional(),
 });
 export type SchoolMessage = z.infer<typeof schoolMessageSchema>;
 

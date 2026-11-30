@@ -22,8 +22,19 @@ export class MessagesController {
     @CurrentUser() user: AuthenticatedUser,
     @CurrentSchoolRole() role: string | undefined,
     @Query("search") search?: string,
+    @Query("group") group?: string,
   ) {
-    return this.messages.listRecipients(school.id, school.organizationId, user.id, role ?? "", search ?? "");
+    return this.messages.listRecipients(school.id, school.organizationId, user.id, role ?? "", search ?? "", group);
+  }
+
+  @Get("recipient-groups")
+  @Roles(...schoolRoles)
+  recipientGroups(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentSchoolRole() role: string | undefined,
+  ) {
+    return this.messages.listRecipientGroups(school.id, school.organizationId, user.id, role ?? "");
   }
 
   @Get("inbox")
@@ -58,7 +69,7 @@ export class MessagesController {
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
     @CurrentSchoolRole() role: string | undefined,
-    @Body() body: { recipientIds?: unknown; subject?: unknown; body?: unknown; bodyHtml?: unknown },
+    @Body() body: { recipientIds?: unknown; recipientGroup?: unknown; subject?: unknown; body?: unknown; bodyHtml?: unknown },
   ) {
     return this.messages.send(school, user, role ?? "", body);
   }

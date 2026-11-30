@@ -1,8 +1,17 @@
+import { isRichTextAlignment } from "@schoolhub/shared";
 import sanitizeHtml from "sanitize-html";
 
 const RICH_TEXT_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "del", "ul", "ol", "li", "blockquote", "code", "pre"],
-  allowedAttributes: { ol: ["start"] },
+  allowedAttributes: { ol: ["start"], p: ["data-text-align"] },
+  transformTags: {
+    p: (tagName, attributes) => {
+      const alignment = attributes["data-text-align"];
+      const attribs: Record<string, string> = {};
+      if (isRichTextAlignment(alignment)) attribs["data-text-align"] = alignment;
+      return { tagName, attribs };
+    },
+  },
   disallowedTagsMode: "discard",
   nonTextTags: ["script", "style", "textarea", "option", "noscript", "xmp", "iframe", "object", "svg", "math"],
 };

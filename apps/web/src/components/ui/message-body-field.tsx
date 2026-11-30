@@ -1,8 +1,10 @@
+import { isRichTextAlignment, RICH_TEXT_ALIGNMENTS } from "@schoolhub/shared";
 import DOMPurify from "dompurify";
+import TextAlign from "@tiptap/extension-text-align";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Italic, List, ListOrdered, Quote, Strikethrough, Underline as UnderlineIcon } from "lucide-react";
+import { TextAlignCenter, TextAlignJustify, TextAlignStart, TextAlignEnd, Bold, Italic, List, ListOrdered, Quote, Strikethrough, Underline as UnderlineIcon } from "lucide-react";
 import { Fragment, useEffect, type ReactNode } from "react";
 
 interface MessageBodyFieldProps {
@@ -17,6 +19,35 @@ interface MessageBodyFieldProps {
 }
 
 const RICH_TEXT_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "del", "ul", "ol", "li", "blockquote", "code", "pre"];
+
+const ParagraphTextAlign = TextAlign.extend({
+  addGlobalAttributes() {
+    return [{
+      types: this.options.types,
+      attributes: {
+        textAlign: {
+          default: this.options.defaultAlignment,
+          parseHTML: (element) => {
+            const alignment = element.getAttribute("data-text-align");
+            return isRichTextAlignment(alignment) ? alignment : this.options.defaultAlignment;
+          },
+          renderHTML: ({ textAlign }) => (
+            isRichTextAlignment(textAlign) && textAlign !== this.options.defaultAlignment
+              ? { "data-text-align": textAlign }
+              : {}
+          ),
+        },
+      },
+    }];
+  },
+}).configure({ types: ["paragraph"], alignments: [...RICH_TEXT_ALIGNMENTS], defaultAlignment: "left" });
+
+const ALIGNMENT_BUTTONS = [
+  { alignment: "left", label: "Align left", Icon: TextAlignStart },
+  { alignment: "center", label: "Align center", Icon: TextAlignCenter },
+  { alignment: "right", label: "Align right", Icon: TextAlignEnd },
+  { alignment: "justify", label: "Justify", Icon: TextAlignJustify },
+];
 
 /** Shared WYSIWYG editor for messages and invoice notes. Values are sanitized HTML. */
 export function MessageBodyField({
@@ -33,6 +64,7 @@ export function MessageBodyField({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({ heading: false, horizontalRule: false, link: false }),
+      ParagraphTextAlign,
       CharacterCount.configure({ limit: maxLength, autoTrim: false }),
       Placeholder.configure({ placeholder }),
     ],
@@ -67,6 +99,7 @@ export function MessageBodyField({
       bulletList: currentEditor?.isActive("bulletList"),
       orderedList: currentEditor?.isActive("orderedList"),
       blockquote: currentEditor?.isActive("blockquote"),
+      alignment: RICH_TEXT_ALIGNMENTS.find((alignment) => currentEditor?.isActive("paragraph", { textAlign: alignment })),
       characters: currentEditor?.storage.characterCount.characters() ?? 0,
     }),
   });
@@ -88,7 +121,12 @@ export function MessageBodyField({
         {helperText && <span className="text-[10px] font-medium text-muted-foreground">{helperText}</span>}
       </div>
       <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap items-center gap-1 border-b border-border/70 px-2 py-1.5">
-        {buttons.map(({ label: buttonLabel, Icon, active, run }) => (
+        {[...buttons, ...ALIGNMENT_BUTTONS.map(({ alignment, label, Icon }) => ({
+          label,
+          Icon,
+          active: state?.alignment === alignment,
+          run: () => editor?.chain().focus().setTextAlign(alignment).run(),
+        }))].map(({ label: buttonLabel, Icon, active, run }) => (
           <button key={buttonLabel} type="button" title={buttonLabel} aria-label={buttonLabel} aria-pressed={active} onMouseDown={(event) => event.preventDefault()} onClick={run} disabled={!editor} className={`inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${active ? "bg-primary/10 text-primary" : ""}`}><Icon className="size-4" /></button>
         ))}
       </div>
@@ -108,7 +146,7 @@ export function FormattedMessageBody({ value, html, className = "" }: {
   if (!html) return <LegacyMessageBody value={value} className={className} />;
   const cleanHtml = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: RICH_TEXT_TAGS,
-    ALLOWED_ATTR: ["start"],
+    ALLOWED_ATTR: ["start", "data-text-align"],
     ALLOW_ARIA_ATTR: false,
     ALLOW_DATA_ATTR: false,
   });
