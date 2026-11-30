@@ -19,7 +19,14 @@ export class SupportService {
       where: { schoolId, isInternal: false },
       orderBy: { updatedAt: "desc" },
       take: 100,
-      include: {
+      select: {
+        id: true,
+        subject: true,
+        status: true,
+        priority: true,
+        category: true,
+        createdAt: true,
+        updatedAt: true,
         submittedBy: { select: { id: true, name: true, email: true } },
         _count: { select: { replies: true } },
       },
@@ -30,7 +37,14 @@ export class SupportService {
     return this.prisma.client.supportTicket.findMany({
       orderBy: { updatedAt: "desc" },
       take: 200,
-      include: {
+      select: {
+        id: true,
+        subject: true,
+        status: true,
+        priority: true,
+        category: true,
+        createdAt: true,
+        updatedAt: true,
         school: { select: { id: true, name: true, code: true } },
         submittedBy: { select: { id: true, name: true, email: true } },
         _count: { select: { replies: true } },
@@ -41,7 +55,16 @@ export class SupportService {
   async getSchoolTicket(schoolId: string, ticketId: string) {
     const ticket = await this.prisma.client.supportTicket.findFirst({
       where: { id: ticketId, schoolId, isInternal: false },
-      include: {
+      select: {
+        id: true,
+        subject: true,
+        description: true,
+        status: true,
+        priority: true,
+        category: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { replies: true } },
         submittedBy: { select: { id: true, name: true, email: true } },
         replies: {
           orderBy: { createdAt: "asc" },
@@ -56,7 +79,16 @@ export class SupportService {
   async getPlatformTicket(ticketId: string) {
     const ticket = await this.prisma.client.supportTicket.findUnique({
       where: { id: ticketId },
-      include: {
+      select: {
+        id: true,
+        subject: true,
+        description: true,
+        status: true,
+        priority: true,
+        category: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: { select: { replies: true } },
         school: { select: { id: true, name: true, code: true } },
         submittedBy: { select: { id: true, name: true, email: true } },
         replies: {

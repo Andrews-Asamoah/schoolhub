@@ -13,6 +13,8 @@ import {
   Plus,
   Sparkles,
   RefreshCw,
+  Clock3,
+  FileClock,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { StatCard } from "@/components/superadmin/stat-card";
@@ -20,6 +22,7 @@ import { OperationsHealthPanel } from "@/components/superadmin/operations-health
 import { SubscriptionBadge } from "@/components/superadmin/subscription-badge";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { formatDateTime } from "@/lib/subscription";
 // recharts is large: load it only when the subscription chart is shown.
 const StatusPie = lazy(() => import("@/components/superadmin/status-pie").then((m) => ({ default: m.StatusPie })));
 
@@ -56,6 +59,21 @@ interface SchoolsListResponse {
   meta: { total: number };
 }
 
+interface RecentAuditResponse {
+  data: Array<{
+    id: string;
+    action: string;
+    entityType: string;
+    createdAt: string;
+    user: { name: string };
+    school: { name: string } | null;
+  }>;
+}
+
+const auditEventLabel = (entityType: string) => entityType
+  .replace(/^super-admin\./, "")
+  .replace(/[._-]+/g, " ");
+
 function AdminDashboard() {
   const navigate = useNavigate();
   const {
@@ -90,7 +108,6 @@ function AdminDashboard() {
     refetchOnWindowFocus: true,
   });
 
-  const isRefreshing = statsFetching || schoolsFetching;
   const lastUpdatedAt = Math.max(statsUpdatedAt, schoolsUpdatedAt);
   const regionOf = (metadata: string | null | undefined) => {
     try {
@@ -146,6 +163,16 @@ function AdminDashboard() {
     },
   ];
 
+  const recentActivity = useQuery({
+    queryKey: ["superadmin", "audit", "recent-dashboard"],
+    queryFn: () => apiFetch<RecentAuditResponse>("/super-admin/audit-logs/recent"),
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const isRefreshing = statsFetching || schoolsFetching || recentActivity.isFetching;
+
   return (
     <div className="space-y-7">
       <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand-mid to-brand-soft px-6 py-7 text-brand-foreground shadow-xl shadow-brand/10 sm:px-8 sm:py-8">
@@ -174,7 +201,7 @@ function AdminDashboard() {
             </div>
             <button
               type="button"
-              onClick={() => void Promise.all([refetchStats(), refetchSchools()])}
+              onClick={() => void Promise.all([refetchStats(), refetchSchools(), recentActivity.refetch()])}
               disabled={isRefreshing}
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-brand-foreground/25 bg-brand-foreground/10 px-4 text-xs font-bold text-brand-foreground transition hover:bg-brand-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -316,6 +343,44 @@ function AdminDashboard() {
             <Link to="/admin/subscriptions" className="sm:col-span-2 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Review subscriptions <ArrowRight className="size-3.5" /></Link>
           </div>}
         </article>
+      </section>
+
+      <section aria-labelledby="recent-activity-heading" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-info/10 text-info"><FileClock className="size-5" aria-hidden="true" /></span>
+            <div>
+              <h2 id="recent-activity-heading" className="text-sm font-semibold text-foreground sm:text-base">Recent platform activity</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">Latest administrative changes across the platform</p>
+            </div>
+          </div>
+          <Link to="/admin/audit" className="superadmin-button-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10">
+            Open audit log <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+        {recentActivity.isPending ? (
+          <div className="space-y-3 p-5" aria-label="Loading recent activity">
+            {Array.from({ length: 3 }, (_, index) => <div key={index} className="h-12 animate-pulse rounded-lg bg-muted" />)}
+          </div>
+        ) : recentActivity.isError ? (
+          <div role="status" className="px-5 py-8 text-center text-sm text-muted-foreground">Recent activity is unavailable. The full audit log may still be accessible.</div>
+        ) : recentActivity.data.data.length === 0 ? (
+          <div className="px-5 py-8 text-center text-sm text-muted-foreground">Platform activity will appear here as it happens.</div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {recentActivity.data.data.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 sm:px-6">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold capitalize text-foreground">{auditEventLabel(entry.entityType)}</span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">{entry.user.name} · {entry.school?.name ?? "Platform"} · {entry.action.toLowerCase().replaceAll("_", " ")}</span>
+                </span>
+                <time dateTime={entry.createdAt} className="inline-flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                  <Clock3 className="size-3.5" aria-hidden="true" />{formatDateTime(entry.createdAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">

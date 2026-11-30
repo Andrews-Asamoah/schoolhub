@@ -193,6 +193,12 @@ export class SuperAdminController {
     return this.superAdminService.listAuditLogs(query);
   }
 
+  @Get("audit-logs/recent")
+  @Header("Cache-Control", "no-store")
+  listRecentAuditLogs() {
+    return this.superAdminService.listRecentAuditLogs();
+  }
+
   @Get("schools/:id/onboarding")
   @Header("Cache-Control", "no-store")
   getSchoolOnboardingStatus(@Param("id") id: string) {

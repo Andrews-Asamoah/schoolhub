@@ -52,6 +52,8 @@ interface TicketWorkspaceProps {
   mode: "school" | "platform";
 }
 
+const SUPPORT_REFRESH_INTERVAL_MS = 30_000;
+
 const statusLabels: Record<TicketStatus, string> = {
   OPEN: "Open",
   IN_PROGRESS: "In progress",
@@ -106,7 +108,9 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
   const ticketsQuery = useQuery({
     queryKey: listKey,
     queryFn: () => apiFetch<TicketSummary[]>(basePath),
-    refetchInterval: 3_000,
+    staleTime: 10_000,
+    refetchInterval: SUPPORT_REFRESH_INTERVAL_MS,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const tickets = ticketsQuery.data ?? [];
@@ -123,7 +127,9 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
     queryKey: detailKey,
     queryFn: () => apiFetch<TicketDetail>(`${basePath}/${selectedId}`),
     enabled: !!selectedId,
-    refetchInterval: selectedId ? 3_000 : false,
+    staleTime: 10_000,
+    refetchInterval: selectedId ? SUPPORT_REFRESH_INTERVAL_MS : false,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const ticket = detailQuery.data;
@@ -200,7 +206,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
         <div className="flex items-center gap-3">
           <span className="support-text-success inline-flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-2 text-xs font-semibold">
             <span className="size-2 animate-pulse rounded-full bg-success" />
-            Auto-refresh · 3 sec
+            Auto-refresh · 30 sec
           </span>
           {mode === "school" && (
             <button

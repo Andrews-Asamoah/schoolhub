@@ -219,6 +219,22 @@ export class SuperAdminService {
     return { data: rows, meta: paginate(total, page, limit) };
   }
 
+  async listRecentAuditLogs() {
+    const rows = await this.prisma.client.auditLog.findMany({
+      select: {
+        id: true,
+        action: true,
+        entityType: true,
+        createdAt: true,
+        user: { select: { name: true } },
+        school: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    });
+    return { data: rows };
+  }
+
   /**
    * Derive onboarding readiness from persisted school configuration. This is a
    * snapshot, not a client-maintained checklist: each item is backed by current
