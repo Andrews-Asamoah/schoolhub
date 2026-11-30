@@ -6,7 +6,7 @@ import { PortalModal } from "./portal-modal";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { apiFetch } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { FormattedMessageBody, MessageBodyField, messageBodyPlainText } from "@/components/ui/message-body-field";
+import { FormattedMessageBody, MessageBodyField, legacyMessagePlainText } from "@/components/ui/message-body-field";
 
 interface MessageContact {
   id: string;
@@ -27,6 +27,7 @@ interface SchoolMessage {
   id: string;
   subject: string;
   body: string;
+  bodyHtml?: string | null;
   createdAt: string;
   sender: { id: string; name: string; email: string; image: string | null };
   recipients: MessageRecipientReceipt[];
@@ -71,7 +72,7 @@ export function MessagesWorkspace() {
   });
 
   const sendMutation = useMutation({
-    mutationFn: (payload: { recipientIds: string[]; subject: string; body: string }) => apiFetch<SchoolMessage>("/messages", { method: "POST", body: JSON.stringify(payload) }),
+    mutationFn: (payload: { recipientIds: string[]; subject: string; bodyHtml: string }) => apiFetch<SchoolMessage>("/messages", { method: "POST", body: JSON.stringify(payload) }),
     onSuccess: async (message) => {
       setComposeOpen(false);
       setSubject("");
@@ -139,11 +140,11 @@ export function MessagesWorkspace() {
       toast.error("Choose at least one recipient.");
       return;
     }
-    if (!messageBodyPlainText(body)) {
+    if (!body) {
       toast.error("Write a message before sending.");
       return;
     }
-    sendMutation.mutate({ recipientIds: selectedRecipients, subject: subject.trim(), body: body.trim() });
+    sendMutation.mutate({ recipientIds: selectedRecipients, subject: subject.trim(), bodyHtml: body });
   }
 
   return (
@@ -168,14 +169,14 @@ export function MessagesWorkspace() {
           <div className="max-h-[620px] overflow-y-auto">
             {query.isPending ? <div className="flex items-center justify-center gap-2 p-10 text-xs text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading messages…</div>
             : items.length === 0 ? <EmptyState icon={Mail} title={folder === "inbox" ? "Your inbox is empty" : "No sent messages"} description={folder === "inbox" ? "Messages sent to you by school members will appear here." : "Messages you send will be listed here."} compact className="m-3" />
-            : items.map((item) => <button key={item.id} type="button" onClick={() => openMessage(item)} className={`block w-full border-b border-border px-4 py-3.5 text-left transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected?.id === item.id ? "bg-primary/5" : ""}`}><div className="flex items-start justify-between gap-2"><p className={`line-clamp-1 text-xs ${folder === "inbox" && item.recipients.some((receipt) => !receipt.isRead) ? "font-bold text-foreground" : "font-medium text-foreground"}`}>{folder === "inbox" ? item.sender.name : item.recipients.map((receipt) => receipt.recipient?.name).filter(Boolean).join(", ") || "Recipients"}</p><time className="shrink-0 text-[10px] text-muted-foreground">{new Intl.DateTimeFormat("en-GH", { dateStyle: "short" }).format(new Date(item.createdAt))}</time></div><p className="mt-1 truncate text-sm font-semibold text-foreground">{item.subject}</p><p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{messageBodyPlainText(item.body)}</p></button>)}
+            : items.map((item) => <button key={item.id} type="button" onClick={() => openMessage(item)} className={`block w-full border-b border-border px-4 py-3.5 text-left transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected?.id === item.id ? "bg-primary/5" : ""}`}><div className="flex items-start justify-between gap-2"><p className={`line-clamp-1 text-xs ${folder === "inbox" && item.recipients.some((receipt) => !receipt.isRead) ? "font-bold text-foreground" : "font-medium text-foreground"}`}>{folder === "inbox" ? item.sender.name : item.recipients.map((receipt) => receipt.recipient?.name).filter(Boolean).join(", ") || "Recipients"}</p><time className="shrink-0 text-[10px] text-muted-foreground">{new Intl.DateTimeFormat("en-GH", { dateStyle: "short" }).format(new Date(item.createdAt))}</time></div><p className="mt-1 truncate text-sm font-semibold text-foreground">{item.subject}</p><p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{item.bodyHtml ? item.body : legacyMessagePlainText(item.body)}</p></button>)}
           </div>
           {query.hasNextPage && <button type="button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} className="m-3 rounded-lg border border-border px-4 py-2 text-xs font-semibold">{query.isFetchingNextPage ? "Loading…" : "Load older messages"}</button>}
         </div>
 
         <div className="min-w-0 p-4 sm:p-6">
           {!selected ? <EmptyState icon={MailOpen} title="Select a message" description="Choose a message from your inbox or sent folder to read it." className="h-full" />
-          : <article className="space-y-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{folder === "inbox" ? "From" : "Sent by you"}</p><h2 className="mt-1 text-lg font-bold text-foreground">{selected.subject}</h2></div>{folder === "inbox" && <button type="button" onClick={() => composeReply(selected)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><Reply className="size-4" />Reply</button>}</div><div className="flex flex-wrap items-center gap-2 border-b border-border pb-4 text-xs text-muted-foreground"><span className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground"><UserRound className="size-4" /></span><div className="min-w-0"><p className="font-semibold text-foreground">{folder === "inbox" ? selected.sender.name : "You"}</p><p>{folder === "inbox" ? selected.sender.email : `To: ${selected.recipients.map((receipt) => receipt.recipient?.name ?? receipt.recipientId).join(", ")}`}</p></div><time className="ml-auto">{dateTime(selected.createdAt)}</time></div><FormattedMessageBody value={selected.body} className="break-words text-sm leading-7 text-foreground" /><div className="border-t border-border pt-3 text-[11px] text-muted-foreground">{folder === "inbox" ? (selected.recipients.some((receipt) => receipt.isRead) ? "Read" : "Unread") : `Sent to ${selected.recipients.length} recipient${selected.recipients.length === 1 ? "" : "s"}`}</div></article>}
+          : <article className="space-y-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{folder === "inbox" ? "From" : "Sent by you"}</p><h2 className="mt-1 text-lg font-bold text-foreground">{selected.subject}</h2></div>{folder === "inbox" && <button type="button" onClick={() => composeReply(selected)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><Reply className="size-4" />Reply</button>}</div><div className="flex flex-wrap items-center gap-2 border-b border-border pb-4 text-xs text-muted-foreground"><span className="flex size-8 items-center justify-center rounded-full bg-muted text-foreground"><UserRound className="size-4" /></span><div className="min-w-0"><p className="font-semibold text-foreground">{folder === "inbox" ? selected.sender.name : "You"}</p><p>{folder === "inbox" ? selected.sender.email : `To: ${selected.recipients.map((receipt) => receipt.recipient?.name ?? receipt.recipientId).join(", ")}`}</p></div><time className="ml-auto">{dateTime(selected.createdAt)}</time></div><FormattedMessageBody value={selected.body} html={selected.bodyHtml} className="break-words text-sm leading-7 text-foreground" /><div className="border-t border-border pt-3 text-[11px] text-muted-foreground">{folder === "inbox" ? (selected.recipients.some((receipt) => receipt.isRead) ? "Read" : "Unread") : `Sent to ${selected.recipients.length} recipient${selected.recipients.length === 1 ? "" : "s"}`}</div></article>}
         </div>
       </section>
 

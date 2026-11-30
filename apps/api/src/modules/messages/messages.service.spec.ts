@@ -49,6 +49,48 @@ describe("MessagesService school and recipient guards", () => {
     expect(client.schoolMessage.create).not.toHaveBeenCalled();
   });
 
+  it("stores formatted messages with a readable body for search and mobile clients", async () => {
+    const { service, client } = buildService();
+    client.member.findMany.mockResolvedValue([{ userId: "recipient" }]);
+
+    await service.send(school, sender, "owner", {
+      recipientIds: ["recipient"],
+      subject: "School update",
+      bodyHtml: '<p class="unused">Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p>First item</p></li><li><p>Second item</p></li></ul>',
+    });
+
+    expect(client.schoolMessage.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        body: "Meet in Room 2 & bring your book.\nFirst item\nSecond item",
+        bodyHtml: "<p>Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p>First item</p></li><li><p>Second item</p></li></ul>",
+      }),
+    }));
+  });
+
+  it("preserves literal brackets and entity text in messages from plain-text clients", async () => {
+    const { service, client } = buildService();
+    client.member.findMany.mockResolvedValue([{ userId: "recipient" }]);
+    const body = "Bring a <p> tag and write &amp; exactly.";
+
+    await service.send(school, sender, "owner", { recipientIds: ["recipient"], subject: "School update", body });
+
+    expect(client.schoolMessage.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ body, bodyHtml: null }),
+    }));
+  });
+
+  it("rejects formatted messages with no visible text", async () => {
+    const { service, client } = buildService();
+
+    await expect(service.send(school, sender, "owner", {
+      recipientIds: ["recipient"],
+      subject: "School update",
+      bodyHtml: "<blockquote><p>&nbsp;</p></blockquote>",
+    })).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(client.schoolMessage.create).not.toHaveBeenCalled();
+  });
+
   it("rejects recipients who are not permitted active members of this school", async () => {
     const { service, client } = buildService();
 
