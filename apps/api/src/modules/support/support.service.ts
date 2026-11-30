@@ -15,8 +15,8 @@ import type { School } from "@prisma/client";
 export class SupportService {
   constructor(private readonly prisma: PrismaService, private readonly accounts: AccountsService) {}
 
-  listSchoolTickets(schoolId: string, query: SupportTicketListQuery) {
-    return this.listTickets({ schoolId, isInternal: false }, query, false);
+  listSchoolTickets(schoolId: string, userId: string, canViewAll: boolean, query: SupportTicketListQuery) {
+    return this.listTickets({ schoolId, isInternal: false, ...(!canViewAll ? { submittedById: userId } : {}) }, query, false);
   }
 
   listPlatformTickets(query: SupportTicketListQuery) {
@@ -24,7 +24,7 @@ export class SupportService {
   }
 
   private async listTickets(
-    scope: { schoolId?: string; isInternal?: boolean },
+    scope: { schoolId?: string; isInternal?: boolean; submittedById?: string },
     query: SupportTicketListQuery,
     includeSchool: boolean,
   ) {
@@ -84,9 +84,9 @@ export class SupportService {
     };
   }
 
-  async getSchoolTicket(schoolId: string, ticketId: string) {
+  async getSchoolTicket(schoolId: string, ticketId: string, userId: string, canViewAll: boolean) {
     const ticket = await this.prisma.client.supportTicket.findFirst({
-      where: { id: ticketId, schoolId, isInternal: false },
+      where: { id: ticketId, schoolId, isInternal: false, ...(!canViewAll ? { submittedById: userId } : {}) },
       select: {
         id: true,
         subject: true,
@@ -137,27 +137,57 @@ export class SupportService {
     return ticket;
   }
 
-  createTicket(
+  async createTicket(
     schoolId: string,
     submittedById: string,
     input: CreateSupportTicketInput,
+    canRequestSchoolAccess: boolean,
   ) {
-    return this.prisma.client.supportTicket.create({
-      data: {
-        schoolId,
-        submittedById,
-        subject: input.subject,
-        description: input.description,
-        category: input.category,
-        priority: input.priority,
-        requestChannel: input.requestChannel,
-        requestedAccessLevel: input.requestedAccessLevel ?? null,
-        createdById: submittedById,
-      },
-      include: {
-        submittedBy: { select: { id: true, name: true, email: true } },
-        _count: { select: { replies: true } },
-      },
+    return this.prisma.client.$transaction(async (tx) => {
+      const [school, platformAdmins] = await Promise.all([
+        tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true } }),
+        tx.user.findMany({ where: { role: "superAdmin", banned: false }, select: { id: true } }),
+      ]);
+      const ticket = await tx.supportTicket.create({
+        data: {
+          schoolId,
+          submittedById,
+          subject: input.subject,
+          description: input.description,
+          category: input.category,
+          priority: input.priority,
+          requestChannel: canRequestSchoolAccess ? input.requestChannel : "PORTAL",
+          requestedAccessLevel: canRequestSchoolAccess ? input.requestedAccessLevel ?? null : null,
+          createdById: submittedById,
+        },
+        include: {
+          submittedBy: { select: { id: true, name: true, email: true } },
+          _count: { select: { replies: true } },
+        },
+      });
+      await tx.notification.createMany({
+        data: [
+          {
+            schoolId, userId: submittedById, type: "SUPPORT_UPDATE",
+            title: "Support request received",
+            message: "SchoolHub received your request. Follow replies and progress in your Support page.",
+            link: "/support",
+          },
+          ...platformAdmins.map(({ id }) => ({
+            schoolId, userId: id, type: "SUPPORT_UPDATE" as const,
+            title: `New request from ${school.name}`,
+            message: `${ticket.subject} · ${ticket.submittedBy.name}`,
+            link: "/admin/support",
+          })),
+        ],
+      });
+      return ticket;
+    });
+  }
+
+  private async notifyTicketUser(schoolId: string, userId: string, title: string, message: string) {
+    await this.prisma.client.notification.create({
+      data: { schoolId, userId, type: "SUPPORT_UPDATE", title, message, link: "/support" },
     });
   }
 
@@ -196,8 +226,11 @@ export class SupportService {
   }
 
   async replyToSchoolCase(schoolId: string, ticketId: string, authorId: string, message: string) {
-    await this.getSchoolCase(schoolId, ticketId);
+    const ticket = await this.getSchoolCase(schoolId, ticketId);
     await this.createReply(ticketId, authorId, message);
+    if (ticket.submittedBy.id !== authorId) {
+      await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your school support request has an update", "A school administrator added an update to your request.");
+    }
     return this.getSchoolCase(schoolId, ticketId);
   }
 
@@ -210,6 +243,7 @@ export class SupportService {
       throw new BadRequestException("This school support case is already closed.");
     }
     await this.updateTicket(ticketId, actorId, { status });
+    await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your school support request was updated", `Your school marked your request ${this.label(status)}.`);
     return this.getSchoolCase(schoolId, ticketId);
   }
 
@@ -245,15 +279,26 @@ export class SupportService {
       throw new BadRequestException("Use the platform support channel for school administrator access issues.");
     }
     const now = new Date();
-    const ticket = await this.prisma.client.supportTicket.create({
-      data: {
-        schoolId, isInternal: true, submittedById: input.requesterUserId, createdById: actor.id,
-        subject: input.subject, description: input.description, category: input.category,
-        priority: input.priority, requestChannel: input.requestChannel,
-        identityCheck: input.identityCheck, identityCheckNotes: input.identityCheckNotes,
-        identityVerifiedAt: now, verifiedById: actor.id,
-      },
-      select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true, submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
+    const ticket = await this.prisma.client.$transaction(async (tx) => {
+      const created = await tx.supportTicket.create({
+        data: {
+          schoolId, isInternal: true, submittedById: input.requesterUserId, createdById: actor.id,
+          subject: input.subject, description: input.description, category: input.category,
+          priority: input.priority, requestChannel: input.requestChannel,
+          identityCheck: input.identityCheck, identityCheckNotes: input.identityCheckNotes,
+          identityVerifiedAt: now, verifiedById: actor.id,
+        },
+        select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true, submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
+      });
+      await tx.notification.create({
+        data: {
+          schoolId, userId: input.requesterUserId, type: "SUPPORT_UPDATE",
+          title: "Your school recorded a support request",
+          message: "A school administrator recorded your request and will follow up with you directly. You can contact SchoolHub from the Support page if you need platform assistance.",
+          link: "/support",
+        },
+      });
+      return created;
     });
     await writeAudit(this.prisma.client, actor, {
       action: "ACCESS_CHANGED", entityType: "school-support.case.created", entityId: ticket.id, schoolId,
@@ -324,10 +369,14 @@ export class SupportService {
     ticketId: string,
     authorId: string,
     input: SupportTicketReplyInput,
+    canViewAll: boolean,
   ) {
-    await this.getSchoolTicket(schoolId, ticketId);
+    const ticket = await this.getSchoolTicket(schoolId, ticketId, authorId, canViewAll);
     await this.createReply(ticketId, authorId, input.message);
-    return this.getSchoolTicket(schoolId, ticketId);
+    if (ticket.submittedBy.id !== authorId) {
+      await this.notifyTicketUser(schoolId, ticket.submittedBy.id, "Your support request has a reply", "A school administrator added an update to your support request.");
+    }
+    return this.getSchoolTicket(schoolId, ticketId, authorId, canViewAll);
   }
 
   async replyToPlatformTicket(
@@ -335,8 +384,11 @@ export class SupportService {
     authorId: string,
     input: SupportTicketReplyInput,
   ) {
-    await this.getPlatformTicket(ticketId);
+    const ticket = await this.getPlatformTicket(ticketId);
     await this.createReply(ticketId, authorId, input.message);
+    if (ticket.submittedBy.id !== authorId && ticket.school) {
+      await this.notifyTicketUser(ticket.school.id, ticket.submittedBy.id, "SchoolHub replied to your support request", "A SchoolHub support specialist replied. Open Support to review the conversation.");
+    }
     return this.getPlatformTicket(ticketId);
   }
 
@@ -346,7 +398,7 @@ export class SupportService {
     actorId: string,
     input: UpdateSupportTicketInput,
   ) {
-    const ticket = await this.getSchoolTicket(schoolId, ticketId);
+    const ticket = await this.getSchoolTicket(schoolId, ticketId, actorId, true);
     if (
       input.status !== "CLOSED" ||
       ticket.status !== "RESOLVED" ||
@@ -357,7 +409,11 @@ export class SupportService {
       );
     }
     await this.updateTicket(ticketId, actorId, input);
-    return this.getSchoolTicket(schoolId, ticketId);
+    const updated = await this.getSchoolTicket(schoolId, ticketId, actorId, true);
+    if (updated.submittedBy.id !== actorId) {
+      await this.notifyTicketUser(schoolId, updated.submittedBy.id, "Your support request was updated", `A school administrator marked your request ${this.label(input.status)}.`);
+    }
+    return updated;
   }
 
   async updatePlatformTicket(
@@ -367,7 +423,11 @@ export class SupportService {
   ) {
     await this.getPlatformTicket(ticketId);
     await this.updateTicket(ticketId, actorId, input);
-    return this.getPlatformTicket(ticketId);
+    const updated = await this.getPlatformTicket(ticketId);
+    if (updated.school) {
+      await this.notifyTicketUser(updated.school.id, updated.submittedBy.id, "Your support request was updated", `SchoolHub marked your request ${this.label(input.status)}.`);
+    }
+    return updated;
   }
 
   private async createReply(ticketId: string, authorId: string, message: string) {

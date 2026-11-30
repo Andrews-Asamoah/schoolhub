@@ -631,6 +631,7 @@ const rolePages: Record<string, string[]> = {
     "documents",
     "messages",
     "notifications",
+    "support",
     "clubs",
   ],
   accountant: [
@@ -654,6 +655,7 @@ const rolePages: Record<string, string[]> = {
     "documents",
     "messages",
     "notifications",
+    "support",
   ],
   staff: [
     "students",
@@ -669,6 +671,7 @@ const rolePages: Record<string, string[]> = {
     "documents",
     "messages",
     "notifications",
+    "support",
   ],
   student: [
     "subjects",
@@ -682,8 +685,9 @@ const rolePages: Record<string, string[]> = {
     "announcements",
     "messages",
     "notifications",
+    "support",
   ],
-  guardian: ["guardian-attendance", "guardian-timetable", "guardian-reports", "guardian-notices", "guardian-fees", "messages", "notifications"],
+  guardian: ["guardian-attendance", "guardian-timetable", "guardian-reports", "guardian-notices", "guardian-fees", "messages", "notifications", "support"],
 };
 
 /**

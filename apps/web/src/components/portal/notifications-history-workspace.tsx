@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { apiFetch } from "@/lib/api";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 interface NotificationItem {
   id: string;
@@ -34,9 +35,10 @@ export function NotificationsHistoryWorkspace() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [page, setPage] = useState(1);
-  const params = new URLSearchParams({ search, status: filter, page: String(page), limit: "25" });
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const params = new URLSearchParams({ search: debouncedSearch, status: filter, page: String(page), limit: "25" });
   const historyQuery = useQuery({
-    queryKey: ["notifications", "history", search, filter, page],
+    queryKey: ["notifications", "history", debouncedSearch, filter, page],
     queryFn: () => apiFetch<NotificationHistoryResponse>(`/notifications/history?${params.toString()}`),
     retry: false,
   });

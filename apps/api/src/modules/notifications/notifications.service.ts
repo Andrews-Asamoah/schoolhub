@@ -14,6 +14,40 @@ export class NotificationsService {
     return { items, unreadCount };
   }
 
+  async listForPlatform(userId: string) {
+    const where = { userId };
+    const [items, unreadCount] = await Promise.all([
+      this.prisma.client.notification.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 30,
+        include: { school: { select: { name: true } } },
+      }),
+      this.prisma.client.notification.count({ where: { ...where, isRead: false } }),
+    ]);
+    return { items, unreadCount };
+  }
+
+  async markPlatformRead(userId: string, id: string) {
+    const result = await this.prisma.client.notification.updateMany({
+      where: { id, userId, isRead: false },
+      data: { isRead: true },
+    });
+    if (!result.count) {
+      const exists = await this.prisma.client.notification.findFirst({ where: { id, userId }, select: { id: true } });
+      if (!exists) throw new NotFoundException("Notification not found");
+    }
+    return { success: true };
+  }
+
+  async markAllPlatformRead(userId: string) {
+    const result = await this.prisma.client.notification.updateMany({
+      where: { userId, isRead: false },
+      data: { isRead: true },
+    });
+    return { success: true, updatedCount: result.count };
+  }
+
   async listHistory(
     schoolId: string,
     userId: string,

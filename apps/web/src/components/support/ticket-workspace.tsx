@@ -25,6 +25,7 @@ import { FilterChips } from "@/components/superadmin/filter-chips";
 import { SearchInput } from "@/components/superadmin/search-input";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { SchoolSupportAccessButton } from "@/components/superadmin/school-support-access-button";
+import { useSchoolRole } from "@/components/school/school-role-switcher";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -111,6 +112,7 @@ function getErrorMessage(error: Error | null) {
 
 export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
   const queryClient = useQueryClient();
+  const { activeRole } = useSchoolRole();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [page, setPage] = useState(1);
@@ -187,6 +189,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
       setSearch("");
       setShowComposer(false);
       await queryClient.invalidateQueries({ queryKey: listKey });
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 
@@ -214,6 +217,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
   });
 
   const counts = ticketsQuery.data?.counts;
+  const canRequestSchoolAccess = mode === "school" && ["owner", "admin", "headteacher"].includes(activeRole ?? "");
 
   return (
     <div className="support-workspace space-y-6">
@@ -272,6 +276,7 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
           error={createMutation.error && <MutationError error={createMutation.error} />}
           onSubmit={(values) => createMutation.mutateAsync(values)}
           onCancel={() => setShowComposer(false)}
+          allowSchoolAccessRequest={canRequestSchoolAccess}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Patch, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, Header, Patch, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import type { School } from "@prisma/client";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
 import { CurrentUser, type AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
@@ -9,6 +9,7 @@ import { MobilePushService, mobileDeviceIdSchema, mobileDeviceSchema } from "./m
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
 import type { z } from "zod";
 import { NotificationsService } from "./notifications.service.js";
+import { SuperAdminGuard } from "../../common/guards/super-admin.guard.js";
 
 const roles = ["owner", "admin", "headteacher", "teacher", "accountant", "staff", "student", "guardian"] as const;
 
@@ -82,4 +83,28 @@ function deviceBinding(school: School, user: AuthenticatedUser, request: MobileD
   if (user.role === "superAdmin" || !sessionId || !role || !["teacher", "student", "guardian"].includes(role))
     throw new ForbiddenException("A mobile school session is required.");
   return { schoolId: school.id, userId: user.id, sessionId, role };
+}
+
+@Controller("super-admin/notifications")
+@UseGuards(SuperAdminGuard)
+export class PlatformNotificationsController {
+  constructor(private readonly notificationsService: NotificationsService) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  list(@CurrentUser() user: AuthenticatedUser) {
+    return this.notificationsService.listForPlatform(user.id);
+  }
+
+  @Patch("read-all")
+  @Header("Cache-Control", "no-store")
+  markAllRead(@CurrentUser() user: AuthenticatedUser) {
+    return this.notificationsService.markAllPlatformRead(user.id);
+  }
+
+  @Patch(":id/read")
+  @Header("Cache-Control", "no-store")
+  markRead(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.notificationsService.markPlatformRead(user.id, id);
+  }
 }

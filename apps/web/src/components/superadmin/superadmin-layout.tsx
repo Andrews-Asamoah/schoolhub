@@ -6,6 +6,7 @@ import { SuperAdminSidebar } from "./superadmin-sidebar";
 import { PageContainer } from "@/components/ui/page-container";
 import { Badge } from "@/components/ui/badge";
 import { SchoolSwitcher } from "./school-switcher";
+import { PlatformNotificationsMenu } from "./platform-notifications-menu";
 
 interface SuperAdminLayoutProps {
   children: ReactNode;
@@ -46,6 +47,7 @@ export function SuperAdminLayout({
             </div>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
               {activePage === "dashboard" && <SchoolSwitcher />}
+              <PlatformNotificationsMenu />
               <ThemeToggle className="superadmin-button-secondary" />
               <span className="hidden h-6 w-px bg-border sm:block" />
               <Badge variant="default" className="rounded-full px-2.5 py-1 text-[11px] sm:text-xs">

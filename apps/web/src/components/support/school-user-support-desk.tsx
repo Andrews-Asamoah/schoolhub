@@ -106,6 +106,7 @@ export function SchoolUserSupportDesk() {
       setUserSearch(""); setCaseSearch(""); setCaseStatus("ALL"); setPage(1);
       setRequesterUserId(""); setConfirmed(false); setFeedback("Support case recorded. The user’s password or account credentials were not stored in the case.");
       await client.invalidateQueries({ queryKey: ["support", "school-cases"] });
+      await client.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
   const replyMutation = useMutation({

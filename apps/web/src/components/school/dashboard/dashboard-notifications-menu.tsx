@@ -55,7 +55,7 @@ export function DashboardNotificationsMenu() {
   const query = useQuery({
     queryKey: ["notifications", announcementQueryRoleKey()],
     queryFn: () => apiFetch<NotificationResponse>("/notifications"),
-    refetchInterval: 30_000,
+    refetchInterval: open ? 30_000 : false,
     refetchOnWindowFocus: true,
     retry: false,
   });

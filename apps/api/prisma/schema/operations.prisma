@@ -322,8 +322,9 @@ model Notification {
   academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
   term         Term?         @relation(fields: [termId], references: [id])
 
-  @@index([schoolId])
-  @@index([userId])
+  @@index([schoolId, userId, createdAt(sort: Desc)])
+  @@index([schoolId, userId, isRead])
+  @@index([userId, createdAt(sort: Desc)])
   @@index([type])
   @@index([academicYearId])
   @@index([termId])
