@@ -100,8 +100,8 @@ function AdminDashboard() {
     isFetching: schoolsFetching,
     dataUpdatedAt: schoolsUpdatedAt,
   } = useQuery({
-    queryKey: ["superadmin", "schools", 1],
-    queryFn: () => apiFetch<SchoolsListResponse>("/super-admin/schools?page=1&limit=5"),
+    queryKey: ["superadmin", "schools", "page=1&limit=5&includeMetadata=true"],
+    queryFn: () => apiFetch<SchoolsListResponse>("/super-admin/schools?page=1&limit=5&includeMetadata=true"),
     retry: false,
     staleTime: 15_000,
     refetchInterval: 60_000,

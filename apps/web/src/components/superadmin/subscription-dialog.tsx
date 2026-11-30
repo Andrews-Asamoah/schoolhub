@@ -45,7 +45,15 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
   const [planId, setPlanId] = useState(school.subscription?.planId ?? "");
   const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "YEARLY">(school.subscription?.billingCycle ?? "MONTHLY");
   const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Array<{ id: string; name: string; code: string; monthlyPrice: string | number; yearlyPrice: string | number; currency: string; isActive: boolean }>>("/super-admin/subscription-plans"), staleTime: 30_000, refetchOnWindowFocus: true });
-  const planMutation = useMutation({ mutationFn: () => apiFetch(`/super-admin/schools/${school.id}/plan`, { method: "PATCH", body: JSON.stringify({ planId, billingCycle }) }), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["superadmin"] }); } });
+  const planMutation = useMutation({
+    mutationFn: () => apiFetch(`/super-admin/schools/${school.id}/plan`, { method: "PATCH", body: JSON.stringify({ planId, billingCycle }) }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "schools"] }),
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "school"] }),
+      ]);
+    },
+  });
   const firstRef = useRef<HTMLButtonElement>(null);
 
   const mutation = useMutation({
@@ -57,7 +65,11 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
       return apiFetch(`/super-admin/schools/${school.id}/subscription`, { method: "PATCH", body: JSON.stringify(body) });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["superadmin"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "schools"] }),
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "school"] }),
+      ]);
       onClose();
     },
   });

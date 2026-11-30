@@ -58,17 +58,22 @@ function SubscriptionsPage() {
   const stats = useQuery({
     queryKey: ["superadmin", "stats"],
     queryFn: () => apiFetch<PlatformStats>("/super-admin/stats"),
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
   if (q) params.set("q", q);
+  params.set("includeSubscription", "true");
   if (filter === "expiring" || filter === "lapsed") params.set("expiry", filter);
   else if (filter !== "all") params.set("status", filter);
 
   const schools = useQuery({
-    queryKey: ["superadmin", "subscriptions", params.toString()],
+    queryKey: ["superadmin", "schools", params.toString()],
     queryFn: () => apiFetch<SchoolsResponse>(`/super-admin/schools?${params.toString()}`),
     placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 

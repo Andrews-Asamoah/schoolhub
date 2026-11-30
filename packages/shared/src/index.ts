@@ -1151,6 +1151,8 @@ export const superAdminSchoolsQuerySchema = z.object({
   limit: limitQuery,
   q: searchQuery,
   status: z.enum(SUBSCRIPTION_STATUSES).optional(),
+  includeMetadata: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+  includeSubscription: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   /** `expiring` = lapses within 14 days; `lapsed` = past its expiry date. */
   expiry: z.enum(["expiring", "lapsed"]).optional(),
 });

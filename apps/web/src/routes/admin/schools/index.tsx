@@ -48,6 +48,8 @@ function SchoolsListPage() {
     queryKey: ["superadmin", "schools", params.toString()],
     queryFn: () => apiFetch<SchoolsListResponse>(`/super-admin/schools?${params.toString()}`),
     placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const filtered = data?.data;

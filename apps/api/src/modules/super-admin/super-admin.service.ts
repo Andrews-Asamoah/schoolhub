@@ -72,7 +72,7 @@ export class SuperAdminService {
   ) {}
 
   async listSchools(query: SuperAdminSchoolsQuery) {
-    const { page, limit, q, status, expiry } = query;
+    const { page, limit, q, status, expiry, includeMetadata, includeSubscription } = query;
     const now = new Date();
     const organization: Prisma.organizationWhereInput = {};
     if (status) organization.subscriptionStatus = status;
@@ -103,15 +103,28 @@ export class SuperAdminService {
           name: true,
           code: true,
           subdomain: true,
-          email: true,
           createdAt: true,
           organization: {
-            select: { subscriptionStatus: true, expiresAt: true, metadata: true },
+            select: {
+              subscriptionStatus: true,
+              expiresAt: true,
+              metadata: includeMetadata ?? false,
+            },
           },
-          subscription: {
-            select: { planId: true, planName: true, amount: true, currency: true, billingCycle: true,
-              maxStudents: true, maxTeachers: true, maxGuardians: true, maxStaff: true, settings: true },
-          },
+          subscription: includeSubscription ? {
+            select: {
+              planId: true,
+              planName: true,
+              amount: true,
+              currency: true,
+              billingCycle: true,
+              maxStudents: true,
+              maxTeachers: true,
+              maxGuardians: true,
+              maxStaff: true,
+              settings: true,
+            },
+          } : false,
           _count: {
           select: {
             students: { where: { deletedAt: null } },
