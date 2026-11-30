@@ -2338,7 +2338,7 @@ export function commonWeight(weights: readonly (number | null | undefined)[]): n
   return known.length > 0 && known.length === weights.length && known.every((weight) => weight === known[0]) ? known[0]! : null;
 }
 
-export * from "./sync.js";
+export * from "./sync";
 export const externalResultStatusSchema = z.enum(["GRADED", "ABSENT", "WITHHELD", "CANCELLED"]);
 
 const externalResultRowSchema=z.object({
@@ -2377,4 +2377,4 @@ export const publishAssignmentBatchSchema = createSchoolAssignmentSchema
   });
 export type PublishAssignmentBatchInput = z.infer<typeof publishAssignmentBatchSchema>;
 
-export { formatPersonName } from "./person-name.js";
+export { formatPersonName } from "./person-name";

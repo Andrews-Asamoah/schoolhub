@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 const {chromium}=await import(pathToFileURL(resolve(dirname(process.env.PLAYWRIGHT_PACKAGE_ENTRY),'index.mjs')).href);
 const browser=await chromium.launch({headless:true}),base=process.env.SCHOOLHUB_WEB_URL??'http://127.0.0.1:5173';
 try{for(const role of ['admin','owner'])for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
- const page=await browser.newPage({viewport,locale:'en-GB'}),errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
+ const page=await browser.newPage({viewport,locale:'en-GB'}),errors=[],writes=[];page.on('pageerror',error=>errors.push(error.message));
  const now=new Date().toISOString(),org={id:'org',name:'Test school',slug:'test-school',createdAt:now},school={id:'school',organizationId:'org',name:'Test school',code:'TEST',subdomain:'test-school'};
  const session={user:{id:role,name:role,email:role+'@example.test',role:'user',mustChangePassword:false,twoFactorEnabled:true,createdAt:now,updatedAt:now},session:{id:'session',token:'token',userId:role,activeOrganizationId:'org',expiresAt:new Date(Date.now()+3600000).toISOString(),createdAt:now,updatedAt:now}};
  const years=[{id:'old',name:'2024/25',isCurrent:true,terms:[{id:'final',name:'Term 3',termNumber:3,isCurrent:true,startDate:'2025-05-01',endDate:'2025-07-31'}]},{id:'new',name:'2025/26',isCurrent:false,terms:[{id:'first',name:'Term 1',termNumber:1,isCurrent:false,startDate:'2025-09-01',endDate:'2025-12-15'}]}];
@@ -43,7 +43,13 @@ try{for(const role of ['admin','owner'])for(const viewport of [{width:1440,heigh
  }else{
   await page.getByLabel('Rollover history',{exact:true}).selectOption('batch');await page.getByText('Review all 1 decisions',{exact:true}).click();await page.getByText('Ama Mensah',{exact:true}).waitFor();
   await page.getByLabel('Approval, cancellation or rollback reason',{exact:true}).fill('Independently reviewed all student decisions');await page.getByRole('button',{name:'Approve rollover',exact:true}).click();await page.getByText('Status: APPROVED',{exact:true}).waitFor();
-  await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/apply')),page.getByRole('button',{name:'Apply approved rollover',exact:true}).click()]);await page.getByText('Status: APPLIED',{exact:true}).waitFor();assert(writes.some(path=>path.endsWith('/apply')));
+  await page.getByRole('button',{name:'Apply approved rollover',exact:true}).click();
+  const confirm=page.getByRole('dialog',{name:'Apply rollover?',exact:true});
+  await Promise.all([
+    page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/apply')&&response.request().method()==='POST'),
+    confirm.getByRole('button',{name:'Apply rollover',exact:true}).click(),
+  ]);
+  await page.getByText('Status: APPLIED',{exact:true}).waitFor();assert(writes.some(path=>path.endsWith('/apply')));
  }
  assert.deepEqual(errors,[]);await page.close();
 }console.log('Academic rollover browser checks passed: admin preview/submission and owner review/application on desktop/mobile.');}finally{await browser.close();}
