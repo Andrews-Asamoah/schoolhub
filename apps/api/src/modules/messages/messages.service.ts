@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { isMessageRecipientGroup, MESSAGE_RECIPIENT_GROUPS, type MessageRecipientGroup } from "@schoolhub/shared";
 import type { School, Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
@@ -22,6 +23,29 @@ const RECIPIENT_ROLES: Record<string, string[]> = {
   student: ["owner", "admin", "headteacher", "teacher"],
 };
 
+const BULK_GROUPS: Partial<Record<string, readonly MessageRecipientGroup[]>> = {
+  owner: MESSAGE_RECIPIENT_GROUPS,
+  admin: MESSAGE_RECIPIENT_GROUPS,
+  headteacher: MESSAGE_RECIPIENT_GROUPS,
+  teacher: ["student", "guardian"],
+  accountant: ["guardian"],
+};
+const RECIPIENT_PREVIEW_LIMIT = 25;
+const DELIVERY_BATCH_SIZE = 1_000;
+
+interface TeacherFamilyRecipients {
+  student: string[];
+  guardian: string[];
+}
+
+function teacherFamilyIds(families?: TeacherFamilyRecipients) {
+  return families ? [...families.student, ...families.guardian] : [];
+}
+
+function memberRole(group: MessageRecipientGroup): Prisma.memberWhereInput {
+  return { OR: [{ role: group }, { roles: { has: group } }] };
+}
+
 @Injectable()
 export class MessagesService {
   constructor(
@@ -29,11 +53,14 @@ export class MessagesService {
     private readonly teacherScope: TeacherScopeService,
   ) {}
 
-  async listRecipients(schoolId: string, organizationId: string, userId: string, role: string, search: string) {
+  async listRecipients(schoolId: string, organizationId: string, userId: string, role: string, search: string, group?: unknown) {
     const allowedRoles = RECIPIENT_ROLES[role] ?? [];
     if (!allowedRoles.length) return [];
+    if (group !== undefined && !isMessageRecipientGroup(group)) {
+      throw new BadRequestException("Choose a valid recipient filter.");
+    }
     const term = search.trim().slice(0, 100);
-    const teacherTargets = role === "teacher" ? await this.getTeacherStudentAndGuardianIds(schoolId, userId) : [];
+    const teacherTargets = teacherFamilyIds(role === "teacher" ? await this.getTeacherFamilyRecipients(schoolId, userId) : undefined);
     const roleConditions = [
       { role: { in: allowedRoles } },
       { roles: { hasSome: allowedRoles } },
@@ -45,6 +72,7 @@ export class MessagesService {
         banned: false,
         userId: { not: userId },
         OR: roleConditions,
+        ...(group ? { AND: memberRole(group) } : {}),
         ...(term ? {
           user: { OR: [
             { name: { contains: term, mode: "insensitive" } },
@@ -69,13 +97,37 @@ export class MessagesService {
     }));
   }
 
+  private groupWhere(
+    organizationId: string,
+    userId: string,
+    group: MessageRecipientGroup,
+    families?: TeacherFamilyRecipients,
+  ): Prisma.memberWhereInput {
+    const teacherTargets = group === "teacher" ? undefined : families?.[group];
+    return {
+      organizationId,
+      banned: false,
+      userId: { not: userId, ...(teacherTargets ? { in: teacherTargets } : {}) },
+      ...memberRole(group),
+    };
+  }
+
+  async listRecipientGroups(schoolId: string, organizationId: string, userId: string, role: string) {
+    const groups = BULK_GROUPS[role] ?? [];
+    const families = role === "teacher" ? await this.getTeacherFamilyRecipients(schoolId, userId) : undefined;
+    return Promise.all(groups.map(async (group) => ({
+      group,
+      count: await this.prisma.client.member.count({ where: this.groupWhere(organizationId, userId, group, families) }),
+    })));
+  }
+
   /**
    * Teachers may message school leadership and colleagues, but personal
    * student/guardian contacts are limited to current classes they teach.
    */
-  private async getTeacherStudentAndGuardianIds(schoolId: string, userId: string) {
+  private async getTeacherFamilyRecipients(schoolId: string, userId: string): Promise<TeacherFamilyRecipients> {
     const classIds = await this.teacherScope.getTaughtClassIds(schoolId, userId);
-    if (!classIds.length) return [];
+    if (!classIds.length) return { student: [], guardian: [] };
     const students = await this.prisma.client.student.findMany({
       where: {
         schoolId,
@@ -103,15 +155,16 @@ export class MessagesService {
         },
       },
     });
-    const ids = new Set<string>();
+    const studentIds = new Set<string>();
+    const guardianIds = new Set<string>();
     for (const student of students) {
-      ids.add(student.profile.userId);
+      studentIds.add(student.profile.userId);
       for (const link of student.guardians) {
         const guardianUserId = link.guardian.profile?.userId;
-        if (guardianUserId) ids.add(guardianUserId);
+        if (guardianUserId) guardianIds.add(guardianUserId);
       }
     }
-    return [...ids];
+    return { student: [...studentIds], guardian: [...guardianIds] };
   }
 
   async listMessages(schoolId: string, userId: string, folder: "inbox" | "sent") {
@@ -123,8 +176,9 @@ export class MessagesService {
       take: 100,
       include: {
         sender: { select: { id: true, name: true, email: true, image: true } },
+        ...(folder === "sent" ? { _count: { select: { recipients: true } } } : {}),
         recipients: folder === "sent"
-          ? { include: { recipient: { select: { id: true, name: true, email: true } } } }
+          ? { take: RECIPIENT_PREVIEW_LIMIT, include: { recipient: { select: { id: true, name: true, email: true } } } }
           : { where: { recipientId: userId }, select: { id: true, recipientId: true, isRead: true, readAt: true } },
       },
     });
@@ -153,7 +207,8 @@ export class MessagesService {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit + 1,
       include: {
         sender: { select: { id: true, name: true, email: true, image: true } },
-        recipients: folder === "sent" ? { include: { recipient: { select: { id: true, name: true, email: true } } } }
+        ...(folder === "sent" ? { _count: { select: { recipients: true } } } : {}),
+        recipients: folder === "sent" ? { take: RECIPIENT_PREVIEW_LIMIT, include: { recipient: { select: { id: true, name: true, email: true } } } }
           : { where: { recipientId: userId }, select: { id: true, recipientId: true, isRead: true, readAt: true } },
       },
     });
@@ -166,7 +221,7 @@ export class MessagesService {
     school: School,
     sender: AuthenticatedUser,
     role: string,
-    input: { recipientIds?: unknown; subject?: unknown; body?: unknown; bodyHtml?: unknown },
+    input: { recipientIds?: unknown; recipientGroup?: unknown; subject?: unknown; body?: unknown; bodyHtml?: unknown },
   ) {
     const subject = typeof input.subject === "string" ? input.subject.trim() : "";
     if (subject.length < 2 || subject.length > 160) {
@@ -182,66 +237,79 @@ export class MessagesService {
     if (!body.length || body.length > 10_000) {
       throw new BadRequestException("Message must contain 1–10,000 characters.");
     }
-    if (!Array.isArray(input.recipientIds) || input.recipientIds.length < 1 || input.recipientIds.length > 25) {
-      throw new BadRequestException("Choose between 1 and 25 recipients.");
+    const group = input.recipientGroup;
+    const listedIds = input.recipientIds === undefined ? [] : input.recipientIds;
+    if (group !== undefined && !isMessageRecipientGroup(group)) {
+      throw new BadRequestException("Choose a valid recipient group.");
     }
-    if (!input.recipientIds.every((id): id is string => typeof id === "string" && id.trim().length > 0)) {
-      throw new BadRequestException("Recipient IDs are invalid.");
+    if (!Array.isArray(listedIds) || listedIds.length > 25 ||
+        !listedIds.every((id): id is string => typeof id === "string" && id.trim().length > 0)) {
+      throw new BadRequestException("Choose up to 25 valid individual recipients.");
     }
-    const recipientIds = [...new Set(input.recipientIds.map((id) => id.trim()))];
-    if (recipientIds.includes(sender.id)) {
+    if (group ? listedIds.length > 0 : listedIds.length === 0) {
+      throw new BadRequestException("Choose a recipient group or up to 25 individual recipients.");
+    }
+    const individualIds = [...new Set(listedIds.map((id) => id.trim()))];
+    if (individualIds.includes(sender.id)) {
       throw new BadRequestException("You cannot send a message to yourself.");
     }
 
     const allowedRoles = RECIPIENT_ROLES[role] ?? [];
-    if (!allowedRoles.length) throw new ForbiddenException("Your role cannot send messages.");
-    const teacherTargets = role === "teacher" ? await this.getTeacherStudentAndGuardianIds(school.id, sender.id) : [];
-    const membershipConditions = [
-      { role: { in: allowedRoles } },
-      { roles: { hasSome: allowedRoles } },
-      ...(teacherTargets.length ? [{ userId: { in: teacherTargets } }] : []),
-    ];
-    const memberships = await this.prisma.client.member.findMany({
-      where: {
-        organizationId: school.organizationId,
-        banned: false,
-        userId: { in: recipientIds },
-        OR: membershipConditions,
-      },
-      select: { userId: true },
-    });
-    const validIds = new Set(memberships.map((item) => item.userId));
-    if (recipientIds.some((id) => !validIds.has(id))) {
-      throw new ForbiddenException("Every recipient must be an active, permitted member of this school.");
+    if (!allowedRoles.length || (group && !BULK_GROUPS[role]?.includes(group))) {
+      throw new ForbiddenException(group ? "Your role cannot message this group." : "Your role cannot send messages.");
     }
+    const families = role === "teacher" ? await this.getTeacherFamilyRecipients(school.id, sender.id) : undefined;
+    const teacherTargets = teacherFamilyIds(families);
 
     return this.prisma.client.$transaction(async (tx) => {
+      const memberships = await tx.member.findMany({
+        where: group ? this.groupWhere(school.organizationId, sender.id, group, families) : {
+          organizationId: school.organizationId,
+          banned: false,
+          userId: { in: individualIds },
+          OR: [
+            { role: { in: allowedRoles } },
+            { roles: { hasSome: allowedRoles } },
+            ...(teacherTargets.length ? [{ userId: { in: teacherTargets } }] : []),
+          ],
+        },
+        select: { userId: true },
+      });
+      const recipientIds = [...new Set(memberships.map(({ userId }) => userId))];
+      if (!group && recipientIds.length !== individualIds.length) {
+        throw new ForbiddenException("Every recipient must be an active, permitted member of this school.");
+      }
+      if (!recipientIds.length) {
+        throw new BadRequestException("This group has no eligible recipients.");
+      }
+
       const message = await tx.schoolMessage.create({
-        data: {
-          schoolId: school.id,
-          senderId: sender.id,
-          subject,
-          body,
-          bodyHtml,
-          recipients: { create: recipientIds.map((recipientId) => ({ recipientId })) },
-        },
-        include: {
-          sender: { select: { id: true, name: true, email: true, image: true } },
-          recipients: { include: { recipient: { select: { id: true, name: true, email: true } } } },
-        },
+        data: { schoolId: school.id, senderId: sender.id, subject, body, bodyHtml },
+        include: { sender: { select: { id: true, name: true, email: true, image: true } } },
       });
-      await tx.notification.createMany({
-        data: recipientIds.map((userId) => ({
-          schoolId: school.id,
-          userId,
-          type: "GENERAL" as const,
-          title: `New message from ${message.sender.name}`,
-          message: subject,
-          link: "/messages",
-        })),
+      for (let index = 0; index < recipientIds.length; index += DELIVERY_BATCH_SIZE) {
+        const batch = recipientIds.slice(index, index + DELIVERY_BATCH_SIZE);
+        await tx.schoolMessageRecipient.createMany({
+          data: batch.map((recipientId) => ({ messageId: message.id, recipientId })),
+        });
+        await tx.notification.createMany({
+          data: batch.map((userId) => ({
+            schoolId: school.id,
+            userId,
+            type: "GENERAL" as const,
+            title: `New message from ${message.sender.name}`,
+            message: subject,
+            link: "/messages",
+          })),
+        });
+      }
+      const recipients = await tx.schoolMessageRecipient.findMany({
+        where: { messageId: message.id },
+        take: RECIPIENT_PREVIEW_LIMIT,
+        include: { recipient: { select: { id: true, name: true, email: true } } },
       });
-      return message;
-    });
+      return { ...message, recipients, _count: { recipients: recipientIds.length } };
+    }, { timeout: 30_000 });
   }
 
   async markRead(schoolId: string, userId: string, messageId: string) {

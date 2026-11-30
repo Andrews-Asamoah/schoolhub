@@ -209,12 +209,7 @@ export default function MessagesScreen() {
               <Text style={[type.caption, { color: colors.mutedForeground }]}>
                 {folder === "inbox"
                   ? `From ${selected.sender.name}`
-                  : `To ${
-                      selected.recipients
-                        .map((item) => item.recipient?.name)
-                        .filter(Boolean)
-                        .join(", ") || "your school"
-                    } `}
+                  : `To ${sentRecipientLabel(selected, "your school")} `}
                 · {formatDateTime(selected.createdAt)}
               </Text>
               <Text style={[type.body, { color: colors.foreground }]}>
@@ -261,6 +256,12 @@ export default function MessagesScreen() {
   );
 }
 
+function sentRecipientLabel(message: SchoolMessage, fallback: string) {
+  const count = message._count?.recipients ?? message.recipients.length;
+  if (count > message.recipients.length) return `${count.toLocaleString()} recipients`;
+  return message.recipients.map((item) => item.recipient?.name).filter(Boolean).join(", ") || fallback;
+}
+
 function MessageRow({
   message,
   folder,
@@ -282,12 +283,7 @@ function MessageRow({
   const name =
     folder === "inbox"
       ? message.sender.name
-      : `To ${
-          message.recipients
-            .map((recipient) => recipient.recipient?.name)
-            .filter(Boolean)
-            .join(", ") || "school contacts"
-        }`;
+      : `To ${sentRecipientLabel(message, "school contacts")}`;
 
   return (
     <Pressable

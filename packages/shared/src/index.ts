@@ -773,6 +773,19 @@ export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
 
 export const billingClassIdsSchema = z.array(z.string().min(1).max(100)).min(1, "Choose at least one class.").max(100);
 
+export const MESSAGE_RECIPIENT_GROUPS = ["student", "guardian", "teacher"] as const;
+export type MessageRecipientGroup = (typeof MESSAGE_RECIPIENT_GROUPS)[number];
+
+export function isMessageRecipientGroup(value: unknown): value is MessageRecipientGroup {
+  return MESSAGE_RECIPIENT_GROUPS.some((group) => group === value);
+}
+
+export const RICH_TEXT_ALIGNMENTS = ["left", "center", "right", "justify"] as const;
+
+export function isRichTextAlignment(value: unknown): value is (typeof RICH_TEXT_ALIGNMENTS)[number] {
+  return RICH_TEXT_ALIGNMENTS.some((alignment) => alignment === value);
+}
+
 export const generateBillSchema = z.object({
   academicYearId: z.string().min(1),
   termId: z.string().optional(),

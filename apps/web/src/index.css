@@ -32,6 +32,19 @@
 .rich-text-content p {
   min-height: 1.5em;
   margin: 0.25rem 0;
+  text-align: left;
+}
+
+:is(.message-rich-editor, .rich-text-content) p[data-text-align="center"] {
+  text-align: center;
+}
+
+:is(.message-rich-editor, .rich-text-content) p[data-text-align="right"] {
+  text-align: right;
+}
+
+:is(.message-rich-editor, .rich-text-content) p[data-text-align="justify"] {
+  text-align: justify;
 }
 
 .message-rich-editor p.is-editor-empty:first-child::before {

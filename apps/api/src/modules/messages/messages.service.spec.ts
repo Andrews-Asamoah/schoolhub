@@ -6,7 +6,7 @@ import { MessagesService } from "./messages.service.js";
 
 function buildService() {
   const client = {
-    member: { findMany: vi.fn().mockResolvedValue([]) },
+    member: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
     student: { findMany: vi.fn().mockResolvedValue([]) },
     schoolMessage: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -19,12 +19,15 @@ function buildService() {
         recipients: [],
       }),
     },
-    schoolMessageRecipient: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    schoolMessageRecipient: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     notification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     $transaction: vi.fn(),
   };
-  const tx = { schoolMessage: client.schoolMessage, notification: client.notification };
-  client.$transaction.mockImplementation(async (callback: (transaction: typeof tx) => unknown) => callback(tx));
+  client.$transaction.mockImplementation(async (callback: (transaction: typeof client) => unknown) => callback(client));
   const teacherScope = {
     getTaughtClassIds: vi.fn().mockResolvedValue(["class-a"]),
   };
@@ -56,13 +59,13 @@ describe("MessagesService school and recipient guards", () => {
     await service.send(school, sender, "owner", {
       recipientIds: ["recipient"],
       subject: "School update",
-      bodyHtml: '<p class="unused">Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p>First item</p></li><li><p>Second item</p></li></ul>',
+      bodyHtml: '<p class="unused" data-text-align="center">Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p data-text-align="right">First item</p></li><li><p data-text-align="unsupported">Second item</p></li></ul>',
     });
 
     expect(client.schoolMessage.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         body: "Meet in Room 2 & bring your book.\nFirst item\nSecond item",
-        bodyHtml: "<p>Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p>First item</p></li><li><p>Second item</p></li></ul>",
+        bodyHtml: '<p data-text-align="center">Meet in <strong>Room 2</strong> &amp; bring your book.</p><ul><li><p data-text-align="right">First item</p></li><li><p>Second item</p></li></ul>',
       }),
     }));
   });
@@ -107,6 +110,82 @@ describe("MessagesService school and recipient guards", () => {
         userId: { in: ["user-from-another-school"] },
       }),
     }));
+    expect(client.schoolMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("filters contacts by both primary and additional membership roles", async () => {
+    const { service, client } = buildService();
+
+    await service.listRecipients(school.id, school.organizationId, sender.id, "owner", "Lee", "teacher");
+
+    expect(client.member.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        organizationId: school.organizationId,
+        AND: { OR: [{ role: "teacher" }, { roles: { has: "teacher" } }] },
+        user: { OR: [
+          { name: { contains: "Lee", mode: "insensitive" } },
+          { email: { contains: "Lee", mode: "insensitive" } },
+        ] },
+      }),
+    }));
+  });
+
+  it("delivers a single message to every eligible member in a group in batches", async () => {
+    const { service, client } = buildService();
+    const members = Array.from({ length: 1_003 }, (_, index) => ({ userId: `guardian-${index}` }));
+    client.member.findMany.mockResolvedValue([...members, members[0]]);
+
+    const message = await service.send(school, sender, "admin", {
+      recipientGroup: "guardian",
+      subject: "School update",
+      body: "Please read the update.",
+    });
+
+    expect(client.member.findMany).toHaveBeenCalledWith({
+      where: {
+        organizationId: school.organizationId,
+        banned: false,
+        userId: { not: sender.id },
+        OR: [{ role: "guardian" }, { roles: { has: "guardian" } }],
+      },
+      select: { userId: true },
+    });
+    expect(client.schoolMessage.create).toHaveBeenCalledTimes(1);
+    expect(client.schoolMessageRecipient.createMany.mock.calls.map(([batch]) => batch.data.length)).toEqual([1_000, 3]);
+    expect(client.notification.createMany.mock.calls.map(([batch]) => batch.data.length)).toEqual([1_000, 3]);
+    expect(message._count.recipients).toBe(1_003);
+  });
+
+  it("counts and sends only to a teacher's assigned students or linked guardians", async () => {
+    const { service, client } = buildService();
+    client.student.findMany.mockResolvedValue([{
+      profile: { userId: "student-user" },
+      guardians: [{ guardian: { profile: { userId: "guardian-user" } } }],
+    }]);
+    client.member.count.mockResolvedValue(1);
+    client.member.findMany.mockResolvedValue([{ userId: "student-user" }]);
+
+    await expect(service.listRecipientGroups(school.id, school.organizationId, sender.id, "teacher")).resolves.toEqual([
+      { group: "student", count: 1 }, { group: "guardian", count: 1 },
+    ]);
+    await service.send(school, sender, "teacher", { recipientGroup: "student", subject: "Class news", body: "Latest updates." });
+
+    const eligibleStudents = {
+      organizationId: school.organizationId,
+      banned: false,
+      userId: { not: sender.id, in: ["student-user"] },
+      OR: [{ role: "student" }, { roles: { has: "student" } }],
+    };
+    expect(client.member.count).toHaveBeenCalledWith({ where: eligibleStudents });
+    expect(client.member.findMany).toHaveBeenCalledWith({ where: eligibleStudents, select: { userId: true } });
+  });
+
+  it("rejects unauthorized groups and mixed group and individual sends", async () => {
+    const { service, client } = buildService();
+    const message = { recipientGroup: "teacher", subject: "School update", body: "Please read the update." };
+
+    await expect(service.send(school, sender, "student", message)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.send(school, sender, "admin", { ...message, recipientIds: ["extra"] })).rejects.toBeInstanceOf(BadRequestException);
     expect(client.schoolMessage.create).not.toHaveBeenCalled();
   });
 
