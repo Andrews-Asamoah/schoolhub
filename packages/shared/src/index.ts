@@ -783,7 +783,8 @@ export const generateBillSchema = z.object({
   dueDate: z
     .iso.date()
     .optional(),
-  notes: z.string().max(2000, "Invoice messages must be 2,000 characters or fewer.").optional(),
+  // Rich-text markup expands the serialized value; the API enforces a 2,000-character text limit after sanitizing.
+  notes: z.string().max(50_000, "Invoice message content is too large.").optional(),
   /** Optional items explicitly selected for the whole batch by existing callers. */
   optionalItemIds: z.array(z.string().min(1)).max(100).default([]),
   /** Opt in only the students who use each optional service. */

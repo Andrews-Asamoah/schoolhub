@@ -1,4 +1,10 @@
-import { Fragment, useRef, type ChangeEvent, type ReactNode } from "react";
+import DOMPurify from "dompurify";
+import { CharacterCount, Placeholder } from "@tiptap/extensions";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Underline from "@tiptap/extension-underline";
+import { Bold, Italic, List, ListOrdered, Quote, Strikethrough, Underline as UnderlineIcon } from "lucide-react";
+import { useEffect } from "react";
 
 interface MessageBodyFieldProps {
   id: string;
@@ -8,144 +14,84 @@ interface MessageBodyFieldProps {
   placeholder?: string;
   helperText?: string;
   maxLength?: number;
-  rows?: number;
   required?: boolean;
 }
 
-/** Shared plain-text editor for private messages and notes printed on invoices. */
+const RICH_TEXT_TAGS = ["p", "br", "strong", "b", "em", "i", "u", "s", "del", "ul", "ol", "li", "blockquote", "code", "pre"];
+
+/** Shared WYSIWYG editor for messages and invoice notes. Values are sanitized HTML. */
 export function MessageBodyField({
   id,
   label,
   value,
   onChange,
   placeholder = "Write your message…",
-  helperText = "Plain text",
+  helperText,
   maxLength = 10_000,
-  rows = 8,
   required = false,
 }: MessageBodyFieldProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, Underline, CharacterCount.configure({ limit: maxLength, autoTrim: false }), Placeholder.configure({ placeholder })],
+    content: value || "",
+    editorProps: {
+      attributes: {
+        id,
+        role: "textbox",
+        "aria-label": label,
+        "aria-labelledby": `${id}-label`,
+        "aria-multiline": "true",
+        "aria-required": String(required),
+        "data-placeholder": placeholder,
+        class: "message-rich-editor min-h-40 w-full px-3.5 py-3 text-sm leading-7 text-foreground outline-none",
+      },
+    },
+    onUpdate: ({ editor: currentEditor }) => onChange(currentEditor.getHTML()),
+  });
 
-  function update(event: ChangeEvent<HTMLTextAreaElement>) {
-    onChange(event.currentTarget.value);
-  }
+  useEffect(() => {
+    if (editor && editor.getHTML() !== value) editor.commands.setContent(value || "", { emitUpdate: false });
+  }, [editor, value]);
 
-  function applyInline(marker: string) {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = value.slice(start, end);
-    const insertion = selected ? `${marker}${selected}${marker}` : `${marker}${marker}`;
-    const next = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
-    onChange(next);
-    requestAnimationFrame(() => {
-      textarea.focus();
-      const cursor = selected ? start + insertion.length : start + marker.length;
-      textarea.setSelectionRange(cursor, selected ? cursor : cursor + marker.length);
-    });
-  }
-
-  function applyLines(prefix: string) {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-    const nextBreak = value.indexOf("\n", end);
-    const lineEnd = nextBreak === -1 ? value.length : nextBreak;
-    const selected = value.slice(lineStart, lineEnd);
-    const lines = selected.split("\n");
-    const isNumberedList = prefix === "1. ";
-    const matchesPrefix = (line: string) => isNumberedList ? /^\d+\. /.test(line) : line.startsWith(prefix);
-    const alreadyFormatted = lines.every(matchesPrefix);
-    const replacement = lines.map((line, index) => alreadyFormatted
-      ? isNumberedList ? line.replace(/^\d+\. /, "") : line.slice(prefix.length)
-      : `${isNumberedList ? `${index + 1}. ` : prefix}${line}`,
-    ).join("\n");
-    onChange(`${value.slice(0, lineStart)}${replacement}${value.slice(lineEnd)}`);
-    requestAnimationFrame(() => {
-      textarea.focus();
-      textarea.setSelectionRange(lineStart, lineStart + replacement.length);
-    });
-  }
-
-  const tools = [
-    { label: "Bold", title: "Bold", action: () => applyInline("**"), icon: <strong>B</strong> },
-    { label: "Italic", title: "Italic", action: () => applyInline("*"), icon: <em>I</em> },
-    { label: "Strikethrough", title: "Strikethrough", action: () => applyInline("~~"), icon: <s>S</s> },
-    { label: "Bulleted list", title: "Bulleted list", action: () => applyLines("- "), icon: <span aria-hidden="true">•</span> },
-    { label: "Numbered list", title: "Numbered list", action: () => applyLines("1. "), icon: <span aria-hidden="true">1.</span> },
-    { label: "Quote", title: "Quote", action: () => applyLines("> "), icon: <span aria-hidden="true">❝</span> },
+  const buttons = [
+    { label: "Bold", Icon: Bold, active: editor?.isActive("bold") ?? false, run: () => editor?.chain().focus().toggleBold().run() },
+    { label: "Italic", Icon: Italic, active: editor?.isActive("italic") ?? false, run: () => editor?.chain().focus().toggleItalic().run() },
+    { label: "Underline", Icon: UnderlineIcon, active: editor?.isActive("underline") ?? false, run: () => editor?.chain().focus().toggleUnderline().run() },
+    { label: "Strikethrough", Icon: Strikethrough, active: editor?.isActive("strike") ?? false, run: () => editor?.chain().focus().toggleStrike().run() },
+    { label: "Bulleted list", Icon: List, active: editor?.isActive("bulletList") ?? false, run: () => editor?.chain().focus().toggleBulletList().run() },
+    { label: "Numbered list", Icon: ListOrdered, active: editor?.isActive("orderedList") ?? false, run: () => editor?.chain().focus().toggleOrderedList().run() },
+    { label: "Quote", Icon: Quote, active: editor?.isActive("blockquote") ?? false, run: () => editor?.chain().focus().toggleBlockquote().run() },
   ];
+  const characters = editor?.storage.characterCount.characters() ?? 0;
 
   return (
     <div className="overflow-hidden rounded-xl border border-input bg-background transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
       <div className="flex items-center justify-between gap-3 border-b border-border/70 px-3.5 py-2.5">
-        <label htmlFor={id} className="text-xs font-semibold text-foreground">
-          {label}
-        </label>
-        <span className="text-[10px] font-medium text-muted-foreground">{helperText}</span>
+        <span id={`${id}-label`} className="text-xs font-semibold text-foreground">{label}</span>
+        {helperText && <span className="text-[10px] font-medium text-muted-foreground">{helperText}</span>}
       </div>
       <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap items-center gap-1 border-b border-border/70 px-2 py-1.5">
-        {tools.map((tool) => <button key={tool.label} type="button" title={tool.title} aria-label={tool.label} onMouseDown={(event) => event.preventDefault()} onClick={tool.action} className="inline-flex size-8 items-center justify-center rounded-md text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{tool.icon}</button>)}
-        <span className="ml-auto text-[10px] text-muted-foreground">Formatting uses Markdown conventions</span>
+        {buttons.map(({ label: buttonLabel, Icon, active, run }) => (
+          <button key={buttonLabel} type="button" title={buttonLabel} aria-label={buttonLabel} aria-pressed={active} onClick={run} disabled={!editor} className={`inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${active ? "bg-primary/10 text-primary" : ""}`}><Icon className="size-4" /></button>
+        ))}
       </div>
-      <textarea
-        ref={textareaRef}
-        id={id}
-        value={value}
-        onChange={update}
-        required={required}
-        maxLength={maxLength}
-        rows={rows}
-        placeholder={placeholder}
-        aria-describedby={`${id}-count`}
-        className="block min-h-40 w-full resize-y border-0 bg-transparent px-3.5 py-3 text-sm leading-7 text-foreground outline-none placeholder:text-muted-foreground focus:ring-0"
-      />
+      <EditorContent editor={editor} />
       <div className="flex justify-end border-t border-border/70 px-3.5 py-2">
-        <span id={`${id}-count`} className="text-[10px] tabular-nums text-muted-foreground">
-          {value.length.toLocaleString()} / {maxLength.toLocaleString()}
-        </span>
+        <span aria-live="polite" className={`text-[10px] tabular-nums ${characters >= maxLength ? "text-destructive" : "text-muted-foreground"}`}>{characters.toLocaleString()} / {maxLength.toLocaleString()}</span>
       </div>
     </div>
   );
 }
 
-const INLINE_FORMAT = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\*[^*\n]+\*)/g;
-
-function renderInline(text: string): ReactNode[] {
-  const result: ReactNode[] = [];
-  let cursor = 0;
-  for (const match of text.matchAll(INLINE_FORMAT)) {
-    const token = match[0];
-    const start = match.index ?? 0;
-    if (start > cursor) result.push(text.slice(cursor, start));
-    const content = token.slice(token.startsWith("**") || token.startsWith("~~") ? 2 : 1, token.startsWith("**") || token.startsWith("~~") ? -2 : -1);
-    const formatted = token.startsWith("**") ? <strong>{content}</strong>
-      : token.startsWith("~~") ? <s>{content}</s>
-      : token.startsWith("`") ? <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{content}</code>
-      : <em>{content}</em>;
-    result.push(<Fragment key={`${start}-${cursor}`}>{formatted}</Fragment>);
-    cursor = start + token.length;
-  }
-  if (cursor < text.length) result.push(text.slice(cursor));
-  return result;
-}
-
-/** Renders the formatting subset produced by MessageBodyField without interpreting HTML. */
+/** Sanitizes rich-text HTML again at the rendering boundary; legacy plaintext remains safe. */
 export function FormattedMessageBody({ value, className = "" }: { value: string; className?: string }) {
-  return <div className={className}>{value.split("\n").map((line, index) => {
-    const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
-    const numbered = line.match(/^\s*\d+\.\s+(.*)$/);
-    const quote = line.match(/^\s*&gt;\s?(.*)$/) ?? line.match(/^\s*>\s?(.*)$/);
-    if (bullet) return <p key={index} className="pl-4 first:mt-0"><span className="-ml-4 mr-2" aria-hidden="true">•</span>{renderInline(bullet[1]!)}</p>;
-    if (numbered) return <p key={index} className="pl-5"><span className="-ml-5 mr-2 tabular-nums" aria-hidden="true">{numbered[0].trim().split(".")[0]}.</span>{renderInline(numbered[1]!)}</p>;
-    if (quote) return <blockquote key={index} className="border-l-2 border-border pl-3 text-muted-foreground">{renderInline(quote[1]!)}</blockquote>;
-    return <p key={index} className={line ? "min-h-[1em]" : "min-h-[1em]"}>{renderInline(line)}</p>;
-  })}</div>;
+  const cleanHtml = DOMPurify.sanitize(value, { ALLOWED_TAGS: RICH_TEXT_TAGS, ALLOWED_ATTR: [] });
+  return <div className={`rich-text-content ${className}`} dangerouslySetInnerHTML={{ __html: cleanHtml }} />;
 }
 
 export function messageBodyPlainText(value: string) {
-  return value.split("\n").map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+\.\s+|>\s?)/, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/~~(.*?)~~/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/`([^`]+)`/g, "$1")).join("\n");
+  const safe = DOMPurify.sanitize(value, { ALLOWED_TAGS: RICH_TEXT_TAGS, ALLOWED_ATTR: [] });
+  const container = document.createElement("div");
+  container.innerHTML = safe;
+  return container.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }

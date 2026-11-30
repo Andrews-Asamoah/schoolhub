@@ -20,6 +20,7 @@ import { canManageAcademicContext } from "../../common/academic-context.js";
 import { createSequence, isIdempotencyRace, isSerializationFailure, postingDateProblem, withSerializableRetry } from "./finance.helpers.js";
 import { buildFinanceAuditWhere, categoryOf, clampPageSize, describeFinanceAudit, type FinanceAuditQuery } from "./finance-audit.helpers.js";
 import { buildRunningStatement, daysPastDue, type StatementEvent } from "./finance-reporting.helpers.js";
+import { richTextPlainText, sanitizeRichText } from "../../common/rich-text.js";
 
 function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -1093,6 +1094,10 @@ export class FinanceService {
   }
 
   async generateBills(schoolId: string, input: GenerateBillInput, actorId: string) {
+    const noteHtml = typeof input.notes === "string" ? sanitizeRichText(input.notes) : "";
+    const noteText = richTextPlainText(noteHtml).trim();
+    if (noteText.length > 2_000) throw new BadRequestException("Invoice messages must be 2,000 characters or fewer.");
+    input = { ...input, notes: noteText ? noteHtml : undefined };
     const classIds = [...new Set(input.classIds ?? (input.classId ? [input.classId] : []))];
     if (!input.studentId && !classIds.length) {
       throw new BadRequestException("Choose at least one class or a student.");

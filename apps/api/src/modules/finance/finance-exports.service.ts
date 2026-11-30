@@ -8,6 +8,7 @@ import { autoTable } from "jspdf-autotable";
 import { ownTeacherPayslipScope } from "./teacher-payslips.js";
 import { decryptPayrollDetails } from "./payroll/payroll-details-crypto.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { richTextPlainText } from "../../common/rich-text.js";
 import { buildFinanceWorkbook, type FinanceExportCell, type FinanceWorkbookInput } from "./finance-exports.helpers.js";
 
 export interface FinanceExportFile {
@@ -479,7 +480,7 @@ export class FinanceExportsService {
       autoTable(doc, {
         startY: tableEnd() + 7,
         head: [["Message from the school"]],
-        body: [[bill.notes.trim().split("\n").map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+\.\s+|>\s?)/, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/~~(.*?)~~/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/`([^`]+)`/g, "$1")).join("\n")]],
+        body: [[richTextPlainText(bill.notes)]],
         styles: { fontSize: 8, cellPadding: 5, overflow: "linebreak" },
         headStyles: { fillColor: primaryRgb(school.primaryColor) },
         margin,

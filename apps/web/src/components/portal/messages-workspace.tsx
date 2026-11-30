@@ -139,6 +139,10 @@ export function MessagesWorkspace() {
       toast.error("Choose at least one recipient.");
       return;
     }
+    if (!messageBodyPlainText(body)) {
+      toast.error("Write a message before sending.");
+      return;
+    }
     sendMutation.mutate({ recipientIds: selectedRecipients, subject: subject.trim(), body: body.trim() });
   }
 
@@ -185,7 +189,7 @@ export function MessagesWorkspace() {
           : contacts.map((contact) => <label key={contact.id} className="flex cursor-pointer items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 hover:bg-muted/50"><input type="checkbox" checked={selectedRecipients.includes(contact.id)} disabled={!selectedRecipients.includes(contact.id) && selectedRecipients.length >= 25} onChange={(event) => setSelectedRecipients((current) => event.target.checked ? [...current, contact.id] : current.filter((id) => id !== contact.id))} className="size-4 accent-primary" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-foreground">{contact.name}</span><span className="block truncate text-[10px] text-muted-foreground">{contact.email} · {roleLabel(contact.role)}</span></span></label>)}
           </div></div>
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Subject<input value={subject} onChange={(event) => setSubject(event.target.value)} required minLength={2} maxLength={160} placeholder="What is this message about?" className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
-          <MessageBodyField id="school-message-body" label="Message" value={body} onChange={setBody} required helperText="Email-style plain text" />
+          <MessageBodyField id="school-message-body" label="Message" value={body} onChange={setBody} required />
         </form>
       </PortalModal>
     </div>

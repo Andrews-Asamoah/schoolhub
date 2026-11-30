@@ -8,6 +8,7 @@ import type { School, Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
 import { TeacherScopeService } from "../../common/scope/teacher-scope.service.js";
+import { richTextPlainText, sanitizeRichText } from "../../common/rich-text.js";
 
 const ALL_ROLES = ["owner", "admin", "headteacher", "teacher", "accountant", "staff", "student", "guardian"];
 const RECIPIENT_ROLES: Record<string, string[]> = {
@@ -114,7 +115,7 @@ export class MessagesService {
   }
 
   async listMessages(schoolId: string, userId: string, folder: "inbox" | "sent") {
-    return this.prisma.client.schoolMessage.findMany({
+    const messages = await this.prisma.client.schoolMessage.findMany({
       where: folder === "sent"
         ? { schoolId, senderId: userId }
         : { schoolId, recipients: { some: { recipientId: userId } } },
@@ -127,6 +128,7 @@ export class MessagesService {
           : { where: { recipientId: userId }, select: { id: true, recipientId: true, isRead: true, readAt: true } },
       },
     });
+    return messages.map((message) => ({ ...message, body: sanitizeRichText(message.body) }));
   }
 
   /** Cursor history is additive: legacy mobile clients retain their array contract. */
@@ -158,7 +160,7 @@ export class MessagesService {
     });
     const items = rows.slice(0, limit), last = items.at(-1);
     const unreadCount = await this.prisma.client.schoolMessageRecipient.count({ where: { recipientId: userId, isRead: false, message: { schoolId } } });
-    return { items, unreadCount, nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify({ createdAt: last.createdAt.toISOString(), id: last.id })).toString("base64url") : null };
+    return { items: items.map((message) => ({ ...message, body: sanitizeRichText(message.body) })), unreadCount, nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify({ createdAt: last.createdAt.toISOString(), id: last.id })).toString("base64url") : null };
   }
 
   async send(
@@ -168,11 +170,12 @@ export class MessagesService {
     input: { recipientIds?: unknown; subject?: unknown; body?: unknown },
   ) {
     const subject = typeof input.subject === "string" ? input.subject.trim() : "";
-    const body = typeof input.body === "string" ? input.body.trim() : "";
+    const body = typeof input.body === "string" ? sanitizeRichText(input.body.trim()) : "";
+    const bodyText = richTextPlainText(body).trim();
     if (subject.length < 2 || subject.length > 160) {
       throw new BadRequestException("Subject must contain 2–160 characters.");
     }
-    if (!body.length || body.length > 10_000) {
+    if (!bodyText.length || bodyText.length > 10_000 || body.length > 100_000) {
       throw new BadRequestException("Message must contain 1–10,000 characters.");
     }
     if (!Array.isArray(input.recipientIds) || input.recipientIds.length < 1 || input.recipientIds.length > 25) {
