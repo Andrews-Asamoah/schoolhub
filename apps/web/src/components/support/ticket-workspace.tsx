@@ -24,6 +24,7 @@ import { apiFetch } from "@/lib/api";
 import { FilterChips } from "@/components/superadmin/filter-chips";
 import { SearchInput } from "@/components/superadmin/search-input";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { SchoolSupportAccessButton } from "@/components/superadmin/school-support-access-button";
 
 type TicketStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
 type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -34,10 +35,12 @@ interface TicketSummary {
   status: TicketStatus;
   priority: TicketPriority;
   category: string | null;
+  requestedAccessLevel?: "READ_ONLY" | "MANAGE" | null;
+  requestChannel?: "PORTAL" | "PHONE" | "VERBAL" | "IN_PERSON";
   createdAt: string;
   updatedAt: string;
   submittedBy: { id: string; name: string; email: string };
-  school?: { id: string; name: string; code: string } | null;
+  school?: { id: string; name: string; code: string; subdomain?: string } | null;
   _count: { replies: number };
 }
 
@@ -392,6 +395,14 @@ export function TicketWorkspace({ mode }: TicketWorkspaceProps) {
                     </p>
                   </div>
                   <StatusBadge status={ticket.status} />
+                    {mode === "platform" && ticket.school?.subdomain && (
+                      <SchoolSupportAccessButton ticket={{
+                        id: ticket.id,
+                        status: ticket.status,
+                        requestedAccessLevel: ticket.requestedAccessLevel ?? null,
+                        school: { id: ticket.school.id, name: ticket.school.name, subdomain: ticket.school.subdomain },
+                      }} />
+                    )}
                 </div>
                 {mode === "platform" && (
                   <PlatformTicketUpdateForm

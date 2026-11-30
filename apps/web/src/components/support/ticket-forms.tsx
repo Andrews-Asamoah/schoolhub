@@ -24,6 +24,9 @@ type CreateTicketFormValues = {
   description: string;
   category: string;
   priority?: TicketPriority;
+  requestChannel?: "PORTAL" | "PHONE" | "VERBAL" | "IN_PERSON";
+  requestedAccessLevel?: "READ_ONLY" | "MANAGE" | null;
+  requestAccessConfirmed?: boolean;
 };
 
 const priorityLabels: Record<TicketPriority, string> = {
@@ -66,6 +69,9 @@ export function CreateTicketForm({
       description: "",
       category: "General",
       priority: "MEDIUM" as TicketPriority,
+      requestChannel: "PORTAL" as const,
+      requestedAccessLevel: null,
+      requestAccessConfirmed: false,
     } as CreateTicketFormValues,
     validators: {
       onBlur: createSupportTicketSchema,
@@ -182,6 +188,32 @@ export function CreateTicketForm({
             </FormField>
           )}
         </form.Field>
+        <form.Field name="requestChannel">
+          {(field) => (
+            <FormField label="How did the school contact support?" htmlFor={field.name}>
+              <FormSelect id={field.name} name={field.name} value={field.state.value ?? "PORTAL"} onBlur={field.handleBlur} onChange={(event) => field.handleChange(event.target.value as CreateTicketFormValues["requestChannel"])} className="support-select">
+                <option value="PORTAL">Portal request</option><option value="PHONE">Phone call</option><option value="VERBAL">Verbal request</option><option value="IN_PERSON">In person</option>
+              </FormSelect>
+            </FormField>
+          )}
+        </form.Field>
+        <form.Field name="requestedAccessLevel">
+          {(field) => (
+            <FormField label="Portal access requested (optional)" htmlFor={field.name}>
+              <FormSelect id={field.name} name={field.name} value={field.state.value ?? "NONE"} onBlur={field.handleBlur} onChange={(event) => field.handleChange(event.target.value === "NONE" ? null : event.target.value as "READ_ONLY" | "MANAGE")} className="support-select">
+                <option value="NONE">No portal access</option><option value="READ_ONLY">Read only</option><option value="MANAGE">Manage records</option>
+              </FormSelect>
+              <p className="mt-1 text-[11px] text-muted-foreground">Use ticket replies first. Portal access is temporary, limited to this school, and audited.</p>
+            </FormField>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.requestedAccessLevel}>
+          {(level) => level ? (
+            <form.Field name="requestAccessConfirmed">
+              {(field) => <label className="flex items-start gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={field.state.value === true} onBlur={field.handleBlur} onChange={(event) => field.handleChange(event.target.checked)} />I confirm the school authorizes the requested platform access for this case.</label>}
+            </form.Field>
+          ) : null}
+        </form.Subscribe>
       </div>
       {error}
       <div className="mt-4 flex justify-end gap-2">

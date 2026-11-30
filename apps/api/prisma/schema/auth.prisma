@@ -85,6 +85,11 @@ model user {
   ticketReplies        TicketReply[]
   payrollProcessed     PayrollRecord[]        @relation("PayrollProcessedBy")
   promotionsApproved   PromotionRecord[]      @relation("PromotedBy")
+  platformSupportSessions PlatformSupportAccess[] @relation("PlatformSupportActor")
+  schoolSupportCasesCreated SupportTicket[] @relation("SupportTicketCreator")
+  schoolSupportRequestsVerified SupportTicket[] @relation("SupportTicketVerifier")
+  schoolUserImpersonationsStarted UserSupportImpersonation[] @relation("UserSupportActor")
+  schoolUserImpersonationsReceived UserSupportImpersonation[] @relation("UserSupportTarget")
 
   @@index([banned])
   @@index([email])

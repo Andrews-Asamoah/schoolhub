@@ -2,6 +2,7 @@ import { platform } from "@schoolhub/platform";
 import { requestContextVersion, assertRequestContext } from "./request-context";
 import { getTenantSubdomain as getClientSubdomain } from "./tenant-subdomain";
 import { downloadBlob, XLSX_MIME } from "./download";
+import { getPlatformSupportAccess } from "./platform-support-access";
 
 /**
  * Typed API fetch utility.
@@ -72,6 +73,11 @@ function buildHeaders(path: string, initial?: HeadersInit): Headers {
   if (subdomain) headers.set("x-school-subdomain", subdomain);
   if (typeof window === "undefined" || path === "/schools/roles") return headers;
 
+  const supportAccess = getPlatformSupportAccess();
+  if (supportAccess && supportAccess.subdomain === subdomain) {
+    headers.set("x-platform-support-access", supportAccess.id);
+  }
+
   const activeRole = window.localStorage.getItem(ROLE_KEY);
   if (activeRole) headers.set("x-school-role", activeRole);
   if (activeRole === "accountant") {
@@ -89,6 +95,14 @@ function buildHeaders(path: string, initial?: HeadersInit): Headers {
     }
   }
   return headers;
+}
+
+function addSupportAccessHeader(headers: Headers) {
+  if (typeof window === "undefined") return;
+  const supportAccess = getPlatformSupportAccess();
+  if (supportAccess && supportAccess.subdomain === getClientSubdomain()) {
+    headers.set("x-platform-support-access", supportAccess.id);
+  }
 }
 
 type UnauthorizedHandler = () => void;
@@ -216,6 +230,7 @@ export async function downloadAcademicReport(path: string, filename: string): Pr
   const headers = new Headers();
   const school = getClientSubdomain();
   if (school) headers.set("x-school-subdomain", school);
+  addSupportAccessHeader(headers);
   const role = typeof window !== "undefined" ?
     window.localStorage.getItem("schoolhub-active-role") : null;
   if (role) headers.set("x-school-role", role);
@@ -245,6 +260,7 @@ export async function downloadPrivateExcel(path:string,filename:string):Promise<
   const headers=new Headers();
   const school=getClientSubdomain();
   if(school)headers.set("x-school-subdomain",school);
+  addSupportAccessHeader(headers);
   if(typeof window!=="undefined"){
     const role=window.localStorage.getItem("schoolhub-active-role");
     if(role)headers.set("x-school-role",role);

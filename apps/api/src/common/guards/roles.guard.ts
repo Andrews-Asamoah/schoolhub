@@ -29,8 +29,17 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException("Access denied: Unauthenticated user");
     }
 
-    // Platform SuperAdmin bypasses tenant role restrictions
+    // Platform support access is tenant-bound and its authorization scope
+    // follows the school-approved ticket level. Reads remain available in
+    // read-only sessions; all mutating school endpoints require MANAGE.
     if (user.role === "superAdmin") {
+      if (request.school) {
+        const access = request.platformSupportAccess as { level?: string } | undefined;
+        if (!access) throw new ForbiddenException("A school-authorized support session is required.");
+        if (access.level === "READ_ONLY" && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+          throw new ForbiddenException("This school authorized read-only support access.");
+        }
+      }
       return true;
     }
 

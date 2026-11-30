@@ -1015,6 +1015,13 @@ export const createSupportTicketSchema = z.object({
   description: z.string().trim().min(10).max(10000),
   category: z.string().trim().min(2).max(60),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
+  requestChannel: z.enum(["PORTAL", "PHONE", "VERBAL", "IN_PERSON"]).default("PORTAL"),
+  requestedAccessLevel: z.enum(["READ_ONLY", "MANAGE"]).nullable().optional(),
+  requestAccessConfirmed: z.boolean().optional(),
+}).superRefine((value, ctx) => {
+  if (value.requestedAccessLevel && value.requestAccessConfirmed !== true) {
+    ctx.addIssue({ code: "custom", path: ["requestAccessConfirmed"], message: "Confirm that the school authorizes this scoped access." });
+  }
 });
 export type CreateSupportTicketInput = z.infer<
   typeof createSupportTicketSchema
@@ -1145,6 +1152,19 @@ export const supportTicketListQuerySchema = z.object({
   status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]).optional(),
 });
 export type SupportTicketListQuery = z.infer<typeof supportTicketListQuerySchema>;
+
+export const createSchoolSupportCaseSchema = z.object({
+  requesterUserId: z.string().min(1).max(128),
+  subject: z.string().trim().min(5).max(160),
+  description: z.string().trim().min(10).max(10000),
+  category: z.string().trim().min(2).max(60),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
+  requestChannel: z.enum(["PHONE", "VERBAL", "IN_PERSON"]),
+  identityCheck: z.enum(["SCHOOL_ID", "KNOWN_PHONE", "IN_PERSON_RECOGNITION", "STAFF_CONFIRMATION", "OTHER"]),
+  identityCheckNotes: z.string().trim().min(5).max(300),
+  recordRequestConfirmed: z.literal(true),
+});
+export type CreateSchoolSupportCaseInput = z.infer<typeof createSchoolSupportCaseSchema>;
 
 export const superAdminSchoolsQuerySchema = z.object({
   page: pageQuery,

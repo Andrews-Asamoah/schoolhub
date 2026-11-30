@@ -776,10 +776,14 @@ export class PeopleService {
         if (roleChanges) {
           const member = await tx.member.findUnique({
             where: { userId },
-            select: { role: true },
+            select: { role: true, roles: true },
           });
           if (member && member.role !== 'owner') {
             await tx.member.update({ where: { userId }, data: { role: nextRole } });
+            await tx.user.update({
+              where: { id: userId },
+              data: { role: member.roles.includes("admin") || member.roles.includes("owner") || nextRole === "admin" ? "schoolSupportAdmin" : "user" },
+            });
           }
         }
         const updated = await tx.staff.update({

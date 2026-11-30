@@ -149,6 +149,60 @@ export class SuperAdminService {
     });
   }
 
+  async startSchoolSupportAccess(ticketId: string, level: "READ_ONLY" | "MANAGE", reason: string, actor: AuditActor) {
+    const ticket = await this.prisma.client.supportTicket.findFirst({
+      where: { id: ticketId, isInternal: false, status: { in: ["OPEN", "IN_PROGRESS"] }, requestedAccessLevel: { not: null }, school: { isNot: null } },
+      select: { id: true, schoolId: true, requestedAccessLevel: true, requestChannel: true, subject: true, school: { select: { id: true, name: true, subdomain: true } } },
+    });
+    if (!ticket?.school || !ticket.schoolId) throw new NotFoundException("An open school request authorizing portal support is required.");
+    if (ticket.requestedAccessLevel === "READ_ONLY" && level !== "READ_ONLY") {
+      throw new BadRequestException("The school authorized read-only support for this request.");
+    }
+    const school = ticket.school;
+    const id = generateId();
+    const startedAt = new Date();
+    const expiresAt = new Date(startedAt.getTime() + 60 * 60_000);
+    await this.prisma.client.$transaction(async (tx) => {
+      await tx.platformSupportAccess.create({
+        data: { id, superAdminId: actor.id, schoolId: school.id, ticketId: ticket.id, level, reason: reason.trim(), expiresAt },
+      });
+      await writeAudit(tx, actor, {
+        action: "ACCESS_CHANGED",
+        entityType: "super-admin.school.support-access.start",
+        entityId: id,
+        schoolId: school.id,
+        newValues: { ticketId: ticket.id, ticketSubject: ticket.subject, requestChannel: ticket.requestChannel, level, reason: reason.trim(), expiresAt, subdomain: school.subdomain },
+      });
+    });
+    return { id, school, ticketId: ticket.id, level, expiresAt: expiresAt.toISOString() };
+  }
+
+  async endSchoolSupportAccess(id: string, actor: AuditActor) {
+    const current = await this.prisma.client.platformSupportAccess.findFirst({
+      where: { id, superAdminId: actor.id },
+      select: { id: true, schoolId: true, ticketId: true, level: true, reason: true, endedAt: true, expiresAt: true },
+    });
+    if (!current) throw new NotFoundException("Support access session not found");
+    if (current.endedAt) return { success: true };
+    const endedAt = new Date();
+    await this.prisma.client.$transaction(async (tx) => {
+      const changed = await tx.platformSupportAccess.updateMany({
+        where: { id, superAdminId: actor.id, endedAt: null },
+        data: { endedAt },
+      });
+      if (!changed.count) return;
+      await writeAudit(tx, actor, {
+        action: "ACCESS_CHANGED",
+        entityType: "super-admin.school.support-access.end",
+        entityId: id,
+        schoolId: current.schoolId,
+        oldValues: { expiresAt: current.expiresAt },
+        newValues: { ticketId: current.ticketId, level: current.level, reason: current.reason, endedAt },
+      });
+    });
+    return { success: true };
+  }
+
   async listUsers(query: SuperAdminUsersQuery) {
     const { page, limit, q, schoolId, role } = query;
     const where: Prisma.userWhereInput = {
@@ -541,7 +595,7 @@ export class SuperAdminService {
               name: input.name,
               email: input.email,
               emailVerified: false,
-              role: "user",
+              role: "schoolSupportAdmin",
               mustChangePassword: true,
               temporaryPasswordExpiresAt: temporaryPasswordExpiry(now),
               createdAt: now,
@@ -559,6 +613,10 @@ export class SuperAdminService {
               updatedAt: now,
             },
           });
+        }
+
+        if (existingUser && existingUser.role !== "superAdmin") {
+          await transaction.user.update({ where: { id: userId }, data: { role: "schoolSupportAdmin" } });
         }
 
         const member = await transaction.member.create({
@@ -673,6 +731,7 @@ export class SuperAdminService {
         }
 
         await transaction.member.delete({ where: { id: member.id } });
+        await transaction.user.updateMany({ where: { id: userId, role: "schoolSupportAdmin" }, data: { role: "user" } });
         await transaction.session.deleteMany({ where: { userId } });
         await writeAudit(transaction, actor, {
           action: "DELETE",
@@ -788,7 +847,7 @@ export class SuperAdminService {
             name: input.adminName,
             email: input.adminEmail,
             emailVerified: false,
-            role: "owner",
+            role: "schoolSupportAdmin",
             mustChangePassword: true,
               temporaryPasswordExpiresAt: temporaryPasswordExpiry(now),
             createdAt: now,

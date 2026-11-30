@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Get,
   Param,
@@ -17,6 +18,7 @@ import {
   type SupportTicketReplyInput,
   type SupportTicketListQuery,
   type UpdateSupportTicketInput,
+  createSchoolSupportCaseSchema,
 } from "@schoolhub/shared";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
 import {
@@ -31,10 +33,121 @@ import { SuperAdminGuard } from "../../common/guards/super-admin.guard.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
 import type { School } from "@prisma/client";
 import { SupportService } from "./support.service.js";
+import { AuditActorParam } from "../../common/audit/audit-actor.decorator.js";
+import type { AuditActor } from "../../common/audit/audit.js";
+import { CurrentSchoolRole } from "../../common/decorators/current-school-role.decorator.js";
+import { z } from "zod";
 
 @Controller("support")
 export class SupportController {
   constructor(private readonly supportService: SupportService) {}
+
+  @Get("school-users")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  listSchoolUsers(
+    @CurrentSchool() school: School,
+    @Query("q") q = "",
+  ) {
+    return this.supportService.listSchoolUsers(school.id, school.organizationId, q.trim().slice(0, 100));
+  }
+
+  @Get("school-cases")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  listSchoolCases(
+    @CurrentSchool() school: School,
+    @Query(new ZodValidationPipe(supportTicketListQuerySchema)) query: SupportTicketListQuery,
+  ) {
+    return this.supportService.listSchoolCases(school.id, query);
+  }
+
+  @Post("school-cases")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  createSchoolCase(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(createSchoolSupportCaseSchema)) body: import("@schoolhub/shared").CreateSchoolSupportCaseInput,
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    if (user.id !== actor.id) throw new BadRequestException("Support cases cannot be created while impersonating another user.");
+    return this.supportService.createSchoolCase(school.id, school.organizationId, actor, body);
+  }
+
+  @Get("school-cases/:ticketId")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  getSchoolCase(@CurrentSchool() school: School, @Param("ticketId") ticketId: string) {
+    return this.supportService.getSchoolCase(school.id, ticketId);
+  }
+
+  @Post("school-cases/:ticketId/replies")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  replyToSchoolCase(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("ticketId") ticketId: string,
+    @Body(new ZodValidationPipe(supportTicketReplySchema)) body: SupportTicketReplyInput,
+  ) {
+    return this.supportService.replyToSchoolCase(school.id, ticketId, user.id, body.message);
+  }
+
+  @Patch("school-cases/:ticketId/status")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  updateSchoolCase(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("ticketId") ticketId: string,
+    @Body(new ZodValidationPipe(z.object({ status: z.enum(["IN_PROGRESS", "RESOLVED", "CLOSED"]) }))) body: { status: "IN_PROGRESS" | "RESOLVED" | "CLOSED" },
+  ) {
+    return this.supportService.updateSchoolCase(school.id, ticketId, user.id, body.status);
+  }
+
+  @Post("school-cases/:ticketId/impersonation")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  authorizeUserImpersonation(
+    @CurrentSchool() school: School,
+    @Param("ticketId") ticketId: string,
+    @Body(new ZodValidationPipe(z.object({ reason: z.string().trim().min(10).max(500) }))) body: { reason: string },
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    return this.supportService.createUserImpersonationAuthorization(school.id, actor, ticketId, body.reason);
+  }
+
+  @Post("school-user-impersonations/:id/end")
+  @UseGuards(SchoolTenantGuard)
+  @AllowInactiveSubscription()
+  endUserImpersonation(
+    @CurrentSchool() school: School,
+    @Param("id") id: string,
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    return this.supportService.endUserImpersonation(school.id, actor, id);
+  }
+
+  @Post("school-cases/:ticketId/reset-login")
+  @UseGuards(SchoolTenantGuard, RolesGuard)
+  @AllowInactiveSubscription()
+  @Roles("owner", "admin")
+  resetCaseLogin(
+    @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentSchoolRole() role: string | undefined,
+    @Param("ticketId") ticketId: string,
+  ) {
+    return this.supportService.issueCasePasswordReset(school, { id: user.id, schoolRole: role }, ticketId);
+  }
 
   @Get("tickets")
   @UseGuards(SchoolTenantGuard, RolesGuard)

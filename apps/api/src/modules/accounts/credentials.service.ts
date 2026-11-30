@@ -5,6 +5,7 @@ import { hashPassword } from "better-auth/crypto";
 import { temporaryPasswordExpiry } from "../../common/guards/password-change.js";
 import type { AuditAction, Prisma } from "@prisma/client";
 import type { IssuedCredentials, Role } from "@schoolhub/shared";
+import { authRoleForSchoolRoles } from "../../auth/school-support-role.js";
 
 /** Roles an administrator may provision. "owner" is only created at school enrolment. */
 export type ProvisionableRole = Exclude<Role, "owner">;
@@ -130,7 +131,7 @@ export class CredentialsService {
         name: input.name,
         email,
         emailVerified: false,
-        role: "user", // platform-level role; school access comes from `member`
+        role: authRoleForSchoolRoles([input.role]),
         mustChangePassword: true,
         temporaryPasswordExpiresAt: temporaryPasswordExpiry(now),
         createdAt: now,
@@ -194,6 +195,10 @@ export class CredentialsService {
         data: { roles: [...member.roles, input.role], updatedAt: new Date() },
       });
     }
+    await tx.user.update({
+      where: { id: user.id },
+      data: { role: authRoleForSchoolRoles([member.role, ...member.roles, input.role]) },
+    });
 
     const profile = await tx.userProfile.findUnique({ where: { userId: user.id } });
     let profileId = profile?.id ?? null;

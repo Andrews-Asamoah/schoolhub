@@ -5,9 +5,10 @@ import { SchoolTenantGuard } from "../../common/guards/school-tenant.guard.js";
 import { SuperAdminGuard } from "../../common/guards/super-admin.guard.js";
 import { SupportController } from "./support.controller.js";
 import { SupportService } from "./support.service.js";
+import { AccountsModule } from "../accounts/accounts.module.js";
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, AccountsModule],
   controllers: [SupportController],
   providers: [SupportService, SchoolTenantGuard, RolesGuard, SuperAdminGuard],
 })

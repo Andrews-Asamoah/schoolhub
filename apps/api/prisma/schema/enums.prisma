@@ -336,6 +336,26 @@ enum TicketPriority {
   URGENT
 }
 
+enum SupportRequestChannel {
+  PORTAL
+  PHONE
+  VERBAL
+  IN_PERSON
+}
+
+enum SupportIdentityCheck {
+  SCHOOL_ID
+  KNOWN_PHONE
+  IN_PERSON_RECOGNITION
+  STAFF_CONFIRMATION
+  OTHER
+}
+
+enum SupportAccessLevel {
+  READ_ONLY
+  MANAGE
+}
+
 enum PayrollStatus {
   DRAFT
   APPROVED

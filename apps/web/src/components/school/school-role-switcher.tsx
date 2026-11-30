@@ -36,7 +36,7 @@ interface SchoolRoles {
 }
 
 export function useSchoolRole() {
-  const { activeOrganization, organizations } = useSchoolOrganization(false);
+  const { activeOrganization, organizations, isPlatformSupport } = useSchoolOrganization(false);
   const queryClient = useQueryClient();
   const [storedRole, setStoredRole] = useState<string | null>(() =>
     typeof window === "undefined"
@@ -46,7 +46,7 @@ export function useSchoolRole() {
   const query = useQuery({
     queryKey: ["schools", "roles"],
     queryFn: () => apiFetch<SchoolRoles>("/schools/roles"),
-    enabled: !!activeOrganization && organizations.length === 1,
+    enabled: !isPlatformSupport && !!activeOrganization && organizations.length === 1,
     retry: false,
   });
 
@@ -70,7 +70,7 @@ export function useSchoolRole() {
     }
   }, [query.data, storedRole]);
 
-  const activeRole =
+  const activeRole = isPlatformSupport ? "owner" :
     query.data?.roles.includes(storedRole ?? "")
       ? storedRole!
       : query.data?.primaryRole ?? null;
@@ -86,16 +86,17 @@ export function useSchoolRole() {
 
   return {
     activeRole,
-    primaryRole: query.data?.primaryRole ?? null,
-    roles: query.data?.roles ?? [],
-    isPending: query.isPending,
+    primaryRole: isPlatformSupport ? "owner" : query.data?.primaryRole ?? null,
+    roles: isPlatformSupport ? ["owner"] : query.data?.roles ?? [],
+    isPending: !isPlatformSupport && query.isPending,
     error: query.error,
+    isPlatformSupport,
     selectRole,
   };
 }
 
 export function SchoolRoleSwitcher() {
-  const { activeRole, roles, isPending, error, selectRole } = useSchoolRole();
+  const { activeRole, roles, isPending, error, selectRole, isPlatformSupport } = useSchoolRole();
 
   if (isPending) return null;
   if (error) {
@@ -110,6 +111,10 @@ export function SchoolRoleSwitcher() {
     );
   }
   if (!activeRole) return null;
+
+  if (isPlatformSupport) {
+    return <div className="flex h-9 items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-800 dark:text-amber-200"><UserRoundCog className="size-4" />Platform support</div>;
+  }
 
   // Single role static badge
   if (roles.length <= 1) {

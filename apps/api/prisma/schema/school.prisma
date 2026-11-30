@@ -95,6 +95,8 @@ model School {
   inventoryItems              InventoryItem[]
   inventoryTransactions       InventoryTransaction[]
   supportTickets              SupportTicket[]
+  platformSupportSessions    PlatformSupportAccess[]
+  userSupportImpersonations  UserSupportImpersonation[]
   clubs                       Club[]
   payrollRecords              PayrollRecord[]
   payslips                    Payslip[]

@@ -9,6 +9,7 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Prisma, School } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { authRoleForSchoolRoles } from "../../auth/school-support-role.js";
 import {
   studentEmailDomain,
   type CreateAcademicYearInput,
@@ -398,6 +399,10 @@ export class SchoolsService {
           user: { select: { name: true, email: true } },
         },
       });
+    });
+    await this.prisma.client.user.update({
+      where: { id: updated.userId },
+      data: { role: authRoleForSchoolRoles([target.role, ...roles]) },
     });
 
     return {

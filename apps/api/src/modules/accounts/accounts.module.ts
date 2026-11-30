@@ -8,6 +8,6 @@ import { CredentialsService } from "./credentials.service.js";
 @Module({
   controllers: [AccountController, AccountsAdminController, MeController],
   providers: [AccountsService, CredentialsService, MeService],
-  exports: [CredentialsService],
+  exports: [CredentialsService, AccountsService],
 })
 export class AccountsModule {}

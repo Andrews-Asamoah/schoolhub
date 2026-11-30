@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const AbsenceRequestsWorkspace = lazy(() => import("@/components/portal/absence-requests-workspace").then(module => ({default:module.AbsenceRequestsWorkspace})));
 const TicketWorkspace = lazy(() => import("@/components/support/ticket-workspace").then((m) => ({ default: m.TicketWorkspace })));
+const SchoolSupportHub = lazy(() => import("@/components/support/school-support-hub").then((m) => ({ default: m.SchoolSupportHub })));
 const AcademicYearSetup = lazy(() => import("@/components/school/academic-year-setup").then((m) => ({ default: m.AcademicYearSetup })));
 const SchoolLogoUploader = lazy(() => import("@/components/school/school-logo-uploader").then((m) => ({ default: m.SchoolLogoUploader })));
 const SubjectsWorkspace = lazy(() => import("@/components/school/subjects-workspace").then((m) => ({ default: m.SubjectsWorkspace })));
@@ -353,7 +354,7 @@ function WorkspaceContent({ pageId }: { pageId: string }) {
           {pageId === "finance-approvals" && <FinanceApprovalSettingsWorkspace />}
           {pageId === "profile" && <ProfileWorkspace />}
           {pageId === "team" && <TeamRoleWorkspace />}
-          {pageId === "support" && <TicketWorkspace mode="school" />}
+          {pageId === "support" && <SchoolSupportHub />}
           {page.apiStatus === "planned" && (
             <PlannedWorkspace title={page.label} />
           )}

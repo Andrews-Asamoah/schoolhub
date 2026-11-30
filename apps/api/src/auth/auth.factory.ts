@@ -4,9 +4,12 @@ import { nativeAuthOrigin, trustedAuthOrigins } from "./native-auth-origin.js";
 import { originPolicy } from "../common/origin-policy.js";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { bearer, organization, twoFactor } from "better-auth/plugins";
+import { admin as adminPlugin, bearer, organization, twoFactor } from "better-auth/plugins";
+import { createAccessControl } from "better-auth/plugins/access";
+import { defaultStatements } from "better-auth/plugins/admin/access";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { isTemporaryPasswordExpired } from "../common/guards/password-change.js";
+import { schoolAdminTwoFactorRequired } from "../common/guards/two-factor.js";
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -22,6 +25,18 @@ const SUPER_ADMIN_SESSION_SECONDS = 60 * 60 * 8;
 
 type PrismaLike = Parameters<typeof prismaAdapter>[0];
 
+interface SchoolSupportAuthDb {
+  user: { findUnique(args: unknown): Promise<{ twoFactorEnabled: boolean } | null> };
+  school: { findUnique(args: unknown): Promise<{ id: string } | null> };
+  member: {
+    findUnique(args: unknown): Promise<{ role: string; roles: string[]; banned: boolean } | null>;
+  };
+  userSupportImpersonation: {
+    findFirst(args: unknown): Promise<{ id: string } | null>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+}
+
 /**
  * Plugin endpoints SchoolHub does not use. Switched off so they cannot be
  * probed: get-totp-uri would re-reveal the authenticator secret, and the OTP
@@ -32,6 +47,13 @@ const DISABLED_TWO_FACTOR_PATHS = new Set([
   "/two-factor/send-otp",
   "/two-factor/verify-otp",
 ]);
+
+// The Admin plugin is enabled only for its impersonation endpoint. Tenant roles
+// are checked against the current membership in the auth hook below; its other
+// global user-management permissions remain unavailable to school admins.
+const impersonationAccess = createAccessControl(defaultStatements);
+const regularAuthUser = impersonationAccess.newRole({ user: [], session: [] });
+const schoolSupportAdmin = impersonationAccess.newRole({ user: ["impersonate"], session: [] });
 
 /** Better Auth endpoints that change a user's second-factor setup; each is audited. */
 const TWO_FACTOR_AUDITED: Record<string, string> = {
@@ -71,6 +93,8 @@ async function recordAuthAudit(
 }
 
 export function createAuth(prisma: PrismaLike) {
+  // The adapter's exported client type omits application-specific Prisma models.
+  const schoolSupportDb = prisma as unknown as SchoolSupportAuthDb;
   const { trustedOrigins } = originPolicy(process.env);
 
   const cookieDomain = process.env.COOKIE_DOMAIN?.trim();
@@ -152,6 +176,58 @@ export function createAuth(prisma: PrismaLike) {
         }
         if (DISABLED_TWO_FACTOR_PATHS.has(ctx.path)) {
           throw new APIError("NOT_FOUND", { message: "Not found" });
+        }
+        if (ctx.path === "/admin/impersonate-user") {
+          const actor = ctx.context.session as {
+            user?: { id: string; role?: string; banned?: boolean };
+            session?: { activeOrganizationId?: string | null };
+          } | undefined;
+          const actorUser = actor?.user;
+          const organizationId = actor?.session?.activeOrganizationId;
+          const targetUserId = (ctx.body as { userId?: unknown } | undefined)?.userId;
+          if (actorUser?.role !== "schoolSupportAdmin" || !organizationId || typeof targetUserId !== "string") {
+            throw new APIError("FORBIDDEN", { message: "Only an authorized school administrator can start user support access." });
+          }
+          const [school, actorMember, targetMember, actorAccount] = await Promise.all([
+            schoolSupportDb.school.findUnique({ where: { organizationId }, select: { id: true } }),
+            schoolSupportDb.member.findUnique({ where: { organizationId_userId: { organizationId, userId: actorUser.id } }, select: { role: true, roles: true, banned: true } }),
+            schoolSupportDb.member.findUnique({ where: { organizationId_userId: { organizationId, userId: targetUserId } }, select: { role: true, roles: true, banned: true } }),
+            schoolSupportDb.user.findUnique({ where: { id: actorUser.id }, select: { twoFactorEnabled: true } }),
+          ]);
+          const actorRoles = actorMember ? [actorMember.role, ...actorMember.roles] : [];
+          const targetRoles = targetMember ? [targetMember.role, ...targetMember.roles] : [];
+          if (!school || !actorMember || actorMember.banned || !actorRoles.some((role) => role === "owner" || role === "admin")) {
+            throw new APIError("FORBIDDEN", { message: "School administrator access is required." });
+          }
+          if (schoolAdminTwoFactorRequired() && !actorAccount?.twoFactorEnabled) {
+            throw new APIError("FORBIDDEN", { message: "Two-factor authentication is required for school support impersonation." });
+          }
+          if (!targetMember || targetMember.banned || targetRoles.some((role) => role === "owner" || role === "admin")) {
+            throw new APIError("FORBIDDEN", { message: "Support impersonation is limited to active, non-administrator members of this school." });
+          }
+          const authorization = await schoolSupportDb.userSupportImpersonation.findFirst({
+            where: {
+              actorId: actorUser.id,
+              targetUserId,
+              schoolId: school.id,
+              usedAt: null,
+              endedAt: null,
+              expiresAt: { gt: new Date() },
+              ticket: { isInternal: true, submittedById: targetUserId, identityVerifiedAt: { not: null }, status: { in: ["OPEN", "IN_PROGRESS"] } },
+            },
+            orderBy: { startedAt: "desc" },
+            select: { id: true },
+          });
+          if (!authorization) {
+            throw new APIError("FORBIDDEN", { message: "An open, verified school support case is required before impersonating this user." });
+          }
+          const consumed = await schoolSupportDb.userSupportImpersonation.updateMany({
+            where: { id: authorization.id, usedAt: null, expiresAt: { gt: new Date() } },
+            data: { usedAt: new Date() },
+          });
+          if (!consumed.count) {
+            throw new APIError("FORBIDDEN", { message: "This support authorization has already been used." });
+          }
         }
         // An unused temporary password stops working after its expiry. Refuse
         // the sign-in itself so an expired credential can never open a session.
@@ -400,6 +476,12 @@ export function createAuth(prisma: PrismaLike) {
     },
     plugins: [
       nativeAuthOrigin,
+      adminPlugin({
+        ac: impersonationAccess,
+        roles: { user: regularAuthUser, schoolSupportAdmin },
+        adminRoles: ["schoolSupportAdmin"],
+        impersonationSessionDuration: 30 * 60,
+      }),
       organization(), // each school = one organization
       bearer(), // token auth for mobile and desktop
       twoFactor({

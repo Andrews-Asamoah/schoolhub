@@ -207,6 +207,23 @@ export class SuperAdminController {
     return this.superAdminService.getSchoolOnboardingStatus(id);
   }
 
+  @Post("support-access")
+  @Throttle(WRITE_LIMIT)
+  @Header("Cache-Control", "no-store")
+  startSchoolSupportAccess(
+    @Body(new ZodValidationPipe(z.object({ ticketId: z.string().min(1), level: z.enum(["READ_ONLY", "MANAGE"]), reason: z.string().trim().min(10).max(500) }))) body: { ticketId: string; level: "READ_ONLY" | "MANAGE"; reason: string },
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    return this.superAdminService.startSchoolSupportAccess(body.ticketId, body.level, body.reason, actor);
+  }
+
+  @Post("support-access/:id/end")
+  @Throttle(WRITE_LIMIT)
+  @Header("Cache-Control", "no-store")
+  endSchoolSupportAccess(@Param("id") id: string, @AuditActorParam() actor: AuditActor) {
+    return this.superAdminService.endSchoolSupportAccess(id, actor);
+  }
+
   @Get("schools/:id")
   getSchool(@Param("id") id: string) {
     return this.superAdminService.getSchool(id, true);

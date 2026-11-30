@@ -127,6 +127,53 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// Short-lived, revocable platform support access for one school.
+model PlatformSupportAccess {
+  id            String   @id @default(cuid())
+  superAdminId  String
+  schoolId      String
+  ticketId      String
+  level         SupportAccessLevel
+  reason        String
+  startedAt     DateTime @default(now())
+  expiresAt     DateTime
+  endedAt       DateTime?
+
+  superAdmin user   @relation("PlatformSupportActor", fields: [superAdminId], references: [id], onDelete: Cascade)
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([superAdminId, schoolId, expiresAt])
+  @@index([schoolId, startedAt(sort: Desc)])
+  @@map("platform_support_accesses")
+}
+
+/// School-authorized, short-lived session for an administrator helping one user.
+model UserSupportImpersonation {
+  id               String   @id @default(cuid())
+  actorId          String
+  targetUserId     String
+  schoolId         String
+  ticketId         String
+  reason           String
+  requestChannel   SupportRequestChannel
+  startedAt        DateTime @default(now())
+  expiresAt        DateTime
+  usedAt           DateTime?
+  endedAt          DateTime?
+  authSessionId    String?
+
+  actor       user         @relation("UserSupportActor", fields: [actorId], references: [id], onDelete: Cascade)
+  target      user         @relation("UserSupportTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, targetUserId, expiresAt])
+  @@index([schoolId, startedAt(sort: Desc)])
+  @@index([ticketId])
+  @@map("user_support_impersonations")
+}
+
 model SupportTicket {
   id            String         @id @default(cuid())
   subject       String
@@ -136,6 +183,13 @@ model SupportTicket {
   category      String?
   attachmentUrl String?
   isInternal    Boolean        @default(false)
+  createdById   String?
+  requestChannel SupportRequestChannel @default(PORTAL)
+  identityCheck SupportIdentityCheck?
+  identityCheckNotes String?
+  identityVerifiedAt DateTime?
+  verifiedById String?
+  requestedAccessLevel SupportAccessLevel?
   submittedById String
   schoolId      String?
   assignedToId  String?
@@ -143,14 +197,20 @@ model SupportTicket {
   updatedAt     DateTime       @updatedAt
 
   submittedBy user          @relation("SubmittedTickets", fields: [submittedById], references: [id])
+  createdBy   user?         @relation("SupportTicketCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  verifiedBy  user?         @relation("SupportTicketVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   school      School?       @relation(fields: [schoolId], references: [id])
   assignedTo  user?         @relation("AssignedTickets", fields: [assignedToId], references: [id])
   replies     TicketReply[]
+  platformSupportSessions PlatformSupportAccess[]
+  userSupportImpersonations UserSupportImpersonation[]
 
   @@index([submittedById])
   @@index([schoolId])
   @@index([status])
   @@index([schoolId, isInternal, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([schoolId, isInternal, status, updatedAt(sort: Desc)])
+  @@index([submittedById, isInternal, updatedAt(sort: Desc)])
   @@index([updatedAt(sort: Desc), id(sort: Desc)])
   @@map("support_tickets")
 }

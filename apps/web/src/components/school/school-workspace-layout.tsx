@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { apiFetch } from "@/lib/api";
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
 import { SchoolSidebar } from "@/components/school/school-sidebar";
 import { PageContainer } from "@/components/ui/page-container";
 import { AcademicContextSwitcher } from "@/components/school/academic-context-switcher";
@@ -14,6 +14,9 @@ import { SchoolRoleSwitcher } from "@/components/school/school-role-switcher";
 import { ThemeToggle } from "@/components/school/theme-toggle";
 import { TwoFactorNudge } from "./two-factor-nudge";
 import { DashboardNotificationsMenu } from "@/components/school/dashboard/dashboard-notifications-menu";
+import { clearPlatformSupportAccess } from "@/lib/platform-support-access";
+import { clearSchoolUserSupportAccess, getSchoolUserSupportAccess } from "@/lib/school-user-support-access";
+import { getTenantSubdomain } from "@/lib/tenant-subdomain";
 import {
   SidebarProvider,
   SidebarTrigger,
@@ -45,17 +48,55 @@ export function SchoolWorkspaceLayout({
     organizations,
     isPending: organizationLoading,
     selectionError,
+    isPlatformSupport,
+    supportAccess,
   } = useSchoolOrganization();
   const navigate = useNavigate();
+  const [endingSupport, setEndingSupport] = useState(false);
+  const [supportEndError, setSupportEndError] = useState<string | null>(null);
+  const [endingUserSupport, setEndingUserSupport] = useState(false);
+  const [userSupportError, setUserSupportError] = useState<string | null>(null);
+  const userSupportAccess = getSchoolUserSupportAccess();
+  const sessionMeta = session?.session as { impersonatedBy?: string | null } | undefined;
+  const isUserSupportImpersonation = !!sessionMeta?.impersonatedBy &&
+    !!userSupportAccess && userSupportAccess.subdomain === getTenantSubdomain();
   const { data: school, error: schoolError } = useQuery({
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<School>("/schools/current"),
     enabled:
       !!session?.user &&
       !!activeOrganization &&
-      organizations.length === 1,
+      (organizations.length === 1 || isPlatformSupport),
     retry: false,
   });
+  async function exitSupportAccess() {
+    if (!supportAccess || endingSupport) return;
+    setEndingSupport(true);
+    setSupportEndError(null);
+    try {
+      await apiFetch(`/super-admin/support-access/${supportAccess.id}/end`, { method: "POST" });
+      clearPlatformSupportAccess();
+      window.location.assign("/admin/dashboard");
+    } catch (error) {
+      setSupportEndError(error instanceof Error ? error.message : "Could not end support access.");
+      setEndingSupport(false);
+    }
+  }
+  async function stopUserSupport() {
+    if (!userSupportAccess || endingUserSupport) return;
+    setEndingUserSupport(true);
+    setUserSupportError(null);
+    try {
+      await apiFetch(`/support/school-user-impersonations/${userSupportAccess.id}/end`, { method: "POST" });
+      const result = await authClient.admin.stopImpersonating();
+      if (result.error) throw new Error(result.error.message ?? "Could not restore the administrator session.");
+      clearSchoolUserSupportAccess();
+      window.location.assign(`/dashboard?school=${encodeURIComponent(userSupportAccess.subdomain)}`);
+    } catch (error) {
+      setUserSupportError(error instanceof Error ? error.message : "Could not end user support access.");
+      setEndingUserSupport(false);
+    }
+  }
 
   useEffect(() => {
     if (!sessionLoading && !session?.user) {
@@ -138,6 +179,34 @@ export function SchoolWorkspaceLayout({
           <PageContainer>
             <TwoFactorNudge />
 
+            {isPlatformSupport && supportAccess && (
+              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-950 shadow-sm dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold">Platform support session · {supportAccess.schoolName}</p>
+                  <p className="mt-1 text-xs">You are signed in as {session.user.name}. Reason: {supportAccess.reason}</p>
+                  <p className="mt-1 text-xs">Access ends {new Date(supportAccess.expiresAt).toLocaleString()}.</p>
+                </div>
+                <div className="shrink-0">
+                  <button type="button" disabled={endingSupport} onClick={() => void exitSupportAccess()} className="rounded-lg border border-amber-700/30 px-3 py-2 text-sm font-semibold hover:bg-amber-500/15 disabled:opacity-50">{endingSupport ? "Ending…" : "End support access"}</button>
+                  {supportEndError && <p role="alert" className="mt-1 max-w-56 text-xs text-destructive">{supportEndError}</p>}
+                </div>
+              </section>
+            )}
+
+            {isUserSupportImpersonation && userSupportAccess && (
+              <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-violet-500/40 bg-violet-500/10 p-4 text-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-semibold">You are assisting {userSupportAccess.targetName}</p>
+                  <p className="mt-1 text-xs">Your administrator identity is recorded. Case: {userSupportAccess.ticketId}. Reason: {userSupportAccess.reason}</p>
+                  <p className="mt-1 text-xs">This session expires {new Date(userSupportAccess.expiresAt).toLocaleString()}.</p>
+                </div>
+                <div className="shrink-0">
+                  <button type="button" disabled={endingUserSupport} onClick={() => void stopUserSupport()} className="rounded-lg border border-violet-700/30 px-3 py-2 text-sm font-semibold hover:bg-violet-500/15 disabled:opacity-50">{endingUserSupport ? "Ending…" : "End user support"}</button>
+                  {userSupportError && <p role="alert" className="mt-1 max-w-56 text-xs text-destructive">{userSupportError}</p>}
+                </div>
+              </section>
+            )}
+
             {organizationLoading && (
               <div className="mb-6 flex items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3 text-xs font-medium text-primary shadow-sm">
                 <LoaderCircle className="size-3.5 animate-spin text-primary" />
@@ -151,7 +220,7 @@ export function SchoolWorkspaceLayout({
               </div>
             )}
 
-            {!organizationLoading && organizations.length > 1 && (
+            {!isPlatformSupport && !organizationLoading && organizations.length > 1 && (
               <div
                 role="alert"
                 className="mb-6 rounded-2xl border border-warning/20 bg-warning/10 px-5 py-4 text-sm text-warning shadow-sm backdrop-blur-sm "
@@ -164,7 +233,7 @@ export function SchoolWorkspaceLayout({
             )}
 
             {!organizationLoading &&
-              organizations.length === 0 &&
+              !isPlatformSupport && organizations.length === 0 &&
               session?.user && (
                 <div role="alert" className="mb-6 rounded-2xl border border-warning/20 bg-warning/10 px-5 py-4 text-sm text-warning shadow-sm backdrop-blur-sm ">
                   <p className="font-bold tracking-tight">No school workspace is linked to this account.</p>
@@ -174,7 +243,7 @@ export function SchoolWorkspaceLayout({
                 </div>
               )}
 
-            {schoolError && activeOrganization && (
+            {schoolError && (activeOrganization || isPlatformSupport) && (
               <div
                 role="alert"
                 className="mb-6 rounded-2xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive shadow-sm "
@@ -184,7 +253,7 @@ export function SchoolWorkspaceLayout({
             )}
 
             {!organizationLoading &&
-              organizations.length === 1 &&
+              (organizations.length === 1 || isPlatformSupport) &&
               activeOrganization &&
               children}
           </PageContainer>

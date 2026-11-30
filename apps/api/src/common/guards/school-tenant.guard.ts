@@ -101,6 +101,29 @@ export class SchoolTenantGuard implements CanActivate {
       }
 
       if (isSuperAdmin) {
+        const supportAccessId = request.headers["x-platform-support-access"];
+        if (typeof supportAccessId !== "string" || !supportAccessId) {
+          throw new ForbiddenException("Start a school support-access session from the SuperAdmin portal before entering this school.");
+        }
+        const supportAccess = await this.prisma.client.platformSupportAccess.findFirst({
+          where: {
+            id: supportAccessId,
+            superAdminId: user.id,
+            schoolId: schoolBySubdomain.id,
+            endedAt: null,
+            expiresAt: { gt: new Date() },
+            ticket: { schoolId: schoolBySubdomain.id, isInternal: false, status: { in: ["OPEN", "IN_PROGRESS"] } },
+          },
+          select: { id: true, reason: true, expiresAt: true, level: true, ticketId: true },
+        });
+        if (!supportAccess) {
+          throw new ForbiddenException("This school support-access session has ended or expired. Start a new session from the SuperAdmin portal.");
+        }
+        if (supportAccess.level === "READ_ONLY" && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+          throw new ForbiddenException("This school authorized read-only support access.");
+        }
+        request.platformSupportAccess = supportAccess;
+        request.schoolRole = "owner";
         organizationId = schoolBySubdomain.organizationId;
       } else {
         const member = await this.prisma.client.member.findUnique({
@@ -121,6 +144,9 @@ export class SchoolTenantGuard implements CanActivate {
         organizationId = schoolBySubdomain.organizationId;
       }
     } else {
+      if (isSuperAdmin) {
+        throw new ForbiddenException("Platform support access must be opened for a specific school before entering its workspace.");
+      }
       organizationId =
         session.session?.activeOrganizationId ??
         (request.headers["x-organization-id"] as string | undefined);
@@ -192,8 +218,37 @@ export class SchoolTenantGuard implements CanActivate {
     }
     const { organization, ...school } = schoolWithOrg;
 
+    const impersonatedBy = session.session?.impersonatedBy;
+    if (impersonatedBy) {
+      const impersonation = await this.prisma.client.userSupportImpersonation.findFirst({
+        where: {
+          actorId: impersonatedBy,
+          targetUserId: user.id,
+          schoolId: school.id,
+          usedAt: { not: null },
+          endedAt: null,
+          expiresAt: { gt: new Date() },
+          ticket: { isInternal: true, identityVerifiedAt: { not: null }, status: { in: ["OPEN", "IN_PROGRESS"] } },
+        },
+        select: { id: true, authSessionId: true },
+      });
+      if (!impersonation) {
+        throw new ForbiddenException("This user support session has ended or expired. Return to the school administrator session.");
+      }
+      const sessionId = session.session?.id;
+      if (impersonation.authSessionId && impersonation.authSessionId !== sessionId) {
+        throw new ForbiddenException("This support authorization is linked to another session.");
+      }
+      if (!impersonation.authSessionId && sessionId) {
+        await this.prisma.client.userSupportImpersonation.updateMany({
+          where: { id: impersonation.id, authSessionId: null, endedAt: null },
+          data: { authSessionId: sessionId },
+        });
+      }
+    }
+
     if (isSuperAdmin) {
-      this.auditSuperAdminAccess(request, user.id, school.id);
+      this.auditSuperAdminAccess(request, user.id, school.id, request.platformSupportAccess);
     } else {
       const allowInactive = this.reflector.get<boolean>(
         ALLOW_INACTIVE_SUBSCRIPTION,
@@ -233,8 +288,8 @@ export class SchoolTenantGuard implements CanActivate {
   }
 
   /** Records that a platform superAdmin entered a school's data (rate-limited per user and school). */
-  private auditSuperAdminAccess(request: any, userId: string, schoolId: string) {
-    const key = `${userId}:${schoolId}`;
+  private auditSuperAdminAccess(request: any, userId: string, schoolId: string, supportAccess?: { id: string; reason: string }) {
+    const key = supportAccess ? `${userId}:${schoolId}:${supportAccess.id}` : `${userId}:${schoolId}`;
     const now = Date.now();
     const last = recentSuperAdminAccess.get(key);
     if (last && now - last < ACCESS_AUDIT_WINDOW_MS) return;
@@ -249,7 +304,11 @@ export class SchoolTenantGuard implements CanActivate {
       entityType: "super-admin.school.access",
       entityId: schoolId,
       schoolId,
-      newValues: { method: request.method, path: request.originalUrl?.split("?")[0] ?? request.path },
+      newValues: {
+        method: request.method,
+        path: request.originalUrl?.split("?")[0] ?? request.path,
+        ...(supportAccess ? { supportAccessId: supportAccess.id, reason: supportAccess.reason } : {}),
+      },
     }).catch((error: Error) => {
       this.logger.error(`SuperAdmin access audit failed: ${error.message}`);
     });

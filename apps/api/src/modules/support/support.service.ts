@@ -1,26 +1,26 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import type {
   CreateSupportTicketInput,
+  CreateSchoolSupportCaseInput,
   SupportTicketReplyInput,
   SupportTicketListQuery,
   UpdateSupportTicketInput,
 } from "@schoolhub/shared";
+import { writeAudit, type AuditActor } from "../../common/audit/audit.js";
+import { AccountsService } from "../accounts/accounts.service.js";
+import type { School } from "@prisma/client";
 
 @Injectable()
 export class SupportService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly accounts: AccountsService) {}
 
   listSchoolTickets(schoolId: string, query: SupportTicketListQuery) {
     return this.listTickets({ schoolId, isInternal: false }, query, false);
   }
 
   listPlatformTickets(query: SupportTicketListQuery) {
-    return this.listTickets({}, query, true);
+    return this.listTickets({ isInternal: false }, query, true);
   }
 
   private async listTickets(
@@ -54,6 +54,9 @@ export class SupportService {
           status: true,
           priority: true,
           category: true,
+          requestChannel: true,
+          requestedAccessLevel: true,
+          createdBy: { select: { id: true, name: true } },
           createdAt: true,
           updatedAt: true,
           ...(includeSchool ? { school: { select: { id: true, name: true, code: true } } } : {}),
@@ -91,6 +94,8 @@ export class SupportService {
         status: true,
         priority: true,
         category: true,
+        requestChannel: true,
+        requestedAccessLevel: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { replies: true } },
@@ -107,7 +112,7 @@ export class SupportService {
 
   async getPlatformTicket(ticketId: string) {
     const ticket = await this.prisma.client.supportTicket.findUnique({
-      where: { id: ticketId },
+      where: { id: ticketId, isInternal: false },
       select: {
         id: true,
         subject: true,
@@ -115,10 +120,12 @@ export class SupportService {
         status: true,
         priority: true,
         category: true,
+        requestChannel: true,
+        requestedAccessLevel: true,
         createdAt: true,
         updatedAt: true,
         _count: { select: { replies: true } },
-        school: { select: { id: true, name: true, code: true } },
+        school: { select: { id: true, name: true, code: true, subdomain: true } },
         submittedBy: { select: { id: true, name: true, email: true } },
         replies: {
           orderBy: { createdAt: "asc" },
@@ -143,12 +150,173 @@ export class SupportService {
         description: input.description,
         category: input.category,
         priority: input.priority,
+        requestChannel: input.requestChannel,
+        requestedAccessLevel: input.requestedAccessLevel ?? null,
+        createdById: submittedById,
       },
       include: {
         submittedBy: { select: { id: true, name: true, email: true } },
         _count: { select: { replies: true } },
       },
     });
+  }
+
+  async listSchoolUsers(schoolId: string, organizationId: string, q: string) {
+    const members = await this.prisma.client.member.findMany({
+      where: {
+        organizationId,
+        banned: false,
+        user: {
+          banned: false,
+          ...(q ? { OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { userProfile: { phone: { contains: q } } },
+          ] } : {}),
+        },
+      },
+      orderBy: [{ user: { name: "asc" } }, { userId: "asc" }],
+      take: 30,
+      select: {
+        userId: true,
+        role: true,
+        roles: true,
+        user: { select: { id: true, name: true, email: true, userProfile: { select: { phone: true } } } },
+      },
+    });
+    return members
+      .filter(({ role, roles }) => ![role, ...roles].some((value) => value === "owner" || value === "admin"))
+      .map(({ user, role, roles }) => ({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.userProfile?.phone ?? null,
+        role: [...new Set([role, ...roles])].join(", "),
+      }));
+  }
+
+  async replyToSchoolCase(schoolId: string, ticketId: string, authorId: string, message: string) {
+    await this.getSchoolCase(schoolId, ticketId);
+    await this.createReply(ticketId, authorId, message);
+    return this.getSchoolCase(schoolId, ticketId);
+  }
+
+  async updateSchoolCase(schoolId: string, ticketId: string, actorId: string, status: "IN_PROGRESS" | "RESOLVED" | "CLOSED") {
+    const ticket = await this.getSchoolCase(schoolId, ticketId);
+    if (status === "CLOSED" && ticket.status !== "RESOLVED") {
+      throw new BadRequestException("A school support case can only be closed after it is resolved.");
+    }
+    if (ticket.status === "CLOSED") {
+      throw new BadRequestException("This school support case is already closed.");
+    }
+    await this.updateTicket(ticketId, actorId, { status });
+    return this.getSchoolCase(schoolId, ticketId);
+  }
+
+  async listSchoolCases(schoolId: string, query: SupportTicketListQuery) {
+    return this.listTickets({ schoolId, isInternal: true }, query, false);
+  }
+
+  async getSchoolCase(schoolId: string, ticketId: string) {
+    const ticket = await this.prisma.client.supportTicket.findFirst({
+      where: { id: ticketId, schoolId, isInternal: true },
+      select: {
+        id: true, subject: true, description: true, status: true, priority: true,
+        category: true, requestChannel: true, identityCheck: true, identityCheckNotes: true,
+        identityVerifiedAt: true, createdAt: true, updatedAt: true,
+        requestedAccessLevel: true,
+        createdBy: { select: { id: true, name: true } },
+        submittedBy: { select: { id: true, name: true, email: true } },
+        _count: { select: { replies: true } },
+        replies: { orderBy: { createdAt: "asc" }, include: { author: { select: { id: true, name: true, role: true } } } },
+      },
+    });
+    if (!ticket) throw new NotFoundException("School support case not found");
+    return ticket;
+  }
+
+  async createSchoolCase(schoolId: string, organizationId: string, actor: AuditActor, input: CreateSchoolSupportCaseInput) {
+    const target = await this.prisma.client.member.findUnique({
+      where: { organizationId_userId: { organizationId, userId: input.requesterUserId } },
+      select: { banned: true, role: true, roles: true, user: { select: { banned: true } } },
+    });
+    if (!target || target.banned || target.user.banned) throw new NotFoundException("Active school user not found");
+    if ([target.role, ...target.roles].some((value) => value === "owner" || value === "admin")) {
+      throw new BadRequestException("Use the platform support channel for school administrator access issues.");
+    }
+    const now = new Date();
+    const ticket = await this.prisma.client.supportTicket.create({
+      data: {
+        schoolId, isInternal: true, submittedById: input.requesterUserId, createdById: actor.id,
+        subject: input.subject, description: input.description, category: input.category,
+        priority: input.priority, requestChannel: input.requestChannel,
+        identityCheck: input.identityCheck, identityCheckNotes: input.identityCheckNotes,
+        identityVerifiedAt: now, verifiedById: actor.id,
+      },
+      select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true, submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
+    });
+    await writeAudit(this.prisma.client, actor, {
+      action: "ACCESS_CHANGED", entityType: "school-support.case.created", entityId: ticket.id, schoolId,
+      newValues: { requesterUserId: input.requesterUserId, requestChannel: input.requestChannel, identityCheck: input.identityCheck },
+    });
+    return ticket;
+  }
+
+  async createUserImpersonationAuthorization(schoolId: string, actor: AuditActor, ticketId: string, reason: string) {
+    const ticket = await this.prisma.client.supportTicket.findFirst({
+      where: { id: ticketId, schoolId, isInternal: true, status: { in: ["OPEN", "IN_PROGRESS"] }, identityVerifiedAt: { not: null } },
+      select: { id: true, submittedById: true, requestChannel: true, subject: true },
+    });
+    if (!ticket) throw new NotFoundException("An open, verified school support case is required.");
+    const expiresAt = new Date(Date.now() + 30 * 60_000);
+    const access = await this.prisma.client.userSupportImpersonation.create({
+      data: { actorId: actor.id, targetUserId: ticket.submittedById, schoolId, ticketId, reason: reason.trim(), requestChannel: ticket.requestChannel, expiresAt },
+      select: { id: true, targetUserId: true, expiresAt: true },
+    });
+    await writeAudit(this.prisma.client, actor, {
+      action: "ACCESS_CHANGED", entityType: "school-support.impersonation.authorized", entityId: access.id, schoolId,
+      newValues: { ticketId, targetUserId: ticket.submittedById, requestChannel: ticket.requestChannel, reason: reason.trim(), expiresAt },
+    });
+    return access;
+  }
+
+  async endUserImpersonation(schoolId: string, actor: AuditActor, accessId: string) {
+    const access = await this.prisma.client.userSupportImpersonation.findFirst({
+      where: { id: accessId, actorId: actor.id, schoolId, endedAt: null },
+      select: { id: true, targetUserId: true, ticketId: true, expiresAt: true },
+    });
+    if (!access) return { success: true };
+    const endedAt = new Date();
+    await this.prisma.client.userSupportImpersonation.update({ where: { id: accessId }, data: { endedAt } });
+    await writeAudit(this.prisma.client, actor, {
+      action: "ACCESS_CHANGED", entityType: "school-support.impersonation.ended", entityId: access.id, schoolId,
+      oldValues: { expiresAt: access.expiresAt }, newValues: { targetUserId: access.targetUserId, ticketId: access.ticketId, endedAt },
+    });
+    return { success: true };
+  }
+
+  async issueCasePasswordReset(school: School, actor: { id: string; schoolRole?: string }, ticketId: string) {
+    const ticket = await this.prisma.client.supportTicket.findFirst({
+      where: { id: ticketId, schoolId: school.id, isInternal: true, category: "Account access" },
+      select: { submittedById: true },
+    });
+    if (!ticket) throw new NotFoundException("Account access case not found");
+    const profile = await this.prisma.client.userProfile.findUnique({
+      where: { userId: ticket.submittedById },
+      select: {
+        student: { where: { schoolId: school.id, deletedAt: null }, select: { id: true } },
+        teacher: { where: { schoolId: school.id, deletedAt: null }, select: { id: true } },
+        staff: { where: { schoolId: school.id, deletedAt: null }, select: { id: true } },
+        guardians: { where: { schoolId: school.id, deletedAt: null }, select: { id: true }, take: 1 },
+      },
+    });
+    const subject: { kind: "student" | "teacher" | "staff" | "guardian"; id: string } | undefined =
+      profile?.student ? { kind: "student", id: profile.student.id } :
+      profile?.teacher ? { kind: "teacher", id: profile.teacher.id } :
+      profile?.staff ? { kind: "staff", id: profile.staff.id } :
+      profile?.guardians[0] ? { kind: "guardian", id: profile.guardians[0].id } : undefined;
+    if (!subject) throw new BadRequestException("No resettable login profile was found for this user.");
+    return this.accounts.issueCredentials(school, actor, subject.kind, subject.id);
   }
 
   async replyToSchoolTicket(

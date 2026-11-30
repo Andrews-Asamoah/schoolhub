@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 import { useTenantSchool } from "@/lib/tenant";
+import { useSession } from "@/lib/auth-client";
+import { getPlatformSupportAccess } from "@/lib/platform-support-access";
 
 export function useSchoolOrganization(autoSelectSingle = true) {
   const queryClient = useQueryClient();
@@ -10,10 +12,19 @@ export function useSchoolOrganization(autoSelectSingle = true) {
   const { data: organizations, isPending: organizationsPending } =
     authClient.useListOrganizations();
   const { school: tenantSchool, isTenantSite, isLoading: tenantLoading } = useTenantSchool();
+  const { data: session } = useSession();
+  const supportAccess = getPlatformSupportAccess();
+  const isPlatformSupport = session?.user.role === "superAdmin" && isTenantSite &&
+    !!tenantSchool && supportAccess?.schoolId === tenantSchool.id && supportAccess.subdomain === tenantSchool.subdomain;
   const [selectionError, setSelectionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (activePending || organizationsPending || tenantLoading) return;
+
+    if (isPlatformSupport) {
+      setSelectionError(null);
+      return;
+    }
 
     // 1. If on a tenant subdomain, lock and auto-select that school's organization
     if (isTenantSite && tenantSchool) {
@@ -83,14 +94,21 @@ export function useSchoolOrganization(autoSelectSingle = true) {
     queryClient,
     tenantLoading,
     tenantSchool,
+    isPlatformSupport,
   ]);
 
   return {
-    activeOrganization,
-    organizations: organizations ?? [],
+    activeOrganization: isPlatformSupport && tenantSchool
+      ? ({ id: tenantSchool.organizationId, name: tenantSchool.name } as NonNullable<typeof activeOrganization>)
+      : activeOrganization,
+    organizations: isPlatformSupport && tenantSchool
+      ? [({ id: tenantSchool.organizationId, name: tenantSchool.name } as NonNullable<typeof activeOrganization>)]
+      : organizations ?? [],
     isPending: activePending || organizationsPending || tenantLoading,
     selectionError,
     tenantSchool,
     isTenantSite,
+    isPlatformSupport,
+    supportAccess: isPlatformSupport ? supportAccess : null,
   };
 }

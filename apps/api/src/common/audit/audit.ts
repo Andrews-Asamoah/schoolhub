@@ -3,6 +3,8 @@ import type { AuditAction, Prisma } from "@prisma/client";
 /** Who performed an action, captured once at the controller boundary. */
 export interface AuditActor {
   id: string;
+  /** Effective account when the real actor is helping a user through impersonation. */
+  effectiveUserId?: string;
   ipAddress: string | null;
   userAgent: string | null;
 }
@@ -50,7 +52,10 @@ export async function writeAudit(
       entityType: entry.entityType,
       entityId: entry.entityId,
       oldValues: (redactForAudit(entry.oldValues) ?? undefined) as Prisma.InputJsonValue | undefined,
-      newValues: (redactForAudit(entry.newValues) ?? undefined) as Prisma.InputJsonValue | undefined,
+      newValues: (redactForAudit({
+        ...(entry.newValues && typeof entry.newValues === "object" ? entry.newValues as Record<string, unknown> : {}),
+        ...(actor.effectiveUserId ? { supportImpersonation: { effectiveUserId: actor.effectiveUserId } } : {}),
+      }) ?? undefined) as Prisma.InputJsonValue | undefined,
       ipAddress: actor.ipAddress,
       userAgent: actor.userAgent?.slice(0, 300) ?? null,
     },
@@ -59,13 +64,16 @@ export async function writeAudit(
 
 /** Builds the actor from an Express request that has passed the auth guards. */
 export function actorFromRequest(request: {
-  session?: { user?: { id: string } };
+  session?: { user?: { id: string }; session?: { impersonatedBy?: string | null } };
   ip?: string;
   headers?: Record<string, string | string[] | undefined>;
 }): AuditActor {
   const userAgent = request.headers?.["user-agent"];
   return {
-    id: request.session?.user?.id ?? "unknown",
+    id: request.session?.session?.impersonatedBy ?? request.session?.user?.id ?? "unknown",
+    ...(request.session?.session?.impersonatedBy && request.session.user?.id !== request.session.session.impersonatedBy
+      ? { effectiveUserId: request.session.user?.id }
+      : {}),
     ipAddress: request.ip ?? null,
     userAgent: Array.isArray(userAgent) ? (userAgent[0] ?? null) : (userAgent ?? null),
   };
