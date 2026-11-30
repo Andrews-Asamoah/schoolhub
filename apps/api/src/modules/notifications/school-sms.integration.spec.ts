@@ -303,6 +303,25 @@ describe.skipIf(!enabled)(
         .expect(403);
     });
     it('rejects stale account forms for platform administrators switching schools', async () => {
+      const ticket = await db.supportTicket.create({
+        data: {
+          subject: 'Help with SMS account',
+          description: 'School requested help with SMS configuration',
+          submittedById: ownerB,
+          schoolId: schoolB,
+          requestedAccessLevel: 'MANAGE',
+        },
+      });
+      const access = await db.platformSupportAccess.create({
+        data: {
+          schoolId: schoolB,
+          superAdminId: platform,
+          ticketId: ticket.id,
+          level: 'MANAGE',
+          reason: 'Help with SMS configuration',
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
       for (const method of ['get', 'put', 'delete'] as const) {
         let req = request(app.getHttpServer())
           [method](
@@ -311,7 +330,8 @@ describe.skipIf(!enabled)(
               '-a',
           )
           .set('x-test-user', platform)
-          .set('x-school-subdomain', run + '-b');
+          .set('x-school-subdomain', run + '-b')
+          .set('x-platform-support-access', access.id);
         if (method === 'put') req = req.send(configA);
         await req.expect(403);
       }
@@ -323,6 +343,7 @@ describe.skipIf(!enabled)(
         )
         .set('x-test-user', platform)
         .set('x-school-subdomain', run + '-b')
+        .set('x-platform-support-access', access.id)
         .expect(200);
       expect(response.body.senderId).toBe('CampusB');
     });
@@ -531,6 +552,7 @@ describe.skipIf(!enabled)(
         });
         await tx.auditLog.deleteMany({ where: { schoolId: { in: ids } } });
         await tx.notification.deleteMany({ where: { schoolId: { in: ids } } });
+        await tx.supportTicket.deleteMany({ where: { schoolId: { in: ids } } });
         await tx.organization.deleteMany({
           where: { id: { in: schools.map((row) => row.organizationId) } },
         });

@@ -12,7 +12,7 @@ function makeService(overrides: Record<string, any> = {}) {
     school: { findUnique: vi.fn(), findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []), update: vi.fn(), create: vi.fn(async (a: any) => ({ id: "sch1", ...a.data })), count: vi.fn(async () => 0) },
     organization: { update: vi.fn(), create: vi.fn(), groupBy: vi.fn(async () => []), count: vi.fn(async () => 0) },
     subscription: { upsert: vi.fn(async () => ({ settings: {} })), create: vi.fn(), update: vi.fn() },
-    user: { findUnique: vi.fn(async () => null), create: vi.fn(async (a: any) => ({ ...a.data })) },
+    user: { findUnique: vi.fn(async () => null), updateMany: vi.fn(), create: vi.fn(async (a: any) => ({ ...a.data })) },
     account: { create: vi.fn() },
     student: { count: vi.fn(async () => 0) },
     teacher: { count: vi.fn(async () => 0) },
@@ -452,6 +452,10 @@ describe("school administrators", () => {
     client.member.findFirst.mockResolvedValue({ id: "other" });
     await service.removeSchoolAdmin("sch1", "u1", actor);
     expect(client.member.delete).toHaveBeenCalled();
+    expect(client.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", role: "schoolSupportAdmin" },
+      data: { role: "user" },
+    });
     expect(client.session.deleteMany).toHaveBeenCalled();
     expect(client.auditLog.create.mock.calls[0]![0].data.action).toBe("DELETE");
   });

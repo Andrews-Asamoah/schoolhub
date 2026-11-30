@@ -20,6 +20,7 @@ function setup(org: { subscriptionStatus: string; expiresAt: Date | null }, user
         findUnique: vi.fn(async () => ({ id: "m1", role: "admin", roles: [], banned: false })),
         count: vi.fn(async () => 1),
       },
+      platformSupportAccess: { findFirst: vi.fn() },
       auditLog: { create: vi.fn(async (_args: { data: Record<string, unknown> }) => ({})) },
     },
   };
@@ -69,8 +70,19 @@ describe("SchoolTenantGuard subscription enforcement", () => {
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
-  it("never blocks a platform super admin, and audits the access once per window", async () => {
-    const { guard, context, prisma } = setup({ subscriptionStatus: "SUSPENDED", expiresAt: null }, { id: "sa1", role: "superAdmin" });
+  it("requires a school support session before a platform admin can enter a school", async () => {
+    const { guard, context, prisma } = setup({ subscriptionStatus: "ACTIVE", expiresAt: null }, { id: "sa1", role: "superAdmin" });
+    await expect(guard.canActivate(context)).rejects.toThrow(/support-access session/);
+    expect(prisma.client.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("allows authorized support for a suspended school and audits access once per window", async () => {
+    const { guard, context, request, prisma } = setup({ subscriptionStatus: "SUSPENDED", expiresAt: null }, { id: "sa1", role: "superAdmin" });
+    request.headers["x-platform-support-access"] = "support1";
+    prisma.client.platformSupportAccess.findFirst.mockResolvedValue({
+      id: "support1", reason: "School requested help", level: "READ_ONLY", ticketId: "ticket1",
+      expiresAt: new Date(Date.now() + DAY),
+    });
     await expect(guard.canActivate(context)).resolves.toBe(true);
     await expect(guard.canActivate(context)).resolves.toBe(true);
     await Promise.resolve();

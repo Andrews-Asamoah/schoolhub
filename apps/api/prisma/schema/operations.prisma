@@ -145,6 +145,7 @@ model PlatformSupportAccess {
 
   @@index([superAdminId, schoolId, expiresAt])
   @@index([schoolId, startedAt(sort: Desc)])
+  @@index([ticketId])
   @@map("platform_support_accesses")
 }
 
@@ -208,10 +209,10 @@ model SupportTicket {
   @@index([submittedById])
   @@index([schoolId])
   @@index([status])
-  @@index([schoolId, isInternal, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([schoolId, isInternal, updatedAt(sort: Desc), id(sort: Desc)], map: "support_tickets_school_inbox_updated_idx")
   @@index([schoolId, isInternal, status, updatedAt(sort: Desc)])
   @@index([submittedById, isInternal, updatedAt(sort: Desc)])
-  @@index([updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([updatedAt(sort: Desc), id(sort: Desc)], map: "support_tickets_platform_inbox_updated_idx")
   @@map("support_tickets")
 }
 
