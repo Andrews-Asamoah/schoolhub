@@ -4,6 +4,7 @@ import type { INestApplication } from "@nestjs/common";
 import { ThrottlerModule } from "@nestjs/throttler";
 import request from "supertest";
 import { SuperAdminController } from "./super-admin.controller.js";
+import { PlatformTeamService } from "./platform-team.service.js";
 import { SuperAdminService } from "./super-admin.service.js";
 
 /** Boots the real controller + guards (throttler, super-admin) with a stubbed service and fake session. */
@@ -23,7 +24,10 @@ describe("SuperAdminController (HTTP)", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 1000 }])],
       controllers: [SuperAdminController],
-      providers: [{ provide: SuperAdminService, useValue: service }],
+      providers: [
+        { provide: SuperAdminService, useValue: service },
+        { provide: PlatformTeamService, useValue: {} },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use((req: any, _res: unknown, next: () => void) => {
@@ -33,7 +37,7 @@ describe("SuperAdminController (HTTP)", () => {
     await app.init();
   });
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   const asSuperAdmin = () => {
@@ -129,7 +133,10 @@ describe("SuperAdminController write throttling", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 1000 }])],
       controllers: [SuperAdminController],
-      providers: [{ provide: SuperAdminService, useValue: { updateSubscription: vi.fn(async () => ({})) } }],
+      providers: [
+        { provide: SuperAdminService, useValue: { updateSubscription: vi.fn(async () => ({})) } },
+        { provide: PlatformTeamService, useValue: {} },
+      ],
     }).compile();
     const app = moduleRef.createNestApplication();
     app.use((req: any, _res: unknown, next: () => void) => {

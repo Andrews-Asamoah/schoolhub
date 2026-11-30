@@ -26,6 +26,17 @@ function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+function parseLateFeeValue(value: unknown, mode: "PERCENTAGE" | "FIXED"): Prisma.Decimal {
+  if (typeof value !== "string" && typeof value !== "number") return new Prisma.Decimal(0);
+  try {
+    const decimal = new Prisma.Decimal(value);
+    if (decimal.isFinite() && decimal.gte(0) && (mode === "FIXED" || decimal.lte(100))) return decimal;
+  } catch {
+    // Invalid settings should resolve to a zero fee.
+  }
+  return new Prisma.Decimal(0);
+}
+
 type FinanceListQuery = {
   cursor?: string;
   limit?: string | number;
@@ -1226,15 +1237,7 @@ export class FinanceService {
         ? schoolSettings.lateFeePolicy as Record<string, unknown>
         : {};
       const lateFeeMode = rawLateFeePolicy.mode === "PERCENTAGE" ? "PERCENTAGE" as const : "FIXED" as const;
-      let lateFeeValue = new Prisma.Decimal(0);
-      try {
-        lateFeeValue = new Prisma.Decimal(String(rawLateFeePolicy.value ?? "0.00"));
-        if (!lateFeeValue.isFinite() || lateFeeValue.lt(0) || (lateFeeMode === "PERCENTAGE" && lateFeeValue.gt(100))) {
-          lateFeeValue = new Prisma.Decimal(0);
-        }
-      } catch {
-        lateFeeValue = new Prisma.Decimal(0);
-      }
+      const lateFeeValue = parseLateFeeValue(rawLateFeePolicy.value, lateFeeMode);
       const lateFeeEnabled = rawLateFeePolicy.enabled === true && lateFeeValue.gt(0);
       const rawGraceDays = Number.isInteger(rawLateFeePolicy.graceDays) ? Number(rawLateFeePolicy.graceDays) : 0;
       const lateFeeGraceDays = Math.min(3650, Math.max(0, rawGraceDays));
@@ -1993,14 +1996,7 @@ export class FinanceService {
       ? settings.lateFeePolicy as Record<string, unknown>
       : {};
     const mode = stored.mode === "PERCENTAGE" ? "PERCENTAGE" : "FIXED";
-    let value = new Prisma.Decimal(0);
-    try {
-      value = new Prisma.Decimal(String(stored.value ?? "0.00"));
-      if (!value.isFinite() || value.lt(0)) value = new Prisma.Decimal(0);
-      if (mode === "PERCENTAGE" && value.gt(100)) value = new Prisma.Decimal(0);
-    } catch {
-      value = new Prisma.Decimal(0);
-    }
+    const value = parseLateFeeValue(stored.value, mode);
     const rawGrace = Number.isInteger(stored.graceDays) ? Number(stored.graceDays) : 0;
     return {
       enabled: stored.enabled === true,

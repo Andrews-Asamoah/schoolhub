@@ -21,6 +21,7 @@ jest.mock("@/lib/session", () => ({
   useSession: () => ({ subdomain: null }),
 }));
 jest.mock("@/theme/theme", () => ({
+  fonts: { bold: "test-bold" },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
   radius: { lg: 16 },
   type: { caption: {}, body: {}, bodyStrong: {}, largeTitle: {} },

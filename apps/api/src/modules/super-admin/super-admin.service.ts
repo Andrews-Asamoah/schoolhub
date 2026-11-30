@@ -1157,7 +1157,7 @@ export class SuperAdminService {
           throw new ConflictException("This plan changed while you were saving. Reload the latest version and review your edits.");
         }
         const plan = await tx.subscriptionPlan.findUniqueOrThrow({ where: { id } });
-        const auditValues = (value: typeof existing | typeof plan) => ({
+        const auditValues = (value: typeof plan) => ({
           code: value.code,
           name: value.name,
           description: value.description,

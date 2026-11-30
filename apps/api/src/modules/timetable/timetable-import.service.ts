@@ -364,13 +364,9 @@ export class TimetableImportService {
     });
 
     const count = (status: PreviewStatus) => rows.filter((row) => row.status === status).length;
-    const notices = [
-      ...(lessonsWithoutTeacher > 0
-        ? [
-            `${lessonsWithoutTeacher} lesson${lessonsWithoutTeacher === 1 ? ' has' : 's have'} no teacher in the file or in the class's subject assignments. They are checked again on import, which uses the subject's only qualified teacher if there is exactly one.`,
-          ]
-        : []),
-    ];
+    const notices = lessonsWithoutTeacher > 0
+      ? [`${lessonsWithoutTeacher} lesson${lessonsWithoutTeacher === 1 ? ' has' : 's have'} no teacher in the file or in the class's subject assignments. They are checked again on import, which uses the subject's only qualified teacher if there is exactly one.`]
+      : [];
     return {
       file: { name: file.originalname, format, rows: rows.length },
       notices,

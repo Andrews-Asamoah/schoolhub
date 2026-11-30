@@ -155,7 +155,7 @@ describe.skipIf(!enabled)("bill generation (database)", { timeout: 60_000 }, () 
       expect(Number(bill.balanceAmount)).toBe(1000);
       expect(bill.status).toBe("PENDING");
       expect(bill.billNumber).toMatch(new RegExp(`^INV-${new Date().getFullYear()}-\\d{5}$`));
-      expect(bill.items.map((item) => Number(item.totalAmount)).sort()).toEqual([300, 700]);
+      expect(bill.items.map((item) => Number(item.totalAmount)).sort((a, b) => a - b)).toEqual([300, 700]);
     }
     const after = await outstanding();
     for (const id of studentIds) expect(after[id]! - before[id]!).toBe(1000);

@@ -55,6 +55,7 @@ export function mapHeaders(headers: string[]): HeaderMapping {
 /** Collapses spaces, drops control and zero-width characters. */
 export function cleanText(value: string | undefined): string {
   return (value ?? "")
+    // oxlint-disable-next-line no-control-regex -- Imported names can contain control characters.
     .replace(/[\u0000-\u001f\u007f\u200b-\u200d\u2060\ufeff]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

@@ -7,7 +7,7 @@ import { TenantThrottlerGuard } from "./tenant-throttler.guard.js";
 @Controller("own")
 @UseGuards(ThrottlerGuard)
 class OwnGuardController {
-  @Get() ok() { return "ok"; }
+  @Get() ok(this: void) { return "ok"; }
 }
 
 describe("TenantThrottlerGuard tracker", () => {

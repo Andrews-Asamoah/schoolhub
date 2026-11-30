@@ -53,8 +53,9 @@ describe("R2Service health probe", () => {
     expect(result.status).toBe("healthy");
     expect(result.latencyMs).toEqual(expect.any(Number));
     expect(mockSend).toHaveBeenCalledOnce();
-    expect(mockSend.mock.calls[0]?.[0]).toBeInstanceOf(HeadBucketCommand);
-    expect((mockSend.mock.calls[0]?.[0] as HeadBucketCommand).input).toEqual({
+    const command: unknown = mockSend.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(HeadBucketCommand);
+    expect(command instanceof HeadBucketCommand && command.input).toEqual({
       Bucket: "schoolhub-assets",
     });
     expect(mockSend.mock.calls[0]?.[1]?.abortSignal).toBeInstanceOf(AbortSignal);

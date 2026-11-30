@@ -17,7 +17,7 @@ function service(school: unknown, provider?: RecommendationProvider) {
   return new ReportRecommendationAiService(prisma as never, provider);
 }
 const schoolWith = (features: unknown, org = { subscriptionStatus: "ACTIVE", expiresAt: future }) => ({ features, organization: org });
-const provider: RecommendationProvider = { id: "test-model", draft: vi.fn().mockResolvedValue({ text: "  Works steadily.  " }) };
+const provider = { id: "test-model", draft: vi.fn().mockResolvedValue({ text: "  Works steadily.  " }) } satisfies RecommendationProvider;
 
 describe("schoolHasAiRecommendations", () => {
   it("is off unless the school was explicitly switched on", () => {

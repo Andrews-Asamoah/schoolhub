@@ -16,6 +16,12 @@ describe('native authentication origin', () => {
   it('adds only the exact app scheme on the scoped native auth routes', async () => {
     for (const path of [
       'sign-in/email',
+      'sign-out',
+      'organization/set-active',
+      'change-password',
+      'two-factor/enable',
+      'two-factor/disable',
+      'two-factor/generate-backup-codes',
       'two-factor/verify-totp',
       'two-factor/verify-backup-code',
     ]) {
@@ -50,7 +56,7 @@ describe('native authentication origin', () => {
         { 'expo-origin': 'schoolhub://' },
         'GET',
       ),
-      request('change-password', { 'expo-origin': 'schoolhub://' }),
+      request('update-user', { 'expo-origin': 'schoolhub://' }),
     ]) {
       expect(trustedAuthOrigins(policy.trustedOrigins, untrusted)).toEqual(
         policy.trustedOrigins,

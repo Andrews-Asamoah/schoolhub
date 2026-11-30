@@ -118,7 +118,7 @@ export class AttendanceCalendarService {
         select: { date: true, label: true, isInstructional: true } });
       const before = existing.map(row => ({ date: dateString(row.date), isInstructional: row.isInstructional, label: row.label }));
       const normal = (v: typeof before) => JSON.stringify(v.sort((a,b) => a.date.localeCompare(b.date)));
-      if (JSON.stringify([...termNow.instructionalWeekdays].sort()) === JSON.stringify(weekdays) && normal(before) === normal([...input.overrides])) {
+      if (JSON.stringify(termNow.instructionalWeekdays.toSorted((a, b) => a - b)) === JSON.stringify(weekdays) && normal(before) === normal([...input.overrides])) {
         return { changed: false, calendarRevision: termNow.calendarRevision };
       }
       const removedDays = new Set(eligibleInstructionalDates({

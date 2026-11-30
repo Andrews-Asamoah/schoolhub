@@ -54,9 +54,8 @@ describe("SuperAdminService operations health", () => {
     const queryRaw = vi.fn()
       .mockResolvedValueOnce([{ "?column?": 1 }])
       .mockResolvedValueOnce([{ latest_migration: "20261026090000_init", unfinished_count: 0 }]);
-    const storage = {
-      checkHealth: vi.fn().mockResolvedValue({ status: "healthy", latencyMs: 12 }),
-    } as unknown as R2Service;
+    const checkHealth = vi.fn().mockResolvedValue({ status: "healthy", latencyMs: 12 });
+    const storage = { checkHealth } as unknown as R2Service;
     const service = new SuperAdminService(
       { client: { $queryRaw: queryRaw } } as unknown as PrismaService,
       {} as CredentialsService,
@@ -67,7 +66,7 @@ describe("SuperAdminService operations health", () => {
 
     expect(result.status).toBe("healthy");
     expect(result.dependencies.storage).toEqual({ status: "healthy", latencyMs: 12 });
-    expect(storage.checkHealth).toHaveBeenCalledOnce();
+    expect(checkHealth).toHaveBeenCalledOnce();
   });
 
   it.each([
