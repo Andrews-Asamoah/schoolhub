@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { authClient } from "../../auth-client";
+import { studentLoginEmail } from "@schoolhub/shared";
+import { apiFetch } from "@/lib/api";
 import { forgetDesktopSession, resumeDesktopSession } from "./session";
 
 export default function DesktopSessionControls({
@@ -18,21 +20,28 @@ export default function DesktopSessionControls({
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  async function accountAddress(identifier: string) {
+    const value = identifier.trim();
+    if (value.includes("@")) return value;
+    const resolved = await apiFetch<{ email: string }>(
+      `/schools/public/${encodeURIComponent(school)}/resolve-login`,
+      { method: "POST", body: JSON.stringify({ identifier: value }) },
+    ).catch(() => null);
+    return resolved?.email ?? studentLoginEmail(value, school);
+  }
   async function run(resume: boolean) {
     if (busy || disabled) return;
     setBusy(true);
     setNotice(null);
     try {
-      if (!address.includes("@"))
-        throw new Error(
-          "Enter your email address to use or forget a saved sign-in.",
-        );
+      if (!address.trim()) throw new Error("Enter your email or username first.");
+      const email = await accountAddress(address);
       if (resume) {
-        const user = await resumeDesktopSession(school, address.trim());
+        const user = await resumeDesktopSession(school, email);
         authClient.$store.notify("$sessionSignal");
         await onResumed(user);
       } else {
-        await forgetDesktopSession(school, address.trim());
+        await forgetDesktopSession(school, email);
         setNotice("Saved sign-in removed from this Windows account.");
       }
     } catch (error) {
@@ -44,7 +53,7 @@ export default function DesktopSessionControls({
   return (
     <div className="space-y-2 rounded-xl border border-border p-3">
       <p className="text-xs text-muted-foreground">
-        Saved sign-ins require your email address and an internet connection.
+        Use the email or username you normally use for this school. An internet connection is required to verify the saved sign-in.
       </p>
       <div className="flex flex-wrap gap-3">
         <button
