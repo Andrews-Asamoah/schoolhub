@@ -16,8 +16,8 @@ test("preview and production builds require a bare HTTPS API origin", (t) => {
       ["EAS_BUILD_PROFILE", oldProfile],
       ["EXPO_PUBLIC_API_URL", oldOrigin],
     ]) {
-      if (value === undefined) delete process.env.EXPO_PUBLIC_PORTAL_ORIGIN;
-      else process.env.EXPO_PUBLIC_PORTAL_ORIGIN = value;
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
   });
 
