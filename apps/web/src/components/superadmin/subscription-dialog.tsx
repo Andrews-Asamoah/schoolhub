@@ -44,7 +44,7 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
   const [desktopAccess, setDesktopAccess] = useState(initialDesktop);
   const [planId, setPlanId] = useState(school.subscription?.planId ?? "");
   const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "YEARLY">(school.subscription?.billingCycle ?? "MONTHLY");
-  const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Array<{ id: string; name: string; code: string; monthlyPrice: string | number; yearlyPrice: string | number; currency: string; isActive: boolean }>>("/super-admin/subscription-plans") });
+  const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Array<{ id: string; name: string; code: string; monthlyPrice: string | number; yearlyPrice: string | number; currency: string; isActive: boolean }>>("/super-admin/subscription-plans"), staleTime: 30_000, refetchOnWindowFocus: true });
   const planMutation = useMutation({ mutationFn: () => apiFetch(`/super-admin/schools/${school.id}/plan`, { method: "PATCH", body: JSON.stringify({ planId, billingCycle }) }), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["superadmin"] }); } });
   const firstRef = useRef<HTMLButtonElement>(null);
 

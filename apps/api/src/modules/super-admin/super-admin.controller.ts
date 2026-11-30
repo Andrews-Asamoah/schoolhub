@@ -60,7 +60,9 @@ const subscriptionPlanFields = z.object({
 });
 const assignSubscriptionPlanSchema = z.object({ planId: z.string().min(1).max(128), billingCycle: z.enum(["MONTHLY", "YEARLY"]) });
 const createSubscriptionPlanSchema = subscriptionPlanFields;
-const updateSubscriptionPlanSchema = subscriptionPlanFields.partial();
+const updateSubscriptionPlanSchema = subscriptionPlanFields.omit({ code: true }).partial().extend({
+  expectedVersion: z.number().int().min(1),
+});
 type CreateSubscriptionPlanInput = z.infer<typeof createSubscriptionPlanSchema>;
 type UpdateSubscriptionPlanInput = z.infer<typeof updateSubscriptionPlanSchema>;
 

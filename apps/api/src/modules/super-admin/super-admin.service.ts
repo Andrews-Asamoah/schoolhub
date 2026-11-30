@@ -1047,7 +1047,7 @@ export class SuperAdminService {
   }
 
   async updateSubscriptionPlan(id: string, input: {
-    code?: string; name?: string; description?: string | null;
+    expectedVersion: number; name?: string; description?: string | null;
     monthlyPrice?: number; yearlyPrice?: number; currency?: string;
     maxStudents?: number | null; maxTeachers?: number | null;
     maxGuardians?: number | null; maxStaff?: number | null; maxStorageMb?: number | null;
@@ -1055,8 +1055,10 @@ export class SuperAdminService {
   }, actor: AuditActor) {
     const existing = await this.prisma.client.subscriptionPlan.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("Subscription plan not found");
+    if (existing.version !== input.expectedVersion) {
+      throw new ConflictException("This plan changed since you opened it. Reload the latest version and review your edits.");
+    }
     const data: Prisma.SubscriptionPlanUpdateInput = {
-      ...(input.code !== undefined ? { code: input.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") } : {}),
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.description !== undefined ? { description: input.description?.trim() || null } : {}),
       ...(input.monthlyPrice !== undefined ? { monthlyPrice: new Prisma.Decimal(input.monthlyPrice) } : {}),
@@ -1073,19 +1075,47 @@ export class SuperAdminService {
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
       version: { increment: 1 },
     };
-    if (input.code !== undefined && !data.code) throw new BadRequestException("Invalid plan code");
-    const updated = await this.prisma.client.$transaction(async (tx) => {
-      const plan = await tx.subscriptionPlan.update({ where: { id }, data });
-      await writeAudit(tx, actor, {
-        action: "UPDATE", entityType: "super-admin.subscription-plan.update", entityId: id,
-        oldValues: { version: existing.version, isActive: existing.isActive },
-        newValues: { version: plan.version, isActive: plan.isActive, isPublic: plan.isPublic,
-          limits: { students: plan.maxStudents, teachers: plan.maxTeachers,
-            guardians: plan.maxGuardians, staff: plan.maxStaff, storageMb: plan.maxStorageMb } },
+    try {
+      return await this.prisma.client.$transaction(async (tx) => {
+        const result = await tx.subscriptionPlan.updateMany({
+          where: { id, version: input.expectedVersion },
+          data,
+        });
+        if (result.count !== 1) {
+          throw new ConflictException("This plan changed while you were saving. Reload the latest version and review your edits.");
+        }
+        const plan = await tx.subscriptionPlan.findUniqueOrThrow({ where: { id } });
+        const auditValues = (value: typeof existing | typeof plan) => ({
+          code: value.code,
+          name: value.name,
+          description: value.description,
+          monthlyPrice: value.monthlyPrice.toString(),
+          yearlyPrice: value.yearlyPrice.toString(),
+          currency: value.currency,
+          limits: {
+            students: value.maxStudents,
+            teachers: value.maxTeachers,
+            guardians: value.maxGuardians,
+            staff: value.maxStaff,
+            storageMb: value.maxStorageMb,
+          },
+          features: value.features,
+          isPublic: value.isPublic,
+          isActive: value.isActive,
+          sortOrder: value.sortOrder,
+          version: value.version,
+        });
+        await writeAudit(tx, actor, {
+          action: "UPDATE", entityType: "super-admin.subscription-plan.update", entityId: id,
+          oldValues: auditValues(existing),
+          newValues: auditValues(plan),
+        });
+        return plan;
       });
-      return plan;
-    });
-    return updated;
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException("A subscription plan with this code already exists");
+      throw error;
+    }
   }
 
   /**

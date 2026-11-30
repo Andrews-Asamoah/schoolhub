@@ -12,21 +12,22 @@ import { SubscriptionPlanEditor, type SubscriptionPlan } from "@/components/supe
 export const Route = createFileRoute("/admin/plans/")({ component: SubscriptionPlansPage });
 
 type Plan = SubscriptionPlan;
-const money = (v: string | number, currency: string) => new Intl.NumberFormat("en-GH", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(v));
+const money = (v: string | number, currency: string) => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(v));
 const limitLabel = (n: number | null) => n === null ? "Unlimited" : n.toLocaleString();
 
 function SubscriptionPlansPage() {
   const [editing, setEditing] = useState<Plan | "new" | null>(null);
   const [notice, setNotice] = useState("");
-  const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Plan[]>("/super-admin/subscription-plans"), retry: false });
+  const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Plan[]>("/super-admin/subscription-plans"), retry: false, staleTime: 30_000, refetchOnWindowFocus: true });
+  const currencies = plans.data ? [...new Set(plans.data.map(plan => plan.currency))].sort().join(", ") || "—" : "—";
 
   return <div className="space-y-6">
     <PageHeader eyebrow="Commercial configuration" title="Subscription plans" description="Define what each school can use, the user capacity included, and the price charged. Changes are versioned and audited." />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Summary label="Published plans" value={plans.data?.filter(p => p.isActive && p.isPublic).length ?? "—"} icon={Layers3} />
       <Summary label="Active plans" value={plans.data?.filter(p => p.isActive).length ?? "—"} icon={ShieldCheck} />
-      <Summary label="Configured limits" value={plans.data?.length ?? "—"} icon={Users} />
-      <Summary label="Currency" value="GHS" icon={CreditCard} />
+      <Summary label="Plans in catalogue" value={plans.data?.length ?? "—"} icon={Users} />
+      <Summary label="Currencies" value={currencies} icon={CreditCard} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-base font-semibold text-foreground">Plan catalogue</h2><p className="mt-1 text-sm text-muted-foreground">Unlimited is explicit; archived plans remain in the audit trail.</p></div>

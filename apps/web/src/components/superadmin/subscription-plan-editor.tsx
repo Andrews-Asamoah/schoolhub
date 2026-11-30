@@ -77,9 +77,10 @@ export function SubscriptionPlanEditor({ plan, onClose, onSaved }: {
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const save = useMutation({
     mutationFn: () => {
-      const { featuresText, desktopEnabled, ...fields } = draft;
+      const { featuresText, desktopEnabled, code, ...fields } = draft;
       const body = {
-        ...fields, code: draft.code.trim(), name: draft.name.trim(), description: draft.description.trim() || null,
+        ...fields, ...(plan ? { expectedVersion: plan.version } : { code: code.trim() }),
+        name: draft.name.trim(), description: draft.description.trim() || null,
         monthlyPrice: Number(draft.monthlyPrice), yearlyPrice: Number(draft.yearlyPrice), sortOrder: Number(draft.sortOrder),
         ...Object.fromEntries(capacities.map(([key]) => [key, draft[key] === null ? null : Number(draft[key])])),
         features: [...new Set([...featuresText.split("\n").map(value => value.trim()).filter(value => value && value !== DESKTOP_PLAN_FEATURE), ...(desktopEnabled ? [DESKTOP_PLAN_FEATURE] : [])])],
@@ -88,8 +89,8 @@ export function SubscriptionPlanEditor({ plan, onClose, onSaved }: {
         method: plan ? "PATCH" : "POST", body: JSON.stringify(body),
       });
     },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["superadmin"] });
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["superadmin", "subscription-plans"] });
       onSaved();
     },
   });
