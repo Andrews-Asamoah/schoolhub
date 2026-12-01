@@ -39,11 +39,20 @@ function createService(entries: unknown[] = []) {
       classroom: { findMany: vi.fn().mockResolvedValue([{ id: 'lab', name: 'Science Lab' }]) },
       classSubject: {
         findMany: vi.fn().mockResolvedValue([
+          { classId: 'class-a', subjectId: 'sci', teacherId: null, strandAssignments: [] },
+          { classId: 'class-b', subjectId: 'sci', teacherId: null, strandAssignments: [] },
           { classId: 'class-a', subjectId: 'eng', teacherId: 't-kojo', strandAssignments: [] },
           { classId: 'class-a', subjectId: 'ict', teacherId: null, strandAssignments: [{ subjectStrandId: 'ict-hw', teacherId: 't-kojo' }] },
         ]),
       },
       timetableEntry: { findMany: vi.fn().mockResolvedValue(entries) },
+      subjectTeacher: {
+        findMany: vi.fn().mockResolvedValue([
+          { subjectId: 'sci', teacherId: 't-ama' },
+          { subjectId: 'sci', teacherId: 't-kojo' },
+          { subjectId: 'eng', teacherId: 't-kojo' },
+        ]),
+      },
     },
   } as unknown as PrismaService;
   const saveEntry = vi.fn().mockResolvedValue({ id: 'saved' });
@@ -165,6 +174,23 @@ describe('TimetableImportService preview', () => {
     const result = await service.preview(school, csv('JHS 1A,MONDAY,Period 1,LESSON,SCI,,ama@example.test,,'));
     expect(result.rows[0]).toMatchObject({ status: 'update', existingId: 'e-old' });
     expect(result.summary).toMatchObject({ ready: 0, update: 1 });
+  });
+
+  it('rejects a subject the class does not study', async () => {
+    const { service } = createService();
+    const result = await service.preview(school, csv('JHS 1B,MONDAY,Period 1,LESSON,ENG,,,,'));
+    expect(result.rows[0]!.status).toBe('error');
+    expect(result.rows[0]!.errors.join(' ')).toContain('does not study');
+  });
+
+  it('rejects a teacher other than the one assigned to the class subject, or not qualified', async () => {
+    const { service } = createService();
+    const result = await service.preview(
+      school,
+      csv('JHS 1A,MONDAY,Period 1,LESSON,ENG,,ama@example.test,,', 'JHS 1A,MONDAY,Period 2,LESSON,SCI,,nobody@example.test,,'),
+    );
+    expect(result.rows[0]!.errors.join(' ')).toContain('already has a teacher');
+    expect(result.rows[1]!.status).toBe('error');
   });
 
   it('refuses a file without the required columns', async () => {

@@ -34,6 +34,7 @@ interface Setup {
   departments: Department[];
   subjects: { id: string; name: string; code: string; periodsPerWeek: number; strands: { id: string; name: string; code: string | null }[] }[];
   teachers: { id: string; name: string }[];
+  subjectTeachers: { subjectId: string; teacherId: string }[];
   classSubjects: {
     classId: string;
     subjectId: string;
@@ -72,7 +73,7 @@ const selectClass = "h-10 w-full rounded-lg border border-border bg-card px-3 te
 export function TimetableWorkspace() {
   const queryClient = useQueryClient();
   const { activeRole } = useSchoolRole();
-  const canEdit = ["owner", "admin", "headteacher"].includes(activeRole ?? "");
+  const canEdit = ["owner", "admin"].includes(activeRole ?? "");
   const isTeacher = activeRole === "teacher";
   const canExport = useCanExportTables();
 
@@ -410,17 +411,19 @@ function EntryEditor({
   const [label, setLabel] = useState(entry?.label ?? "");
   const [problem, setProblem] = useState<string | null>(null);
 
-  // Prefer this class's own subjects when the school has assigned any.
+  // A class can only be timetabled for the subjects it studies.
   const classSubjectIds = setup.classSubjects.filter((row) => row.classId === classId);
-  const subjectChoices = classSubjectIds.length
-    ? setup.subjects.filter((subject) => classSubjectIds.some((row) => row.subjectId === subject.id))
-    : setup.subjects;
+  const subjectChoices = setup.subjects.filter((subject) => classSubjectIds.some((row) => row.subjectId === subject.id));
   const currentClassSubject = classSubjectIds.find((row) => row.subjectId === subjectId);
   const selectedSubject = subjectChoices.find((subject) => subject.id === subjectId);
   const isStrandSubject = Boolean(selectedSubject?.strands.length);
   const selectedStrand = selectedSubject?.strands.find((strand) => strand.id === subjectStrandId);
   const strandTeacherId = currentClassSubject?.strandAssignments.find((row) => row.subjectStrandId === subjectStrandId)?.teacherId ?? "";
   const suggestedTeacher = isStrandSubject ? strandTeacherId : currentClassSubject?.teacherId ?? "";
+  // With a teacher assigned to this subject in the class, that teacher is fixed; otherwise only teachers assigned to the subject can be chosen.
+  const teacherLocked = isStrandSubject || Boolean(currentClassSubject?.teacherId);
+  const qualifiedTeacherIds = new Set(setup.subjectTeachers.filter((row) => row.subjectId === subjectId).map((row) => row.teacherId));
+  const teacherChoices = setup.teachers.filter((teacher) => qualifiedTeacherIds.has(teacher.id));
 
   const mutation = useMutation({
     mutationFn: (input: SaveTimetableEntryInput) =>
@@ -444,7 +447,7 @@ function EntryEditor({
       type,
       subjectId: subjectId || undefined,
       subjectStrandId: type === "LESSON" ? subjectStrandId || undefined : undefined,
-      teacherId: type === "LESSON" ? (isStrandSubject ? strandTeacherId || undefined : teacherId || undefined) : undefined,
+      teacherId: type === "LESSON" ? (isStrandSubject ? strandTeacherId || undefined : currentClassSubject?.teacherId || teacherId || undefined) : undefined,
       classroomId: type === "BREAK" ? undefined : classroomId || undefined,
       label: label || undefined,
     });
@@ -513,12 +516,12 @@ function EntryEditor({
             </FormField>
           )}
           {type === "LESSON" && (
-            <FormField label="Teacher" htmlFor="entry-teacher" hint={isStrandSubject ? "Teacher is fixed by the class teaching-area assignment" : suggestedTeacher ? "Assigned teacher pre-selected" : "Leave blank to use the assigned teacher"}>
-              <Select value={isStrandSubject ? (strandTeacherId || "__automatic__") : teacherId || "__automatic__"} onValueChange={(value) => setTeacherId(value === "__automatic__" ? "" : value)} disabled={isStrandSubject}>
+            <FormField label="Teacher" htmlFor="entry-teacher" hint={isStrandSubject ? "Teacher is fixed by the class teaching-area assignment" : suggestedTeacher ? "Teacher is fixed by the class's subject assignment" : teacherChoices.length ? "Only teachers assigned to this subject are listed" : "No teachers are assigned to this subject yet"}>
+              <Select value={teacherLocked ? (suggestedTeacher || "__automatic__") : teacherId || "__automatic__"} onValueChange={(value) => setTeacherId(value === "__automatic__" ? "" : value)} disabled={teacherLocked}>
                 <SelectTrigger id="entry-teacher" className={selectClass}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__automatic__">Automatic</SelectItem>
-                  {setup.teachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.name}</SelectItem>)}
+                  {(teacherLocked ? setup.teachers : teacherChoices).map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </FormField>

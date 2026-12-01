@@ -113,7 +113,7 @@ export class TimetableImportService {
 
     const yearId = await this.timetable.resolveYearId(school.id, academicYearId);
     const db = this.prisma.client;
-    const [classes, periods, subjects, teachers, rooms, classSubjects, entries] = await Promise.all([
+    const [classes, periods, subjects, teachers, rooms, classSubjects, entries, subjectTeachers] = await Promise.all([
       db.class.findMany({
         where: { schoolId: school.id, deletedAt: null, isActive: true },
         select: { id: true, name: true, departmentId: true },
@@ -160,7 +160,16 @@ export class TimetableImportService {
           timeSlot: { select: { dayOfWeek: true, startTime: true, endTime: true } },
         },
       }),
+      db.subjectTeacher.findMany({
+        where: { subject: { schoolId: school.id, deletedAt: null }, teacher: { deletedAt: null, isActive: true } },
+        select: { subjectId: true, teacherId: true },
+      }),
     ]);
+
+    const qualifiedBySubject = new Map<string, string[]>();
+    for (const row of subjectTeachers) {
+      qualifiedBySubject.set(row.subjectId, [...(qualifiedBySubject.get(row.subjectId) ?? []), row.teacherId]);
+    }
 
     const teacherEntries = teachers.map((teacher) => ({
       id: teacher.id,
@@ -294,15 +303,23 @@ export class TimetableImportService {
       let effectiveTeacherId: string | null = null;
       if (type === 'LESSON' && subject) {
         const link = classSubjectByKey.get(`${klass.id}|${subject.id}`);
+        if (!link) return fail([`${klass.name} does not study ${subject.name}. Add the subject to the class first.`]);
         if (strand) {
-          const assigned = link?.strandAssignments.find((a) => a.subjectStrandId === strand!.id)?.teacherId ?? null;
+          const assigned = link.strandAssignments.find((a) => a.subjectStrandId === strand!.id)?.teacherId ?? null;
           if (!assigned) return fail([`This teaching area has no teacher assigned to ${klass.name}.`]);
           if (teacherId && teacherId !== assigned) {
             return fail(['The teacher must match the one assigned to this teaching area and class.']);
           }
           effectiveTeacherId = assigned;
         } else {
-          effectiveTeacherId = teacherId ?? link?.teacherId ?? null;
+          const qualified = qualifiedBySubject.get(subject.id) ?? [];
+          if (link.teacherId && teacherId && teacherId !== link.teacherId) {
+            return fail([`${klass.name} already has a teacher assigned for ${subject.name}. Change it on the Subjects page to use someone else.`]);
+          }
+          if (!link.teacherId && teacherId && !qualified.includes(teacherId)) {
+            return fail(['That teacher is not assigned to this subject.']);
+          }
+          effectiveTeacherId = link.teacherId ?? teacherId ?? (qualified.length === 1 ? qualified[0]! : null);
         }
         if (!effectiveTeacherId) lessonsWithoutTeacher += 1;
       }

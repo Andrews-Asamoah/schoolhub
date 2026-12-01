@@ -11,6 +11,7 @@ import type {
   SetSubjectStrandsInput,
 } from "@schoolhub/shared";
 import { findUnqualifiedTeachers } from "./subject-assignments.js";
+import { periodsOverlap } from "../timetable/timetable-rules.js";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 
@@ -230,6 +231,17 @@ export class SubjectsService {
           update: { teacherId: row.teacherId ?? null, isCompulsory: row.isCompulsory },
         });
       }
+      // Lessons already on the timetable keep a copy of the teacher; keep it in step.
+      await this.syncTimetableTeachers(
+        tx,
+        schoolId,
+        id,
+        input.assignments.map((row) => ({
+          classId: row.classId,
+          subjectStrandId: null,
+          teacherId: row.teacherId ?? null,
+        })),
+      );
     });
     return this.list(schoolId, true).then((all) => all.find((s) => s.id === id));
   }
@@ -314,6 +326,16 @@ export class SubjectsService {
         if (assignments.length) {
           await tx.classSubjectStrandAssignment.createMany({ data: assignments });
         }
+        await this.syncTimetableTeachers(
+          tx,
+          schoolId,
+          id,
+          strand.assignments.map((row) => ({
+            classId: row.classId,
+            subjectStrandId: saved.id,
+            teacherId: row.teacherId,
+          })),
+        );
       }
     });
     return this.list(schoolId, true).then((all) => all.find((subject) => subject.id === id));
@@ -334,6 +356,24 @@ export class SubjectsService {
     if (assignedStrandTeacher) {
       throw new ConflictException("A teacher is still assigned to a teaching area. Reassign that area before removing the teacher from this subject.");
     }
+    const assignedClass = await this.prisma.client.classSubject.findFirst({
+      where: { subjectId: id, AND: [{ teacherId: { not: null } }, { teacherId: { notIn: unique } }] },
+      select: { class: { select: { name: true } } },
+    });
+    if (assignedClass) {
+      throw new ConflictException(
+        `A removed teacher is still assigned to ${assignedClass.class.name} for this subject. Reassign that class first.`,
+      );
+    }
+    const timetabled = await this.prisma.client.timetableEntry.findFirst({
+      where: { subjectId: id, AND: [{ teacherId: { not: null } }, { teacherId: { notIn: unique } }] },
+      select: { class: { select: { name: true } } },
+    });
+    if (timetabled) {
+      throw new ConflictException(
+        `A removed teacher still has lessons for this subject on the timetable${timetabled.class ? ` (${timetabled.class.name})` : ""}. Reassign or remove those lessons first.`,
+      );
+    }
     await this.prisma.client.$transaction([
       this.prisma.client.subjectTeacher.deleteMany({
         where: { subjectId: id, teacherId: { notIn: unique } },
@@ -344,6 +384,59 @@ export class SubjectsService {
       }),
     ]);
     return this.list(schoolId, true).then((all) => all.find((s) => s.id === id));
+  }
+
+  /**
+   * Timetable lessons store the teacher they were scheduled with. When the class
+   * or teaching-area assignment changes, move those lessons to the new teacher,
+   * refusing the whole change if that would double-book the teacher.
+   */
+  private async syncTimetableTeachers(
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    subjectId: string,
+    changes: { classId: string; subjectStrandId: string | null; teacherId: string | null }[],
+  ) {
+    for (const change of changes) {
+      const entries = (
+        await tx.timetableEntry.findMany({
+          where: {
+            schoolId,
+            subjectId,
+            classId: change.classId,
+            subjectStrandId: change.subjectStrandId,
+            type: "LESSON",
+          },
+          include: { timeSlot: true },
+        })
+      ).filter((entry) => entry.teacherId !== change.teacherId);
+      if (!entries.length) continue;
+
+      if (change.teacherId) {
+        const moving = new Set(entries.map((entry) => entry.id));
+        const booked = await tx.timetableEntry.findMany({
+          where: { schoolId, teacherId: change.teacherId, id: { notIn: [...moving] } },
+          include: { timeSlot: true, class: { select: { name: true } } },
+        });
+        for (const entry of entries) {
+          const clash = booked.find(
+            (other) =>
+              other.academicYearId === entry.academicYearId &&
+              other.timeSlot.dayOfWeek === entry.timeSlot.dayOfWeek &&
+              periodsOverlap(other.timeSlot, entry.timeSlot),
+          );
+          if (clash) {
+            throw new ConflictException(
+              `That teacher already teaches ${clash.class?.name ?? "another class"} on the timetable at the same time as this subject's lessons. Resolve the clash first.`,
+            );
+          }
+        }
+      }
+      await tx.timetableEntry.updateMany({
+        where: { id: { in: entries.map((entry) => entry.id) } },
+        data: { teacherId: change.teacherId },
+      });
+    }
   }
 
   private async countTeachers(schoolId: string, ids: string[]) {

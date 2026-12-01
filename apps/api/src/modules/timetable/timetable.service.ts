@@ -52,7 +52,7 @@ export class TimetableService {
   /** Everything the timetable screen needs in one round trip. */
   async getSetup(schoolId: string, academicYearId?: string) {
     const db = this.prisma.client;
-    const [years, periods, classrooms, classes, subjects, teachers, classSubjects, departments] =
+    const [years, periods, classrooms, classes, subjects, teachers, classSubjects, departments, subjectTeachers] =
       await Promise.all([
         db.academicYear.findMany({
           where: { schoolId },
@@ -102,6 +102,10 @@ export class TimetableService {
           orderBy: { name: 'asc' },
           select: { id: true, name: true, code: true },
         }),
+        db.subjectTeacher.findMany({
+          where: { subject: { schoolId, deletedAt: null }, teacher: { deletedAt: null, isActive: true } },
+          select: { subjectId: true, teacherId: true },
+        }),
       ]);
     const year =
       years.find((row) => row.id === academicYearId) ??
@@ -118,6 +122,7 @@ export class TimetableService {
         .map((teacher) => ({ id: teacher.id, name: personName(teacher) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       classSubjects,
+      subjectTeachers,
       departments,
     };
   }
@@ -374,11 +379,14 @@ export class TimetableService {
     const [klass, period] = await Promise.all([
       db.class.findFirst({
         where: { id: input.classId, schoolId, deletedAt: null },
-        select: { id: true, name: true, departmentId: true },
+        select: { id: true, name: true, departmentId: true, academicYearId: true },
       }),
       this.requirePeriod(schoolId, input.periodId),
     ]);
     if (!klass) throw new BadRequestException('Choose a class that belongs to this school.');
+    if (klass.academicYearId && klass.academicYearId !== yearId) {
+      throw new BadRequestException('This class belongs to a different academic year.');
+    }
     if ((period.departmentId ?? null) !== (klass.departmentId ?? null)) {
       throw new BadRequestException("This period belongs to a different department than the class.");
     }
@@ -397,6 +405,13 @@ export class TimetableService {
       });
       if (!subject) throw new BadRequestException('Choose an active subject from this school.');
       subjectId = subject.id;
+      const offering = await db.classSubject.findUnique({
+        where: { classId_subjectId: { classId: klass.id, subjectId: subject.id } },
+        select: { teacherId: true },
+      });
+      if (!offering) {
+        throw new BadRequestException(`${klass.name} does not study this subject. Add the subject to the class first.`);
+      }
       if (subject.strands.length > 0) {
         if (!input.subjectStrandId) {
           throw new BadRequestException('Choose the teaching area for this lesson.');
@@ -421,9 +436,12 @@ export class TimetableService {
         if (input.subjectStrandId) {
           throw new BadRequestException('This subject does not have teaching areas configured.');
         }
-        teacherId = input.teacherId
-          ? await this.requireTeacher(schoolId, input.teacherId)
-          : await this.inferTeacher(klass.id, subject.id);
+        teacherId = await this.resolveLessonTeacher(
+          schoolId,
+          subject.id,
+          offering.teacherId,
+          input.teacherId,
+        );
       }
     } else if (input.subjectId) {
       const subject = await db.subject.findFirst({
@@ -481,9 +499,14 @@ export class TimetableService {
       timeSlotId: slot.id,
       academicYearId: yearId,
     };
-    const saved = existing
-      ? await db.timetableEntry.update({ where: { id: existing.id }, data })
-      : await db.timetableEntry.create({ data });
+    let saved;
+    try {
+      saved = existing
+        ? await db.timetableEntry.update({ where: { id: existing.id }, data })
+        : await db.timetableEntry.create({ data });
+    } catch (error) {
+      this.rethrowUnique(error, 'Another lesson was just saved in that period. Refresh and try again.');
+    }
     const full = await this.findEntries(schoolId, yearId, { id: saved.id });
     return this.toDto(full[0]!);
   }
@@ -570,14 +593,36 @@ export class TimetableService {
     );
   }
 
-  /** Class-specific assignment wins, then a subject with exactly one qualified teacher. */
-  private async inferTeacher(classId: string, subjectId: string) {
+  /**
+   * The teacher for a non-strand lesson. The teacher assigned to the subject in
+   * this class always wins; an explicit choice must match it. With no class
+   * assignment, the teacher must be qualified for the subject, and a subject with
+   * exactly one qualified teacher is filled in automatically.
+   */
+  private async resolveLessonTeacher(
+    schoolId: string,
+    subjectId: string,
+    assignedTeacherId: string | null,
+    requestedTeacherId: string | undefined,
+  ) {
     const db = this.prisma.client;
-    const assigned = await db.classSubject.findUnique({
-      where: { classId_subjectId: { classId, subjectId } },
-      select: { teacherId: true },
-    });
-    if (assigned?.teacherId) return assigned.teacherId;
+    if (assignedTeacherId && requestedTeacherId && requestedTeacherId !== assignedTeacherId) {
+      throw new BadRequestException(
+        'This class already has a teacher assigned for the subject. Change it on the Subjects page to use someone else.',
+      );
+    }
+    if (assignedTeacherId) return assignedTeacherId;
+    if (requestedTeacherId) {
+      const teacherId = await this.requireTeacher(schoolId, requestedTeacherId);
+      const qualified = await db.subjectTeacher.findUnique({
+        where: { subjectId_teacherId: { subjectId, teacherId } },
+        select: { id: true },
+      });
+      if (!qualified) {
+        throw new BadRequestException('That teacher is not assigned to this subject.');
+      }
+      return teacherId;
+    }
     const qualified = await db.subjectTeacher.findMany({
       where: { subjectId, teacher: { isActive: true, deletedAt: null } },
       select: { teacherId: true },

@@ -40,7 +40,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { TimetableImportService } from './timetable-import.service.js';
 import { TimetableService } from './timetable.service.js';
 
-const READ = ['owner', 'admin', 'teacher', 'staff'] as const;
+const READ = ['owner', 'admin', 'headteacher', 'teacher', 'staff'] as const;
 
 @Controller('timetable')
 @UseGuards(SchoolTenantGuard, RolesGuard)
