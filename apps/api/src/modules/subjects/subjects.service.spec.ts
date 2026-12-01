@@ -5,12 +5,12 @@ import { SubjectsService } from "./subjects.service.js";
 function setup() {
   const timetableEntry = {
     findMany: vi.fn().mockResolvedValueOnce([
-      lesson("lesson-a", "strand-a", "teacher-a"),
-      lesson("lesson-b", "strand-b", "teacher-b"),
+      lesson("lesson-a", "class-a", "strand-a", "teacher-a"),
+      lesson("lesson-b", "class-b", "strand-b", "teacher-b"),
     ]).mockResolvedValueOnce([]),
     updateMany: vi.fn(),
   };
-  const offerings = [{ id: "offering", classId: "class-a" }];
+  const offerings = [{ id: "offering-a", classId: "class-a" }, { id: "offering-b", classId: "class-b" }];
   const client = {
     subject: { findFirst: vi.fn().mockResolvedValue({ id: "subject" }) },
     subjectStrand: {
@@ -31,10 +31,10 @@ function setup() {
   return { service, timetableEntry };
 }
 
-function lesson(id: string, subjectStrandId: string, teacherId: string) {
+function lesson(id: string, classId: string, subjectStrandId: string, teacherId: string) {
   return {
-    id, subjectStrandId, teacherId, classId: "class-a", academicYearId: "year",
-    class: { name: "JHS 1A" },
+    id, classId, subjectStrandId, teacherId, academicYearId: "year",
+    class: { name: classId === "class-a" ? "JHS 1A" : "JHS 1B" },
     timeSlot: { dayOfWeek: "MONDAY", startTime: "08:00", endTime: "09:00" },
   };
 }
@@ -42,7 +42,7 @@ function lesson(id: string, subjectStrandId: string, teacherId: string) {
 function strand(id: string, teacherId: string) {
   return {
     id, name: id, sortOrder: 0, examWeightPercent: 0, isActive: true,
-    assignments: [{ classId: "class-a", teacherId }],
+    assignments: [{ classId: "class-a", teacherId }, { classId: "class-b", teacherId }],
   };
 }
 
