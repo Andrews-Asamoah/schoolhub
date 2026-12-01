@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Plus, Search } from "lucide-react";
+import { CircleAlert, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   saveSubjectSchema,
@@ -70,7 +70,6 @@ export function SubjectsWorkspace() {
   // The server only lets owners and administrators create subjects in bulk.
   const canBulkImport = ["owner", "admin"].includes(activeRole ?? "");
   const [showImport, setShowImport] = useState(false);
-  const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
 
@@ -161,13 +160,8 @@ export function SubjectsWorkspace() {
   }
 
   const subjects = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (subjectsQuery.data ?? []).filter(
-      (subject) =>
-        (showInactive || subject.isActive) &&
-        (!term || `${subject.name} ${subject.code}`.toLowerCase().includes(term)),
-    );
-  }, [subjectsQuery.data, search, showInactive]);
+    return (subjectsQuery.data ?? []).filter((subject) => showInactive || subject.isActive);
+  }, [subjectsQuery.data, showInactive]);
 
   if (subjectsQuery.isPending) return <Notice>Loading subjects…</Notice>;
   if (subjectsQuery.error) return <Notice tone="error">{subjectsQuery.error.message}</Notice>;
@@ -265,16 +259,6 @@ export function SubjectsWorkspace() {
     <div className="space-y-5">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-1 flex-wrap items-center gap-3">
-          <label className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name or code"
-              aria-label="Search subjects"
-              className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-            />
-          </label>
           <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="size-4 accent-primary" />
             Show inactive
@@ -352,7 +336,7 @@ export function SubjectsWorkspace() {
         columns={columns}
         getRowId={(subject) => subject.id}
         exportTitle="Subjects"
-        emptyTitle={search ? "No matching subjects" : "No subjects in the catalogue"}
+        emptyTitle="No subjects in the catalogue"
         emptyDescription={
           canManage
             ? "Add subjects, then assign them to classes and teachers."
