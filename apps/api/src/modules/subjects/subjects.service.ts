@@ -305,6 +305,7 @@ export class SubjectsService {
     const classSubjectByClass = new Map([...allOfferings, ...classSubjects].map((row) => [row.classId, row.id]));
 
     await this.prisma.client.$transaction(async (tx) => {
+      const timetableChanges: { classId: string; subjectStrandId: string; teacherId: string }[] = [];
       for (const strand of input.strands) {
         const values = {
           name: strand.name,
@@ -326,17 +327,11 @@ export class SubjectsService {
         if (assignments.length) {
           await tx.classSubjectStrandAssignment.createMany({ data: assignments });
         }
-        await this.syncTimetableTeachers(
-          tx,
-          schoolId,
-          id,
-          strand.assignments.map((row) => ({
-            classId: row.classId,
-            subjectStrandId: saved.id,
-            teacherId: row.teacherId,
-          })),
-        );
+        for (const { classId, teacherId } of strand.assignments) {
+          timetableChanges.push({ classId, subjectStrandId: saved.id, teacherId });
+        }
       }
+      await this.syncTimetableTeachers(tx, schoolId, id, timetableChanges);
     });
     return this.list(schoolId, true).then((all) => all.find((subject) => subject.id === id));
   }
@@ -397,44 +392,72 @@ export class SubjectsService {
     subjectId: string,
     changes: { classId: string; subjectStrandId: string | null; teacherId: string | null }[],
   ) {
-    for (const change of changes) {
-      const entries = (
-        await tx.timetableEntry.findMany({
-          where: {
-            schoolId,
-            subjectId,
-            classId: change.classId,
-            subjectStrandId: change.subjectStrandId,
-            type: "LESSON",
-          },
-          include: { timeSlot: true },
-        })
-      ).filter((entry) => entry.teacherId !== change.teacherId);
-      if (!entries.length) continue;
+    if (!changes.length) return;
+    const assignments = new Map(
+      changes.map(({ classId, subjectStrandId, teacherId }) => [`${classId}|${subjectStrandId ?? ""}`, teacherId]),
+    );
+    const lessons = await tx.timetableEntry.findMany({
+      where: {
+        schoolId,
+        subjectId,
+        type: "LESSON",
+        classId: { in: [...new Set(changes.map(({ classId }) => classId))] },
+      },
+      include: { timeSlot: true, class: { select: { name: true } } },
+    });
+    const lessonsByTeacher = new Map<string | null, typeof lessons>();
+    const movingIds: string[] = [];
+    for (const lesson of lessons) {
+      const teacherId = assignments.get(`${lesson.classId}|${lesson.subjectStrandId ?? ""}`);
+      if (teacherId === undefined || teacherId === lesson.teacherId) continue;
+      const group = lessonsByTeacher.get(teacherId) ?? [];
+      group.push(lesson);
+      lessonsByTeacher.set(teacherId, group);
+      movingIds.push(lesson.id);
+    }
+    if (!movingIds.length) return;
 
-      if (change.teacherId) {
-        const moving = new Set(entries.map((entry) => entry.id));
-        const booked = await tx.timetableEntry.findMany({
-          where: { schoolId, teacherId: change.teacherId, id: { notIn: [...moving] } },
-          include: { timeSlot: true, class: { select: { name: true } } },
-        });
-        for (const entry of entries) {
-          const clash = booked.find(
-            (other) =>
-              other.academicYearId === entry.academicYearId &&
-              other.timeSlot.dayOfWeek === entry.timeSlot.dayOfWeek &&
-              periodsOverlap(other.timeSlot, entry.timeSlot),
-          );
+    const teacherIds = [...lessonsByTeacher.keys()].filter((id) => id !== null);
+    if (teacherIds.length) {
+      // Ignore old bookings for lessons moving in this batch, then check their new bookings together.
+      const booked = await tx.timetableEntry.findMany({
+        where: {
+          schoolId,
+          teacherId: { in: teacherIds },
+          academicYearId: { in: [...new Set(lessons.map(({ academicYearId }) => academicYearId))] },
+          id: { notIn: movingIds },
+        },
+        include: { timeSlot: true, class: { select: { name: true } } },
+      });
+      const bookingsBySlot = new Map<string, typeof booked>();
+      const slotKey = (teacherId: string, entry: (typeof booked)[number]) =>
+        `${teacherId}|${entry.academicYearId}|${entry.timeSlot.dayOfWeek}`;
+      for (const entry of booked) {
+        const key = slotKey(entry.teacherId!, entry);
+        const bookings = bookingsBySlot.get(key) ?? [];
+        bookings.push(entry);
+        bookingsBySlot.set(key, bookings);
+      }
+      for (const teacherId of teacherIds) {
+        for (const entry of lessonsByTeacher.get(teacherId) ?? []) {
+          const key = slotKey(teacherId, entry);
+          const bookings = bookingsBySlot.get(key) ?? [];
+          const clash = bookings.find((other) => periodsOverlap(other.timeSlot, entry.timeSlot));
           if (clash) {
             throw new ConflictException(
               `That teacher already teaches ${clash.class?.name ?? "another class"} on the timetable at the same time as this subject's lessons. Resolve the clash first.`,
             );
           }
+          bookings.push(entry);
+          bookingsBySlot.set(key, bookings);
         }
       }
+    }
+
+    for (const [teacherId, entries] of lessonsByTeacher) {
       await tx.timetableEntry.updateMany({
-        where: { id: { in: entries.map((entry) => entry.id) } },
-        data: { teacherId: change.teacherId },
+        where: { schoolId, id: { in: entries.map(({ id }) => id) } },
+        data: { teacherId },
       });
     }
   }
