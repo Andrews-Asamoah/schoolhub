@@ -158,7 +158,14 @@ describe.skipIf(!enabled)('bank reconciliation workflow (PostgreSQL)',{timeout:6
    const journals=await tx.financeJournalEntry.findMany({where:{schoolId},select:{id:true}});
    await tx.financeJournalLine.deleteMany({where:{entryId:{in:journals.map(x=>x.id)}}});
    await tx.financeJournalEntry.deleteMany({where:{schoolId}});
-   await tx.transaction.deleteMany({where:{schoolId}});await tx.chartAccount.deleteMany({where:{schoolId}});
+   // Replica mode disables foreign-key cascades, so remove dependent fixtures explicitly.
+   await tx.payment.deleteMany({ where: { schoolId } });
+   await tx.expense.deleteMany({ where: { schoolId } });
+   await tx.student.deleteMany({ where: { schoolId } });
+   await tx.userProfile.deleteMany({ where: { userId: studentUser } });
+   await tx.financeApprovalSetting.deleteMany({ where: { schoolId } });
+   await tx.transaction.deleteMany({ where: { schoolId } });
+   await tx.chartAccount.deleteMany({ where: { schoolId } });
    await tx.school.deleteMany({where:{id:schoolId}});await tx.organization.deleteMany({where:{id:run}});await tx.user.deleteMany({where:{id:{in:[maker,reviewer,studentUser]}}});
   });await db.$disconnect();
  });
