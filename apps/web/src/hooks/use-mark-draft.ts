@@ -1,3 +1,4 @@
+import { localPreferences } from "@/lib/browser-storage";
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { useSession } from "@/lib/auth-client";
@@ -18,7 +19,7 @@ export async function confirmLeavingDrafts(): Promise<boolean> {
 export function useMarkDraft<T>(sheetKey: string, valid: (value: unknown) => value is T) {
   const { data: session } = useSession();
   const key = "schoolhub-draft:" + JSON.stringify([session?.user.id, session?.session.activeOrganizationId,
-    window.localStorage.getItem("schoolhub-active-role"), sheetKey]);
+    localPreferences.getItem("schoolhub-active-role"), sheetKey]);
   const load = (): Record<string, T> => {
     try {
       const raw = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at?: number; value?: Record<string, unknown> } | null;

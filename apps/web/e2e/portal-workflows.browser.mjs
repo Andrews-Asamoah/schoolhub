@@ -30,6 +30,12 @@ try{for(const role of ['teacher','headteacher','admin','student','guardian'])for
   if(path.includes('/schools/public/')||path.endsWith('/schools/current'))return route.fulfill({json:school});
   if(path.endsWith('/attendance/excuse-requests'))return route.fulfill({json:{items:[],total:0,page:1,totalPages:0}});
   if(path.endsWith('/students/my-wards'))return route.fulfill({json:wards});
+  if(path.endsWith('/assessments/report-cards/guardian'))return route.fulfill({json:wards.map((ward,index)=>({
+   id:'report-'+index,studentId:ward.id,student:{admissionNumber:null,profile:ward.profile},data:{},publishedAt:now,
+   set:{name:'Term report',academicYear:{name:index===0?'2026/2027':'2025/2026'},term:{name:'Term '+(index+1)},
+    template:{name:'Standard',layout:null},school:{...school,primaryColor:'#4f46e5',secondaryColor:'#ffffff'}},
+  }))});
+
   if(path.endsWith('/students/me'))return route.fulfill({json:wards[0]});
   if(path.endsWith('/dashboard/work-queue'))return route.fulfill({json:{role,generatedAt:now,term:{id:'term',name:'Term 1'},items:[{id:'work',title:role==='headteacher'?'Awaiting headteacher review':role==='admin'?'Missing active guardian links':'Your pending tasks',detail:'Scoped live work',page:role==='student'?'assignments':'assessments',count:3}],lessons:role==='teacher'?[{id:'lesson',day:'MONDAY',start:'08:00',end:'09:00',className:'P5',subject:'Science'}]:[],upcoming:role==='student'?[{id:'task',title:'Science homework',dueAt:now,status:'TO_DO'}]:[]}});
   if(path.endsWith('/dashboard/attendance/today'))return route.fulfill({json:{date:now.slice(0,10),state:'outside-term'}});
@@ -60,7 +66,20 @@ try{for(const role of ['teacher','headteacher','admin','student','guardian'])for
   await page.getByRole('combobox',{name:'Child',exact:true}).click();await page.getByRole('option',{name:'Kofi Mensah',exact:true}).click();
   await page.goto(base+'/guardian-timetable');await page.getByRole('combobox',{name:'Child',exact:true}).filter({hasText:'Kofi Mensah'}).waitFor();
   await page.goto(base+'/guardian-fees');await page.getByRole('combobox',{name:'Child',exact:true}).filter({hasText:'Kofi Mensah'}).waitFor();
-  await page.goto(base+'/guardian-reports');await page.getByLabel('Report child',{exact:true}).selectOption('ward-1');assert.equal(await page.getByLabel('Report child',{exact:true}).inputValue(),'ward-1');
+  await page.goto(base+'/guardian-reports');
+  const child=page.getByLabel('Report child',{exact:true});
+  const year=page.getByLabel('Report academic year',{exact:true});
+  const term=page.getByLabel('Report term',{exact:true});
+  assert.equal(await child.inputValue(),'ward-1');
+  await year.selectOption('2025/2026');
+  await term.selectOption('Term 2');
+  await child.selectOption('ward-0');
+  assert.equal(await year.inputValue(),'');
+  assert.equal(await term.inputValue(),'');
+  await page.getByRole('combobox',{name:'Select ward report'}).filter({hasText:'Ama Mensah'}).waitFor();
+  await child.selectOption('ward-1');
+  assert.equal(await year.inputValue(),'');
+  assert.equal(await term.inputValue(),'');
   assert.equal(calls.includes('/api/dashboard/analytics'),false);
  }else{
   const title={teacher:'Your teaching week',headteacher:'Academic leadership inbox',admin:'School data-quality checks',student:'Your upcoming work'}[role];

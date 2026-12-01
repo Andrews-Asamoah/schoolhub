@@ -1,3 +1,4 @@
+import { localPreferences } from "@/lib/browser-storage";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useMarkDraft } from "@/hooks/use-mark-draft";
@@ -256,7 +257,7 @@ export function AssessmentEntryWorkspace({
   });
   const [applyNow, setApplyNow] = useState(false);
   // The server enforces this; the active role only decides whether the option is offered.
-  const canApplyNow = typeof window !== "undefined" && ["owner", "admin"].includes(window.localStorage.getItem("schoolhub-active-role") ?? "");
+  const canApplyNow = typeof window !== "undefined" && ["owner", "admin"].includes(localPreferences.getItem("schoolhub-active-role") ?? "");
   const requestCorrection = useMutation({
     mutationFn: () =>
       apiFetch<{ id: string; applied: boolean; publishedReports: { id: string; name: string }[] }>("/assessments/corrections", {

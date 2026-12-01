@@ -27,5 +27,7 @@ export function setSchoolUserSupportAccess(value: SchoolUserSupportAccessContext
 }
 
 export function clearSchoolUserSupportAccess() {
-  if (typeof window !== "undefined") window.sessionStorage.removeItem(SCHOOL_USER_SUPPORT_ACCESS_KEY);
+  if (typeof window === "undefined") return;
+  try { window.sessionStorage.removeItem(SCHOOL_USER_SUPPORT_ACCESS_KEY); }
+  catch { /* Support context is unavailable when browser storage is denied. */ }
 }
