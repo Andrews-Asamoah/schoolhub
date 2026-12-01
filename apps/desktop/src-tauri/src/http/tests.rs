@@ -116,7 +116,32 @@ async fn native_challenge_cookie_bearer_custody_and_logout() {
             let received = read_request(&mut socket).await;
             assert!(received.contains(path), "{received}");
             assert!(received.contains(required), "{received}");
-            assert!(!received.to_ascii_lowercase().contains("origin:"));
+            let request_headers = received
+                .split("\r\n\r\n")
+                .next()
+                .unwrap()
+                .lines()
+                .skip(1)
+                .filter_map(|line| line.split_once(':'));
+            assert!(!request_headers
+                .clone()
+                .any(|(name, _)| name.eq_ignore_ascii_case("origin")));
+
+            let expected_native_origin = match path {
+                "/api/auth/sign-in/email"
+                | "/api/auth/two-factor/verify-totp"
+                | "/api/auth/sign-out" => Some("schoolhub://"),
+                _ => None,
+            };
+            let native_origin = request_headers
+                .filter(|(name, _)| name.eq_ignore_ascii_case("expo-origin"))
+                .map(|(_, value)| value.trim())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                native_origin,
+                expected_native_origin.into_iter().collect::<Vec<_>>(),
+                "{path}"
+            );
             if path == "/api/auth/get-session" && body == "null" {
                 assert!(!received.contains("synthetic-bearer"));
                 assert!(!received.contains("challenge=synthetic"));
