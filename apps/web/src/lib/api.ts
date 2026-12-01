@@ -1,3 +1,4 @@
+import { localPreferences, sessionPreferences } from "@/lib/browser-storage";
 import { platform } from "@schoolhub/platform";
 import { requestContextVersion, assertRequestContext } from "./request-context";
 import { getTenantSubdomain as getClientSubdomain } from "./tenant-subdomain";
@@ -78,10 +79,10 @@ function buildHeaders(path: string, initial?: HeadersInit): Headers {
     headers.set("x-platform-support-access", supportAccess.id);
   }
 
-  const activeRole = window.localStorage.getItem(ROLE_KEY);
+  const activeRole = localPreferences.getItem(ROLE_KEY);
   if (activeRole) headers.set("x-school-role", activeRole);
   if (activeRole === "accountant") {
-    const period = window.sessionStorage.getItem(ACCOUNTANT_PERIOD_KEY);
+    const period = sessionPreferences.getItem(ACCOUNTANT_PERIOD_KEY);
     if (period) {
       try {
         const parsed = JSON.parse(period) as { academicYearId?: unknown; termId?: unknown };
@@ -90,7 +91,7 @@ function buildHeaders(path: string, initial?: HeadersInit): Headers {
           headers.set("x-academic-term-id", parsed.termId);
         }
       } catch {
-        window.sessionStorage.removeItem(ACCOUNTANT_PERIOD_KEY);
+        sessionPreferences.removeItem(ACCOUNTANT_PERIOD_KEY);
       }
     }
   }
@@ -232,7 +233,7 @@ export async function downloadAcademicReport(path: string, filename: string): Pr
   if (school) headers.set("x-school-subdomain", school);
   addSupportAccessHeader(headers);
   const role = typeof window !== "undefined" ?
-    window.localStorage.getItem("schoolhub-active-role") : null;
+    localPreferences.getItem("schoolhub-active-role") : null;
   if (role) headers.set("x-school-role", role);
   const result = await platform.fetch(`${API_BASE}${path}`,{
     method:"GET",credentials:"include",headers,cache:"no-store",
@@ -262,7 +263,7 @@ export async function downloadPrivateExcel(path:string,filename:string):Promise<
   if(school)headers.set("x-school-subdomain",school);
   addSupportAccessHeader(headers);
   if(typeof window!=="undefined"){
-    const role=window.localStorage.getItem("schoolhub-active-role");
+    const role=localPreferences.getItem("schoolhub-active-role");
     if(role)headers.set("x-school-role",role);
   }
   const response=await platform.fetch(`${API_BASE}${path}`,{

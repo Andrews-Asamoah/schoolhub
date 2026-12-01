@@ -33,5 +33,7 @@ export function setPlatformSupportAccess(value: PlatformSupportAccessContext) {
 }
 
 export function clearPlatformSupportAccess() {
-  if (typeof window !== "undefined") window.sessionStorage.removeItem(PLATFORM_SUPPORT_ACCESS_KEY);
+  if (typeof window === "undefined") return;
+  try { window.sessionStorage.removeItem(PLATFORM_SUPPORT_ACCESS_KEY); }
+  catch { /* Support context is unavailable when browser storage is denied. */ }
 }

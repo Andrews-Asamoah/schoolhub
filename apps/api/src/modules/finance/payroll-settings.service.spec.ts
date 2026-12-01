@@ -42,6 +42,22 @@ describe("PayrollSettingsService", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("rejects nonexistent dates and out-of-range percentages before writing payroll settings", async () => {
+    const create = vi.fn();
+    const service = new PayrollSettingsService({ client: {
+      payrollTaxSchedule: { create },
+      payrollContributionScheme: { create },
+    } } as never);
+    await expect(service.createTaxScheduleDraft("s", { ...input, effectiveFrom: "2027-02-29" })).rejects.toThrow(/valid effective date/);
+    await expect(service.createTaxScheduleDraft("s", { ...input, nonResidentRate: "100.001" })).rejects.toThrow(/between 0 and 100/);
+    await expect(service.createSchemeDraft("s", {
+      key: "SSNIT_TIER1", label: "Tier 1", base: "BASIC", employeeRate: "5.5", employerRate: "999", memoRate: "0",
+      employeeShareTaxDeductible: true, effectiveFrom: "2028-02-29", sourceNote: "Approved source",
+    })).rejects.toThrow(/Employer contribution rate/);
+    await expect(service.setEndDate("s", "tax", "t1", "2027-04-31")).rejects.toThrow(/valid effective date/);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("activates only this school's own documented draft, recording the approver", async () => {
     const updateMany = vi.fn(async () => ({ count: 1 }));
     const findUniqueOrThrow = vi.fn(async () => ({ id: "t1" }));

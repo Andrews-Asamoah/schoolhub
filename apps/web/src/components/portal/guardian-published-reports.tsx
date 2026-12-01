@@ -19,15 +19,25 @@ type Report = {
   set: { name: string; academicYear: { name: string }; term: { name: string }; template: { name: string; layout: ReportDocLayout | null }; school: { name: string; code: string; email: string | null; phone: string | null; address: string | null; logo: string | null; motto: string | null; website: string | null; primaryColor: string; secondaryColor: string } };
 };
 
-export function GuardianPublishedReports({wards=[]}:{wards?:{id:string;profile:{firstName:string;otherNames?:string|null;lastName:string}}[]}) {
-  const [selectedId, setSelectedId] = useState("");
-  const [downloadError,setDownloadError]=useState<string | null>(null);
+type Ward = { id: string; profile: { firstName: string; otherNames?: string | null; lastName: string } };
+
+export function GuardianPublishedReports({ wards = [] }: { wards?: Ward[] }) {
   const reports = useQuery({ queryKey: ["assessments", "report-cards", "guardian"], queryFn: () => apiFetch<Report[]>("/assessments/report-cards/guardian"), retry: false });
   const allRows = reports.data ?? [];
   const [wardId,selectWard]=useGuardianWard(wards.length?wards:allRows.map(row=>({id:row.studentId})));
+  if (reports.isPending) return <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading published ward reports…</div>;
+  if (reports.isError) return <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">Unable to load published reports: {reports.error.message}</div>;
+  return <WardReports key={wardId} wardId={wardId} selectWard={selectWard} wards={wards} reports={allRows} />;
+}
+
+function WardReports({ wardId, selectWard, wards, reports }: {
+  wardId: string; selectWard: (id: string) => void; wards: Ward[]; reports: Report[];
+}) {
+  const [selectedId, setSelectedId] = useState("");
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [year,setYear]=useState("");
   const [term,setTerm]=useState("");
-  const wardRows=allRows.filter(row=>!wardId||row.studentId===wardId);
+  const wardRows=reports.filter(row => row.studentId === wardId);
   const years=[...new Set(wardRows.map(row=>row.set.academicYear.name))].sort().reverse();
   const terms=[...new Set(wardRows.filter(row=>!year||row.set.academicYear.name===year).map(row=>row.set.term.name))];
   const rows=wardRows.filter(row=>(!year||row.set.academicYear.name===year)&&(!term||row.set.term.name===term));
@@ -36,16 +46,15 @@ export function GuardianPublishedReports({wards=[]}:{wards?:{id:string;profile:{
   const layout = selected?.set.template.layout;
   const accent = layout?.accentColor ?? selected?.set.school.primaryColor ?? "#4f46e5";
   const accentForeground = accessibleAccentForeground(accent);
-  if (reports.isPending) return <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading published ward reports…</div>;
-  if (reports.isError) return <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">Unable to load published reports: {reports.error.message}</div>;
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
     <div className="grid gap-3 sm:grid-cols-3 print:hidden">
-      {wards.length>0&&<label className="text-xs font-semibold">Child<select aria-label="Report child" value={wardId} onChange={event=>{selectWard(event.target.value);setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2">{wards.map(ward=><option key={ward.id} value={ward.id}>{formatPersonName(ward.profile)}</option>)}</select></label>}
+      {wards.length>0&&<label className="text-xs font-semibold">Child<select aria-label="Report child" value={wardId} onChange={event => selectWard(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background p-2">{wards.map(ward=><option key={ward.id} value={ward.id}>{formatPersonName(ward.profile)}</option>)}</select></label>}
       <label className="text-xs font-semibold">Academic year<select aria-label="Report academic year" value={year} onChange={event=>{setYear(event.target.value);setTerm("");setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published years</option>{years.map(name=><option key={name}>{name}</option>)}</select></label>
       <label className="text-xs font-semibold">Term<select aria-label="Report term" value={term} onChange={event=>{setTerm(event.target.value);setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published terms</option>{terms.map(name=><option key={name}>{name}</option>)}</select></label>
     </div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between print:hidden"><div><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary"><FileText className="size-4" />Family portal</div><h2 className="flex items-center gap-2 text-xl font-black tracking-tight">Published report cards</h2><p className="mt-1 text-sm text-muted-foreground">Reports released by your school for linked wards.</p></div>{rows.length > 0 && <div className="flex flex-col gap-2 sm:flex-row"><Select value={selected?.id ?? rows[0]?.id ?? "__none__"} onValueChange={setSelectedId}><SelectTrigger aria-label="Select ward report" className="h-10 min-w-0 sm:max-w-72"><SelectValue placeholder="Choose a report" /></SelectTrigger><SelectContent>{rows.map((row) => <SelectItem key={row.id} value={row.id}>{formatPersonName(row.student.profile)} · {row.set.term.name}</SelectItem>)}</SelectContent></Select><button type="button" onClick={() => {
   if (!selected) return;
+  setDownloadError(null);
   if (selected.pdfAvailable) void downloadAcademicReport(
     `/assessments/report-cards/guardian/${encodeURIComponent(selected.id)}/pdf`,
     `ward-academic-report-${selected.id}.pdf`).catch(e=>setDownloadError(e instanceof Error?e.message:"Download failed"));

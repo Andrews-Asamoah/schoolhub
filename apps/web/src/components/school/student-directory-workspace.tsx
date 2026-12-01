@@ -1,3 +1,4 @@
+import { sessionPreferences } from "@/lib/browser-storage";
 import { toast } from "@/components/ui/toaster";
 import { PersonPhotoPicker, uploadPersonPhoto } from "./person-photo-picker";
 import { StudentProfileModal } from "@/components/school/student-profile-panel";
@@ -181,7 +182,7 @@ export function StudentDirectoryWorkspace() {
   const periodKey =
     typeof window === "undefined"
       ? ""
-      : (window.sessionStorage.getItem("schoolhub-accountant-academic-view") ??
+      : (sessionPreferences.getItem("schoolhub-accountant-academic-view") ??
         "");
   const classesQuery = useQuery({
     queryKey: ["academics", "classes"],

@@ -15,7 +15,28 @@ export type ContributionSchemeDraftInput = {
   effectiveFrom: string; effectiveTo?: string | null; sourceNote: string;
 };
 
-const date = (value: string) => new Date(`${value}T00:00:00.000Z`);
+function date(value: string) {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestException("Enter a valid effective date in YYYY-MM-DD format.");
+  }
+  return parsed;
+}
+
+function percentage(value: string, label: string) {
+  if (!/^\d{1,3}(?:\.\d{1,3})?$/.test(value) || Number(value) > 100) {
+    throw new BadRequestException(`${label} must be a percentage between 0 and 100 with up to three decimal places.`);
+  }
+  return new Prisma.Decimal(value);
+}
+
+function effectiveDates(effectiveFrom: string, effectiveTo?: string | null) {
+  const from = date(effectiveFrom);
+  const to = effectiveTo == null ? null : date(effectiveTo);
+  if (to && to < from) throw new BadRequestException("The end date cannot be before the effective start date.");
+  return { effectiveFrom: from, effectiveTo: to };
+}
+
 const isExclusionViolation = (error: unknown) =>
   /exclusion constraint|23P01|no_overlap/i.test(JSON.stringify({ m: (error as { message?: string } | null)?.message, c: (error as { code?: string } | null)?.code, d: (error as { cause?: unknown } | null)?.cause }));
 
@@ -99,12 +120,11 @@ export class PayrollSettingsService {
 
   async createTaxScheduleDraft(schoolId: string, input: TaxScheduleDraftInput) {
     const bands = assertValidTaxBands(input.bands.map((b, i) => ({ position: i, width: b.width === null ? null : new Prisma.Decimal(b.width), rate: new Prisma.Decimal(b.rate) })));
-    this.assertDates(input.effectiveFrom, input.effectiveTo);
+    const dates = effectiveDates(input.effectiveFrom, input.effectiveTo);
     return this.prisma.client.payrollTaxSchedule.create({
       data: {
-        schoolId, name: input.name, effectiveFrom: date(input.effectiveFrom),
-        effectiveTo: input.effectiveTo ? date(input.effectiveTo) : null,
-        nonResidentRate: new Prisma.Decimal(input.nonResidentRate), status: "DRAFT", sourceNote: input.sourceNote,
+        schoolId, name: input.name, ...dates,
+        nonResidentRate: percentage(input.nonResidentRate, "Non-resident PAYE rate"), status: "DRAFT", sourceNote: input.sourceNote,
         bands: { create: bands.map(b => ({ position: b.position, width: b.width, rate: b.rate })) },
       },
       include: { bands: { orderBy: { position: "asc" } } },
@@ -112,17 +132,17 @@ export class PayrollSettingsService {
   }
 
   async createSchemeDraft(schoolId: string, input: ContributionSchemeDraftInput) {
-    this.assertDates(input.effectiveFrom, input.effectiveTo);
+    const dates = effectiveDates(input.effectiveFrom, input.effectiveTo);
     const min = input.insurableMin ? new Prisma.Decimal(input.insurableMin) : null;
     const max = input.insurableMax ? new Prisma.Decimal(input.insurableMax) : null;
     if (min && max && min.gt(max)) throw new BadRequestException("The insurable minimum cannot exceed the maximum.");
     return this.prisma.client.payrollContributionScheme.create({
       data: {
         schoolId, key: input.key, label: input.label, trustee: input.trustee ?? null, base: input.base,
-        employeeRate: new Prisma.Decimal(input.employeeRate), employerRate: new Prisma.Decimal(input.employerRate),
-        memoRate: new Prisma.Decimal(input.memoRate), insurableMin: min, insurableMax: max,
+        employeeRate: percentage(input.employeeRate, "Employee contribution rate"), employerRate: percentage(input.employerRate, "Employer contribution rate"),
+        memoRate: percentage(input.memoRate, "Memo allocation rate"), insurableMin: min, insurableMax: max,
         employeeShareTaxDeductible: input.employeeShareTaxDeductible,
-        effectiveFrom: date(input.effectiveFrom), effectiveTo: input.effectiveTo ? date(input.effectiveTo) : null,
+        ...dates,
         status: "DRAFT", sourceNote: input.sourceNote,
       },
     });
@@ -178,9 +198,5 @@ export class PayrollSettingsService {
     return kind === "tax"
       ? db.payrollTaxSchedule.findUniqueOrThrow({ where: { id }, include: { bands: { orderBy: { position: "asc" } } } })
       : db.payrollContributionScheme.findUniqueOrThrow({ where: { id } });
-  }
-
-  private assertDates(from: string, to?: string | null) {
-    if (to && date(to) < date(from)) throw new BadRequestException("The end date cannot be before the effective start date.");
   }
 }
