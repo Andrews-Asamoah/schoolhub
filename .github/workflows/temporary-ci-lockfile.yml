@@ -29,5 +29,6 @@ jobs:
             'ws@>=8.0.0 <8.23.0': 8.23.0
           YAML
           pnpm install --lockfile-only --ignore-scripts
-          git diff --unified=2 -- pnpm-workspace.yaml pnpm-lock.yaml | gzip -c | base64 -w 180 | sed 's/^/LOCK_PATCH:/'
+          git diff --no-color --unified=2 -- pnpm-workspace.yaml pnpm-lock.yaml | sed 's/^/LOCK_PATCH:/'
+          git hash-object pnpm-workspace.yaml pnpm-lock.yaml
           pnpm audit --prod --audit-level high
