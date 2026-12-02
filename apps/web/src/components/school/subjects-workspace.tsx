@@ -181,7 +181,7 @@ export function SubjectsWorkspace() {
         </span>
       ),
     },
-    { id: "periods", header: "Periods / week", cell: (subject) => subject.periodsPerWeek },
+    { id: "periods", header: "Periods / week", cell: (subject) => subject.periodsPerWeek, value: (subject) => subject.periodsPerWeek },
     {
       id: "classes",
       header: "Classes",

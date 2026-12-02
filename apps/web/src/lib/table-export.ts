@@ -30,7 +30,7 @@ export function nodeToText(node: ReactNode): string {
 }
 const SAFE_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/;
 const MONEY_HEADER = /(amount|money|gross|net|balance|paid|billed|collected|salary|tax|ssnit|deduction|cost|price|fee|outstanding|discount|revenue|expense|total due|receivable)/i;
-const DATE_HEADER = /(^date$|date|issued|due|period|created|updated|when|timestamp|paid at)/i;
+const DATE_HEADER = /\b(?:date|issued|due|created|updated|when|timestamp)\b|paid at/i;
 function escapeCellText(value: string | number | Date | null | undefined): string {
   if (value == null) return "";
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
