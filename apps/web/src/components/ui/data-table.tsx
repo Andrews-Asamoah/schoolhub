@@ -279,7 +279,7 @@ export function DataTable<T extends RowData>({
             {canExport && selectedCount > 0 && (
               <span className="text-[11px] text-muted-foreground" role="status">{selectedCount} selected</span>
             )}
-            <Menu label="Columns" icon={<SlidersHorizontal className="size-3.5" />}>
+            <DropdownMenu label="Columns" icon={<SlidersHorizontal className="size-3.5" />}>
               {table
                 .getAllLeafColumns()
                 .filter((column) => column.getCanHide())
@@ -294,7 +294,7 @@ export function DataTable<T extends RowData>({
                     {String(column.columnDef.header)}
                   </label>
                 ))}
-            </Menu>
+            </DropdownMenu>
             {canExport && (
               <TableExportMenu
                 build={buildExport}
@@ -426,18 +426,18 @@ export function TableExportMenu({ build, note, officialPdf, onPrint, triggerClas
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Menu label={pending ? "Preparing…" : "Export"}
+      <DropdownMenu label={pending ? "Preparing…" : "Export"}
         icon={pending ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
         triggerClassName={triggerClassName} openUp={openUp} busy={pending}>
-        <MenuButton icon={<FileText className="size-3.5" />} onClick={() => void download(officialPdf ?? (() => exportPdf(build())))}>
+        <DropdownMenuItem icon={<FileText className="size-3.5" />} onClick={() => void download(officialPdf ?? (() => exportPdf(build())))}>
           {officialPdf ? "Download official PDF" : "Export PDF"}
-        </MenuButton>
-        <MenuButton icon={<Printer className="size-3.5" />} onClick={onPrint ?? (() => printTable(build()))}>
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<Printer className="size-3.5" />} onClick={onPrint ?? (() => printTable(build()))}>
           {onPrint ? "Print / Save PDF" : "Print"}
-        </MenuButton>
-        <MenuButton icon={<FileSpreadsheet className="size-3.5" />} onClick={() => void download(() => exportXlsx(build()))}>Export Excel</MenuButton>
+        </DropdownMenuItem>
+        <DropdownMenuItem icon={<FileSpreadsheet className="size-3.5" />} onClick={() => void download(() => exportXlsx(build()))}>Export Excel</DropdownMenuItem>
         {note && <p className="border-t border-border px-2 pb-1 pt-2 text-[10px] text-muted-foreground">{note}</p>}
-      </Menu>
+      </DropdownMenu>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>
   );
@@ -482,12 +482,18 @@ function PagerButton({ label, disabled, onClick, children }: { label: string; di
   );
 }
 
-function Menu({ label, icon, children, triggerClassName, openUp = false, busy = false }: {
-  label: string; icon: ReactNode; children: ReactNode; triggerClassName?: string; openUp?: boolean; busy?: boolean;
+export function DropdownMenu({ label, icon, children, triggerClassName, openUp = false, busy = false, iconOnly = false }: {
+  label: string; icon: ReactNode; children: ReactNode; triggerClassName?: string; openUp?: boolean; busy?: boolean; iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [opensAbove, setOpensAbove] = useState(openUp);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    requestAnimationFrame(() => menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus());
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent | KeyboardEvent) => {
@@ -518,13 +524,32 @@ function Menu({ label, icon, children, triggerClassName, openUp = false, busy = 
         aria-busy={busy || undefined}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        aria-label={iconOnly ? label : undefined}
+        onClick={() => {
+          if (!open) {
+            const rect = triggerRef.current?.getBoundingClientRect();
+            setOpensAbove(openUp || Boolean(rect && rect.bottom + 180 > window.innerHeight));
+          }
+          setOpen((value) => !value);
+        }}
         className={triggerClassName ?? "inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"}
       >
-        {icon} {label}
+        {icon} {iconOnly ? <span className="sr-only">{label}</span> : label}
       </button>
       {open && (
-        <div role="menu" className={cn("absolute right-0 z-20 min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg", openUp ? "bottom-full mb-1" : "mt-1")} onClick={(event) => {
+        <div ref={menuRef} role="menu" aria-label={label} className={cn("absolute right-0 z-30 max-h-72 min-w-48 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg", opensAbove ? "bottom-full mb-1" : "mt-1")} onKeyDown={(event) => {
+          const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? []);
+          if (!items.length) return;
+          const index = items.indexOf(document.activeElement as HTMLElement);
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const delta = event.key === "ArrowDown" ? 1 : -1;
+            items[(index + delta + items.length) % items.length]?.focus();
+          } else if (event.key === "Home" || event.key === "End") {
+            event.preventDefault();
+            items[event.key === "Home" ? 0 : items.length - 1]?.focus();
+          }
+        }} onClick={(event) => {
           if ((event.target as HTMLElement).closest("[data-menu-close]")) setOpen(false);
         }}>
           {children}
@@ -534,10 +559,8 @@ function Menu({ label, icon, children, triggerClassName, openUp = false, busy = 
   );
 }
 
-function MenuButton({ icon, onClick, children }: { icon: ReactNode; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" role="menuitem" data-menu-close onClick={onClick} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted">
-      {icon} {children}
-    </button>
-  );
+export function DropdownMenuItem({ icon, onClick, children, danger = false, disabled = false }: { icon?: ReactNode; onClick: () => void; children: ReactNode; danger?: boolean; disabled?: boolean }) {
+  return <button type="button" role="menuitem" tabIndex={-1} data-menu-close disabled={disabled} onClick={onClick} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs disabled:cursor-not-allowed disabled:opacity-50", danger ? "text-destructive hover:bg-destructive/10" : "text-popover-foreground hover:bg-muted")}>
+    {icon}{children}
+  </button>;
 }

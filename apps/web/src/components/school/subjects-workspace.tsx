@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Plus } from "lucide-react";
+import { BookOpen, CircleAlert, GraduationCap, MoreVertical, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   saveSubjectSchema,
@@ -19,6 +19,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { DropdownMenu, DropdownMenuItem } from "@/components/ui/data-table";
 
 interface SubjectRow {
   id: string;
@@ -57,7 +58,7 @@ type Panel =
   | null;
 
 const linkButton =
-  "rounded-md px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 const primary =
   "inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60";
 const outline =
@@ -226,29 +227,55 @@ export function SubjectsWorkspace() {
       ? [
           {
             id: "actions",
-            header: "",
+            header: "Actions",
             className: "text-right",
             cell: (subject: SubjectRow) => (
-              <span className="inline-flex flex-wrap justify-end gap-0.5">
-                <button type="button" className={linkButton} onClick={() => openPanel({ type: "form", subject })}>Edit</button>
-                <button type="button" className={linkButton} onClick={() => openPanel({ type: "classes", subject })}>Classes</button>
-                <button type="button" className={linkButton} onClick={() => openPanel({ type: "teachers", subject })}>Teachers</button>
-                <button type="button" className={linkButton} onClick={() => openPanel({ type: "strands", subject })}>Teaching areas{subject.strands.length ? ` (${subject.strands.filter((strand) => strand.isActive).length})` : ""}</button>
-                <button type="button" className={linkButton} disabled={statusMutation.isPending} onClick={() => statusMutation.mutate(subject)}>
-                  {subject.isActive ? "Deactivate" : "Activate"}
+              <div className="inline-flex items-center justify-end gap-1.5">
+                <button type="button" className={linkButton} onClick={() => openPanel({ type: "classes", subject })}>
+                  <BookOpen className="size-3.5" />Classes
                 </button>
-                <button
-                  type="button"
-                  className="rounded-md px-2 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                  disabled={deleteMutation.isPending}
-                  onClick={() => {
-                    void confirmAction({ title: "Delete subject?", description: `Delete ${subject.name}? This cannot be undone.`, confirmLabel: "Delete", danger: true })
-                      .then((ok) => { if (ok) deleteMutation.mutate(subject); });
-                  }}
+                <DropdownMenu
+                  label="Assignments"
+                  icon={<Users className="size-3.5" />}
+                  triggerClassName="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Delete
-                </button>
-              </span>
+                  <DropdownMenuItem icon={<GraduationCap className="size-3.5" />} onClick={() => openPanel({ type: "teachers", subject })}>
+                    Teachers
+                  </DropdownMenuItem>
+                  <DropdownMenuItem icon={<BookOpen className="size-3.5" />} onClick={() => openPanel({ type: "strands", subject })}>
+                    Teaching areas{subject.strands.length ? ` (${subject.strands.filter((strand) => strand.isActive).length})` : ""}
+                  </DropdownMenuItem>
+                </DropdownMenu>
+                <DropdownMenu
+                  label={`More actions for ${subject.name}`}
+                  icon={<MoreVertical className="size-4" />}
+                  iconOnly
+                  triggerClassName="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <DropdownMenuItem icon={<Pencil className="size-3.5" />} onClick={() => openPanel({ type: "form", subject })}>
+                    Edit subject
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    icon={<Power className="size-3.5" />}
+                    disabled={statusMutation.isPending}
+                    onClick={() => statusMutation.mutate(subject)}
+                  >
+                    {subject.isActive ? "Deactivate" : "Activate"}
+                  </DropdownMenuItem>
+                  <div className="my-1 border-t border-border" />
+                  <DropdownMenuItem
+                    icon={<Trash2 className="size-3.5" />}
+                    danger
+                    disabled={deleteMutation.isPending}
+                    onClick={() => {
+                      void confirmAction({ title: "Delete subject?", description: `Delete ${subject.name}? This cannot be undone.`, confirmLabel: "Delete", danger: true })
+                        .then((ok) => { if (ok) deleteMutation.mutate(subject); });
+                    }}
+                  >
+                    Delete subject
+                  </DropdownMenuItem>
+                </DropdownMenu>
+              </div>
             ),
           } satisfies WorkspaceColumn<SubjectRow>,
         ]
