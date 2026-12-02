@@ -143,7 +143,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
       {summary && data?.template && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat title="Completion" value={`${summary.percent}%`} detail={`${summary.sheets} sheets · ${data.term.name}`} />
+            <Stat title="Completion" value={`${summary.percent}%`} detail={`${summary.sheets} class/area sheets · ${data.term.name}`} />
             <Stat title="Submitted" value={summary.submitted} tone="success" />
             <Stat title="Ready to submit" value={summary.complete} tone="warning" />
             <Stat title="In progress" value={summary.inProgress} />
@@ -152,7 +152,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
           </div>
           {summary.unassigned > 0 && (
             <p className="flex items-center gap-2 rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
-              <ShieldAlert className="size-4" /> {summary.unassigned} class and subject pair{summary.unassigned === 1 ? " has" : "s have"} no teacher assigned, so nobody can enter those marks. Assign a teacher under Subjects.
+              <ShieldAlert className="size-4" /> {summary.unassigned} class and subject/area assignment{summary.unassigned === 1 ? " has" : "s have"} no teacher assigned, so nobody can enter those marks. Assign a teacher under Subjects.
             </p>
           )}
         </>
@@ -175,7 +175,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
             <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
               <Table scroll={false} className="w-full text-left text-xs">
                 <TableHeader className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground/70">
-                  <TableRow><TableHead>Teacher</TableHead><TableHead>Sheets</TableHead><TableHead>Submitted</TableHead><TableHead>Overdue</TableHead><TableHead className="min-w-48">Pupils done</TableHead></TableRow>
+                  <TableRow><TableHead>Teacher</TableHead><TableHead className="min-w-56">Subject / teaching area</TableHead><TableHead>Sheets</TableHead><TableHead>Submitted</TableHead><TableHead>Overdue</TableHead><TableHead className="min-w-48">Pupils done</TableHead></TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-border/60">
                   {data.teachers.map((row) => (
@@ -183,6 +183,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
                       <TableHead scope="row" className="text-left">
                         {row.teacherId ? <button type="button" className="hover:underline" onClick={() => { setTeacherId(row.teacherId!); setTab("sheets"); }}>{row.name}</button> : row.name}
                       </TableHead>
+                      <TableCell>{row.subjectAreas.length ? row.subjectAreas.join(", ") : <span className="text-muted-foreground">—</span>}</TableCell>
                       <TableCell className="tabular-nums">{row.sheets}</TableCell>
                       <TableCell className="tabular-nums">{row.submitted}</TableCell>
                       <TableCell className={cn("tabular-nums", row.overdue > 0 && "font-semibold text-destructive")}>{row.overdue}</TableCell>
@@ -230,13 +231,13 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
     <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
       <Table scroll={false} className="w-full text-left text-xs">
         <TableHeader className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground/70">
-          <TableRow><TableHead>Class</TableHead><TableHead>Subject</TableHead><TableHead>Teacher</TableHead><TableHead className="min-w-48">Progress</TableHead><TableHead>Status</TableHead><TableHead>Deadline</TableHead><TableHead className="print:hidden"><span className="sr-only">Actions</span></TableHead></TableRow>
+          <TableRow><TableHead>Class</TableHead><TableHead>Subject / teaching area</TableHead><TableHead>Teacher</TableHead><TableHead className="min-w-48">Progress</TableHead><TableHead>Status</TableHead><TableHead>Deadline</TableHead><TableHead className="print:hidden"><span className="sr-only">Actions</span></TableHead></TableRow>
         </TableHeader>
         <TableBody className="divide-y divide-border/60">
           {sheets.map((sheet) => (
-            <TableRow key={`${sheet.classId}|${sheet.subjectId}`}>
+            <TableRow key={`${sheet.classId}|${sheet.subjectId}|${sheet.subjectStrandId ?? "subject"}`}>
               <TableHead scope="row" className="text-left">{sheet.className}</TableHead>
-              <TableCell>{sheet.subjectName}</TableCell>
+              <TableCell>{sheet.subjectName}{(sheet.subjectStrandCode || sheet.subjectStrandName) && <span className="font-medium text-muted-foreground"> ({sheet.subjectStrandCode || sheet.subjectStrandName})</span>}</TableCell>
               <TableCell>{sheet.teachers.length ? sheet.teachers.map((teacher) => teacher.name).join(", ") : <span className="text-warning">Not assigned</span>}</TableCell>
               <TableCell>
                 {sheet.total === 0 ? <span className="text-muted-foreground">No pupils</span> : <Progress percent={sheet.percent} label={`${sheet.done}/${sheet.total}${sheet.excused ? ` · ${sheet.excused} excused` : ""}`} />}
@@ -249,7 +250,7 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
               <TableCell className="print:hidden">
                 <div className="flex justify-end gap-1.5">
                   {sheet.status === "SUBMITTED" ? (
-                    <button type="button" onClick={() => onReopen(sheet)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 font-semibold hover:bg-muted"><Unlock className="size-3.5" /> Reopen</button>
+                    <button type="button" onClick={() => onReopen(sheet)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 font-semibold hover:bg-muted"><Unlock className="size-3.5" /> {sheet.subjectStrandId ? "Reopen subject" : "Reopen"}</button>
                   ) : sheet.total > 0 && (
                     <button type="button" onClick={() => onExtend(sheet)} className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 font-semibold hover:bg-muted">Extend</button>
                   )}
@@ -265,14 +266,14 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
 
 function ExtendModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSheet; templateId: string; onClose: () => void; onDone: () => void }) {
   const [deadline, setDeadline] = useState("");
-  const [teacherId, setTeacherId] = useState(ALL);
+  const [teacherId, setTeacherId] = useState(sheet.subjectStrandId ? sheet.teachers[0]?.id ?? ALL : ALL);
   const [reason, setReason] = useState("");
   const save = useMutation({
     mutationFn: () => post("/assessments/tracking/extend", { templateId, classId: sheet.classId, teacherId: teacherId === ALL ? null : teacherId, deadline, reason: reason || undefined }),
     onSuccess: onDone,
   });
   return (
-    <FormModal title="Extend deadline" description={`${sheet.subjectName} · ${sheet.className}. The current deadline is ${formatDate(sheet.deadline)}.`} onClose={onClose}
+    <FormModal title="Extend deadline" description={`${sheet.subjectName}${sheet.subjectStrandCode || sheet.subjectStrandName ? ` (${sheet.subjectStrandCode || sheet.subjectStrandName})` : ""} · ${sheet.className}. The current deadline is ${formatDate(sheet.deadline)}.`} onClose={onClose}
       onSubmit={() => save.mutate()} submitLabel="Extend" submitting={save.isPending} submitDisabled={!deadline} error={save.error?.message ?? null} size="md">
       <div className="grid gap-4">
         <FormField label="New deadline" htmlFor="ext-date"><DatePicker buttonClassName="w-full" value={deadline} onChange={setDeadline} /></FormField>
@@ -299,7 +300,7 @@ function ReopenModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSh
     onSuccess: onDone,
   });
   return (
-    <FormModal title="Reopen submitted marks" description={`${sheet.subjectName} · ${sheet.className}. The teacher will be able to edit the marks again; set a new deadline if the old one has passed.`} onClose={onClose}
+    <FormModal title="Reopen submitted marks" description={`${sheet.subjectName}${sheet.subjectStrandCode || sheet.subjectStrandName ? ` (${sheet.subjectStrandCode || sheet.subjectStrandName})` : ""} · ${sheet.className}. Reopening affects the parent subject sheet and all its teaching areas; the teacher can edit marks again.`} onClose={onClose}
       onSubmit={() => save.mutate()} submitLabel="Reopen" submitting={save.isPending} submitDisabled={reason.trim().length < 10} error={save.error?.message ?? null} size="md">
       <FormField label="Reason" htmlFor="reopen-reason" hint="At least 10 characters. This is recorded in the audit trail."><FormTextarea id="reopen-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></FormField>
     </FormModal>
@@ -346,7 +347,7 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
         <article key={row.id} className="rounded-2xl border border-border/80 bg-card">
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 p-4">
             <div>
-              <h3 className="text-sm font-bold">{row.subjectName} · {row.className}</h3>
+              <h3 className="text-sm font-bold">{row.subjectName}{row.subjectAreas.length ? ` (${row.subjectAreas.join(", ")})` : ""} · {row.className}</h3>
               <p className="text-xs text-muted-foreground">{row.templateName} · requested by {row.requester.name} on {formatDate(row.requestedAt)}</p>
             </div>
             <Badge variant={CORRECTION_VARIANT[row.status]}>{row.status.charAt(0) + row.status.slice(1).toLowerCase()}</Badge>
@@ -381,7 +382,7 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
         </article>
       ))}
       <ConfirmDialog open={!!approving} title="Approve this correction?" loading={decide.isPending} confirmLabel="Approve and apply"
-        description={`This updates ${approving?.items.length ?? 0} mark${approving?.items.length === 1 ? "" : "s"} for ${approving?.subjectName ?? ""} in ${approving?.className ?? ""} and recalculates totals, grades and positions. The change is recorded in the audit trail.`}
+        description={`This updates ${approving?.items.length ?? 0} mark${approving?.items.length === 1 ? "" : "s"} for ${approving?.subjectName ?? ""}${approving?.subjectAreas.length ? ` (${approving.subjectAreas.join(", ")})` : ""} in ${approving?.className ?? ""} and recalculates totals, grades and positions. The change is recorded in the audit trail.`}
         onConfirm={() => approving && decide.mutate({ id: approving.id, decision: "APPROVE" })} onCancel={() => setApproving(null)} />
       {rejecting && <RejectModal row={rejecting} submitting={decide.isPending} onClose={() => setRejecting(null)} onReject={(reason) => decide.mutate({ id: rejecting.id, decision: "REJECT", reason })} />}
     </section>
@@ -391,7 +392,7 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
 function RejectModal({ row, submitting, onClose, onReject }: { row: CorrectionRow; submitting: boolean; onClose: () => void; onReject: (reason: string) => void }) {
   const [reason, setReason] = useState("");
   return (
-    <FormModal title="Reject correction" description={`${row.subjectName} · ${row.className}. ${row.requester.name} will see your reason.`} onClose={onClose}
+    <FormModal title="Reject correction" description={`${row.subjectName}${row.subjectAreas.length ? ` (${row.subjectAreas.join(", ")})` : ""} · ${row.className}. ${row.requester.name} will see your reason.`} onClose={onClose}
       onSubmit={() => onReject(reason)} submitLabel="Reject" submitting={submitting} submitDisabled={reason.trim().length < 10} size="md">
       <FormField label="Reason" htmlFor="reject-reason" hint="At least 10 characters."><FormTextarea id="reject-reason" rows={3} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} /></FormField>
     </FormModal>

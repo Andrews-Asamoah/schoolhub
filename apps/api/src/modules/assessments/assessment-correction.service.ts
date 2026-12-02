@@ -183,7 +183,7 @@ export class AssessmentCorrectionService {
       }),
       db.assessmentComponent.findMany({
         where: { id: { in: uniq(rows.flatMap((row) => row.items.map((item) => item.componentId))) } },
-        select: { id: true, name: true, maxMarks: true },
+        select: { id: true, name: true, maxMarks: true, subjectStrand: { select: { name: true, code: true } } },
       }),
       db.class.findMany({ where: { schoolId, id: { in: uniq(rows.map((row) => row.classId)) } }, select: { id: true, name: true } }),
       db.subject.findMany({ where: { schoolId, id: { in: uniq(rows.map((row) => row.subjectId)) } }, select: { id: true, name: true } }),
@@ -211,6 +211,10 @@ export class AssessmentCorrectionService {
       classId: row.classId,
       className: className.get(row.classId) ?? "Class",
       subjectName: subjectName.get(row.subjectId) ?? "Subject",
+      subjectAreas: [...new Set(row.items.flatMap((item) => {
+        const area = componentById.get(item.componentId)?.subjectStrand;
+        return area ? [area.code ?? area.name] : [];
+      }))],
       items: row.items.map((item) => {
         const student = studentById.get(item.studentId);
         const component = componentById.get(item.componentId);

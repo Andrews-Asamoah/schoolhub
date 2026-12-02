@@ -9,8 +9,8 @@ describe("archiveQueryString", () => {
   });
 
   it("sends each filter under the name the API expects", () => {
-    const params = new URLSearchParams(archiveQueryString({ page: 3, q: "ama", yearId: "y1", termId: "t2", classId: "c9" }));
-    expect(Object.fromEntries(params)).toEqual({ page: "3", pageSize: "25", q: "ama", academicYearId: "y1", termId: "t2", classId: "c9" });
+    const params = new URLSearchParams(archiveQueryString({ page: 3, q: "ama", yearId: "y1", termId: "t2", classId: "c9", departmentId: "d2" }));
+    expect(Object.fromEntries(params)).toEqual({ page: "3", pageSize: "25", q: "ama", academicYearId: "y1", termId: "t2", classId: "c9", departmentId: "d2" });
   });
 
   it("trims the search and leaves out a blank one", () => {

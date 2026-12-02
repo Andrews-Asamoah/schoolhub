@@ -274,7 +274,7 @@ export class ReportVersionService {
    * may open any pupil's report; a class teacher only their own class's. Signatories who have not
    * approved yet are shown with their uploaded signature and flagged as awaiting approval.
    */
-  private async loadPreview(schoolId: string, actor: { id: string; role: string }, versionId: string) {
+  private async loadPreview(schoolId: string, actor: { id: string; role: string }, versionId: string, archiveAuthorized = false) {
     const db = this.prisma.client;
     const version = await db.reportCardVersion.findFirst({
       where: { id: versionId, schoolId },
@@ -284,7 +284,7 @@ export class ReportVersionService {
       },
     });
     if (!version) throw new NotFoundException("Student report version not found.");
-    if (actor.role === "teacher") {
+    if (actor.role === "teacher" && !archiveAuthorized) {
       const assignments = await this.teacherScope.getAssignments(schoolId, actor.id);
       if (!assignments.classTeacherClassIds.includes(version.classId)) {
         throw new ForbiddenException("Only the class teacher or school management may open this report.");
@@ -312,6 +312,32 @@ export class ReportVersionService {
   /** Everything the report screen needs to draw one pupil's report, with signatures and photo. */
   async previewVersion(schoolId: string, actor: { id: string; role: string }, versionId: string) {
     const { version, snapshot, teacher, head } = await this.loadPreview(schoolId, actor, versionId);
+    const school = await this.prisma.client.school.findUnique({
+      where: { id: schoolId },
+      select: { name: true, code: true, logo: true, motto: true, address: true, phone: true, email: true, website: true, primaryColor: true },
+    });
+    return {
+      version: { id: version.id, version: version.version, stage: version.stage, publishedAt: version.publishedAt },
+      school,
+      set: { name: snapshot.set, academicYear: snapshot.year, term: snapshot.term, template: snapshot.template },
+      pupil: {
+        name: snapshot.student.name,
+        admissionNumber: snapshot.student.admissionNumber,
+        className: snapshot.report.student?.class?.name ?? null,
+        photo: version.student.profile?.user?.image ?? null,
+      },
+      report: { summary: snapshot.report.summary ?? null, attendance: snapshot.report.attendance ?? null, subjects: snapshot.report.subjects ?? [], remarks: snapshot.report.remarks ?? [] },
+      approval: {
+        teacher: { name: teacher.name, remark: version.teacherRemark, signature: teacher.signature, approved: !!version.teacherApprovedAt },
+        head: { name: head.name, remark: version.headRemark, signature: head.signature, approved: !!version.headApprovedAt },
+      },
+    };
+  }
+
+  /** Called only after ReportArchiveService has checked the actor's current class scope. */
+  async previewPublishedForArchive(schoolId: string, actor: { id: string; role: string }, versionId: string) {
+    const { version, snapshot, teacher, head } = await this.loadPreview(schoolId, actor, versionId, true);
+    if (version.stage !== "PUBLISHED" || !version.publishedAt) throw new NotFoundException("Published report not found.");
     const school = await this.prisma.client.school.findUnique({
       where: { id: schoolId },
       select: { name: true, code: true, logo: true, motto: true, address: true, phone: true, email: true, website: true, primaryColor: true },

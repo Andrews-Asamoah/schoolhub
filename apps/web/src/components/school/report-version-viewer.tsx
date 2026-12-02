@@ -14,8 +14,9 @@ interface ReportVersionPreview {
     summary: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number } | null;
     attendance: { present: number; total: number; rate: number | null } | null;
     subjects: ReportDocSubject[];
+    remarks: { type: string; content: string; teacher: string }[];
   };
-  approval: ReportDocApproval;
+  approval: ReportDocApproval | null;
 }
 
 /**
@@ -24,22 +25,29 @@ interface ReportVersionPreview {
  * approved yet still shows their uploaded signature, marked "Awaiting approval", so management
  * and the class teacher can check and print the report before it goes out.
  */
-export function ReportVersionViewer({ versionId, onClose }: { versionId: string; onClose: () => void }) {
+export function ReportVersionViewer({ versionId, archiveReportId, onClose }: { versionId?: string; archiveReportId?: string; onClose: () => void }) {
+  const targetId = archiveReportId ?? versionId!;
+  const archiveMode = !!archiveReportId;
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const query = useQuery({
-    queryKey: ["assessments", "report-version-preview", versionId],
-    queryFn: () => apiFetch<ReportVersionPreview>(`/assessments/report-cards/versions/${encodeURIComponent(versionId)}/preview`),
+    queryKey: ["assessments", "report-version-preview", archiveMode ? "archive" : "version", targetId],
+    queryFn: () => apiFetch<ReportVersionPreview>(archiveMode
+      ? `/assessments/report-cards/archive/${encodeURIComponent(targetId)}/preview`
+      : `/assessments/report-cards/versions/${encodeURIComponent(targetId)}/preview`),
     retry: false,
   });
   const preview = query.data;
-  const pending = !!preview && (!preview.approval.teacher.approved || !preview.approval.head.approved);
+  const pending = !!preview && !!preview.approval && (!preview.approval.teacher.approved || !preview.approval.head.approved);
 
   async function downloadPdf() {
     setDownloadError(null);
     setDownloading(true);
     try {
-      await downloadAcademicReport(`/assessments/report-cards/versions/${encodeURIComponent(versionId)}/pdf`, `academic-report-${versionId}.pdf`);
+      const path = archiveMode
+        ? `/assessments/report-cards/archive/${encodeURIComponent(targetId)}/pdf`
+        : `/assessments/report-cards/versions/${encodeURIComponent(targetId)}/pdf`;
+      await downloadAcademicReport(path, `academic-report-${targetId}.pdf`);
     } catch (error) {
       setDownloadError(error instanceof Error ? error.message : "Download failed");
     } finally {
@@ -57,7 +65,7 @@ export function ReportVersionViewer({ versionId, onClose }: { versionId: string;
       footer={
         <>
           <button type="button" onClick={onClose} className="h-9 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted">Close</button>
-          <button type="button" disabled={!preview || downloading} onClick={() => void downloadPdf()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted disabled:opacity-50">
+          <button type="button" disabled={!preview || preview.version.id === "legacy" || downloading} onClick={() => void downloadPdf()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted disabled:opacity-50" title={preview?.version.id === "legacy" ? "Use Print, then choose Save as PDF for this older report." : undefined}>
             {downloading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />} Download PDF
           </button>
           <button type="button" disabled={!preview} onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
@@ -85,7 +93,8 @@ export function ReportVersionViewer({ versionId, onClose }: { versionId: string;
             subjects={preview.report.subjects}
             approval={preview.approval}
             published={preview.version.publishedAt ? { publishedAt: preview.version.publishedAt } : null}
-            footer={<p>{pending ? `Preview of report version ${preview.version.version}. Not yet fully approved or published.` : `Report version ${preview.version.version}.`}</p>}
+            legacyRemarks={preview.report.remarks}
+            footer={<p>{preview.version.id === "legacy" ? "Archived report snapshot. Signatures were not stored for this report." : pending ? `Preview of report version ${preview.version.version}. Not yet fully approved or published.` : `Report version ${preview.version.version}.`}</p>}
           />
         </div>
       )}

@@ -15,6 +15,8 @@ export interface ArchiveQuery {
   termId?: string;
   /** The class the pupil was in when the report was issued. */
   classId?: string;
+  departmentId?: string;
+  classIds?: string[];
   /** Name or admission number; every word must match one of them. */
   q?: string;
 }
@@ -46,6 +48,7 @@ export function archiveWhere(schoolId: string, query: Partial<ArchiveQuery>, sco
       ...(scopeClassIds ? { enrollments: { some: { classId: { in: scopeClassIds }, status: "ACTIVE" as const } } } : {}),
     },
     ...(query.classId ? { data: { path: ["student", "class", "id"], equals: query.classId } } : {}),
+    ...(query.classIds ? { OR: query.classIds.map(id => ({ data: { path: ["student", "class", "id"], equals: id } })) } : {}),
   };
 }
 
@@ -76,7 +79,7 @@ export class ReportArchiveService {
       db.class.findMany({
         where: { schoolId, deletedAt: null },
         orderBy: [{ name: "asc" }],
-        select: { id: true, name: true, academicYear: { select: { name: true } } },
+        select: { id: true, name: true, academicYear: { select: { name: true } }, department: { select: { id: true, name: true } } },
       }),
     ]);
     const years = new Map<string, { id: string; name: string; startDate: Date; terms: Map<string, { id: string; name: string; termNumber: number }> }>();
@@ -89,7 +92,8 @@ export class ReportArchiveService {
       years: [...years.values()]
         .sort((a, b) => b.startDate.getTime() - a.startDate.getTime())
         .map(year => ({ id: year.id, name: year.name, terms: [...year.terms.values()].sort((a, b) => a.termNumber - b.termNumber).map(({ id, name }) => ({ id, name })) })),
-      classes: classes.map(c => ({ id: c.id, name: c.academicYear?.name ? `${c.name} (${c.academicYear.name})` : c.name })),
+      departments: [...new Map(classes.filter(c => c.department).map(c => [c.department!.id, c.department!])).values()].sort((a, b) => a.name.localeCompare(b.name)),
+      classes: classes.map(c => ({ id: c.id, name: c.academicYear?.name ? `${c.name} (${c.academicYear.name})` : c.name, departmentId: c.department?.id ?? null })),
     };
   }
 
@@ -99,7 +103,11 @@ export class ReportArchiveService {
     const scope = await this.scopeFor(schoolId, userId, role);
     if (scope && scope.length === 0) return { items: [], total: 0, page, pageSize };
     const db = this.prisma.client;
-    const where = archiveWhere(schoolId, query, scope);
+    const departmentClassIds = query.departmentId
+      ? (await db.class.findMany({ where: { schoolId, deletedAt: null, departmentId: query.departmentId }, select: { id: true } })).map(row => row.id)
+      : undefined;
+    if (departmentClassIds && departmentClassIds.length === 0) return { items: [], total: 0, page, pageSize };
+    const where = archiveWhere(schoolId, { ...query, ...(departmentClassIds ? { classIds: departmentClassIds } : {}) }, scope);
     const [total, rows] = await Promise.all([
       db.reportCard.count({ where }),
       db.reportCard.findMany({
@@ -138,6 +146,58 @@ export class ReportArchiveService {
           hasPdf: version !== null,
         };
       }),
+    };
+  }
+
+  /** Loads a report for the reusable on-screen report renderer, with the same scope as the archive. */
+  async preview(schoolId: string, actor: { id: string; role: string }, role: string, reportId: string) {
+    const scope = await this.scopeFor(schoolId, actor.id, role);
+    if (scope && scope.length === 0) throw new NotFoundException("Published report not found.");
+    const db = this.prisma.client;
+    const report = await db.reportCard.findFirst({
+      where: { id: reportId, ...archiveWhere(schoolId, {}, scope) },
+      select: {
+        id: true, setId: true, studentId: true, data: true, publishedAt: true,
+        student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } },
+        set: { select: {
+          name: true, academicYear: { select: { name: true } }, term: { select: { name: true } },
+          template: { select: { name: true, layout: true } },
+          school: { select: { name: true, code: true, logo: true, motto: true, address: true, phone: true, email: true, website: true, primaryColor: true } },
+        } },
+      },
+    });
+    if (!report) throw new NotFoundException("Published report not found.");
+    const version = await db.reportCardVersion.findFirst({
+      where: { schoolId, setId: report.setId, studentId: report.studentId, stage: "PUBLISHED", publishedAt: { not: null } },
+      orderBy: { version: "desc" }, select: { id: true },
+    });
+    const result = version
+      ? await this.versions.previewPublishedForArchive(schoolId, { ...actor, role }, version.id)
+      : this.legacyPreview(report);
+    await db.auditLog.create({ data: { schoolId, userId: actor.id, action: "REPORT_VIEWED",
+      entityType: "REPORT_CARD_VIEWED", entityId: report.id,
+      newValues: { audience: "staff", role, setId: report.setId, studentId: report.studentId, format: "screen-preview" } } });
+    return result;
+  }
+
+  private legacyPreview(report: {
+    publishedAt: Date | null; data: unknown;
+    student: { admissionNumber: string | null; profile: { firstName: string | null; otherNames: string | null; lastName: string | null; user: { image: string | null } | null } };
+    set: { name: string; academicYear: { name: string }; term: { name: string }; template: { name: string; layout: unknown }; school: { name: string; code: string; logo: string | null; motto: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; primaryColor: string | null } };
+  }) {
+    const data = report.data as { student?: { class?: { name?: string | null } | null }; summary?: unknown; attendance?: unknown; subjects?: unknown; remarks?: unknown } | null;
+    return {
+      version: { id: "legacy", version: 0, stage: "PUBLISHED", publishedAt: report.publishedAt },
+      school: report.set.school,
+      set: { name: report.set.name, academicYear: report.set.academicYear.name, term: report.set.term.name, template: report.set.template },
+      pupil: {
+        name: formatPersonName(report.student.profile),
+        admissionNumber: report.student.admissionNumber,
+        className: data?.student?.class?.name ?? null,
+        photo: report.student.profile.user?.image ?? null,
+      },
+      report: { summary: data?.summary ?? null, attendance: data?.attendance ?? null, subjects: data?.subjects ?? [], remarks: data?.remarks ?? [] },
+      approval: null,
     };
   }
 

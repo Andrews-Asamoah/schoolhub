@@ -7,6 +7,9 @@ export interface TrackingSheet {
   className: string;
   subjectId: string;
   subjectName: string;
+  subjectStrandId: string | null;
+  subjectStrandName: string | null;
+  subjectStrandCode: string | null;
   teachers: { id: string; name: string }[];
   teacherIds: string[];
   total: number;
@@ -25,6 +28,7 @@ export interface TrackingSheet {
 export interface TeacherRollup {
   teacherId: string | null;
   name: string;
+  subjectAreas: string[];
   sheets: number;
   submitted: number;
   overdue: number;
@@ -56,6 +60,7 @@ export interface CorrectionRow {
   classId: string;
   className: string;
   subjectName: string;
+  subjectAreas: string[];
   items: {
     studentName: string;
     admissionNumber: string | null;

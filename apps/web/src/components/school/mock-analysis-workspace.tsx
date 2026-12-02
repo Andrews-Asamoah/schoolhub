@@ -149,7 +149,20 @@ export function MockAnalysisWorkspace() {
       {analysis.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4"><p className="text-sm text-destructive">{analysis.error.message}</p><button type="button" onClick={() => void analysis.refetch()} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Retry analysis</button></div>}
       {data && !data.mocks.length && <div className="rounded-2xl border border-dashed border-border p-7 text-center"><p className="text-sm font-semibold">No mock results for this class</p><p className="mt-1 text-xs text-muted-foreground">Create a mock for {data.class.name} in {data.year.name}, then record marks to see the analysis.</p><Link to="/$page" params={{ page: "assessments" }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Open assessments</Link></div>}
 
-      {data && data.mocks.length > 0 && (
+      {data && data.mocks.length > 0 && data.subjects.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-border bg-card p-7 text-center">
+          <BarChart3 className="mx-auto mb-2 size-7 text-primary" />
+          <p className="text-sm font-semibold">No marks to analyse yet</p>
+          <p className="mx-auto mt-1 max-w-lg text-xs leading-5 text-muted-foreground">
+            {includeDrafts
+              ? "No marks have been recorded for these mocks yet. Enter marks under Assessments to build this analysis."
+              : "No submitted marks are available for these mocks. Turn on “Include marks not yet submitted” to review drafts, or enter and submit marks under Assessments."}
+          </p>
+          <Link to="/$page" params={{ page: "assessments" }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">Open assessments</Link>
+        </div>
+      )}
+
+      {data && data.mocks.length > 0 && data.subjects.length > 0 && (
         <>
           {data.subjectsLimited && <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">Showing only the subjects you teach in this class.</p>}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

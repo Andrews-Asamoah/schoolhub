@@ -62,7 +62,7 @@ export class AssessmentTrackingService {
       select: {
         id: true, name: true, category: true, sequence: true, deadline: true, isLocked: true, termNumber: true, classId: true, classLevel: true, subjectCode: true, departmentId: true,
         classes: { select: { classId: true } },
-        components: { select: { id: true, isRequired: true, subjectStrand: { select: { subjectId: true } } } },
+        components: { select: { id: true, isRequired: true, subjectStrandId: true, subjectStrand: { select: { id: true, name: true, code: true, subjectId: true } } } },
       },
       orderBy: [{ createdAt: "desc" }],
     }).then((rows) => [...rows].sort((a, b) => Number(a.category === "MOCK") - Number(b.category === "MOCK") || (a.category === "MOCK" ? (a.sequence ?? 0) - (b.sequence ?? 0) : 0)));
@@ -77,8 +77,8 @@ export class AssessmentTrackingService {
       select: {
         id: true, classId: true, subjectId: true, teacherId: true,
         class: { select: { id: true, name: true, level: true, departmentId: true } },
-        subject: { select: { id: true, name: true, code: true } },
-        strandAssignments: { select: { teacherId: true } },
+        subject: { select: { id: true, name: true, code: true, strands: { select: { id: true, name: true, teacherId: true } } } },
+        strandAssignments: { select: { subjectStrandId: true, teacherId: true } },
       },
     });
     const applicable = classSubjects.filter(
@@ -120,31 +120,84 @@ export class AssessmentTrackingService {
     ]);
 
     const rosterByClass = new Map<string, string[]>();
-    for (const row of enrollments) rosterByClass.set(row.classId, [...(rosterByClass.get(row.classId) ?? []), row.studentId]);
+    for (const row of enrollments) {
+      const roster = rosterByClass.get(row.classId);
+      if (roster) roster.push(row.studentId);
+      else rosterByClass.set(row.classId, [row.studentId]);
+    }
+    const extensionsByClass = new Map<string, typeof extensions>();
+    for (const extension of extensions) {
+      const rows = extensionsByClass.get(extension.classId);
+      if (rows) rows.push(extension);
+      else extensionsByClass.set(extension.classId, [extension]);
+    }
+    const componentsByArea = new Map<string, { id: string; isRequired: boolean }[]>();
+    const areaNames = new Map<string, string>();
+    const areaCodes = new Map<string, string | null>();
+    const componentArea = new Map<string, string>();
+    for (const component of selected.components) {
+      const areaId = component.subjectStrandId;
+      if (!areaId) continue;
+      componentsByArea.set(areaId, [...(componentsByArea.get(areaId) ?? []), { id: component.id, isRequired: component.isRequired }]);
+      componentArea.set(component.id, areaId);
+      areaNames.set(areaId, component.subjectStrand?.name ?? "Teaching area");
+      areaCodes.set(areaId, component.subjectStrand?.code ?? null);
+    }
     const progressBySubject = new Map<string, Map<string, { complete: boolean; hasMarks: boolean }>>();
+    const progressBySubjectArea = new Map<string, Map<string, { complete: boolean; hasMarks: boolean }>>();
     for (const row of scores) {
-      const bySubject = progressBySubject.get(row.subjectId) ?? new Map();
       const present = new Set(row.componentScores.map((cell) => cell.componentId));
-      bySubject.set(row.studentId, { complete: hasAllRequired(selected.components, present), hasMarks: present.size > 0 });
-      progressBySubject.set(row.subjectId, bySubject);
+      if (!componentsByArea.size) {
+        const bySubject = progressBySubject.get(row.subjectId) ?? new Map();
+        bySubject.set(row.studentId, { complete: hasAllRequired(selected.components, present), hasMarks: present.size > 0 });
+        progressBySubject.set(row.subjectId, bySubject);
+        continue;
+      }
+      const presentByArea = new Map<string, Set<string>>();
+      for (const componentId of present) {
+        const areaId = componentArea.get(componentId);
+        if (!areaId) continue;
+        const areaPresent = presentByArea.get(areaId) ?? new Set<string>();
+        areaPresent.add(componentId);
+        presentByArea.set(areaId, areaPresent);
+      }
+      for (const [areaId, components] of componentsByArea) {
+        const areaPresent = presentByArea.get(areaId) ?? new Set<string>();
+        const key = `${row.subjectId}|${areaId}`;
+        const byArea = progressBySubjectArea.get(key) ?? new Map();
+        byArea.set(row.studentId, { complete: hasAllRequired(components, areaPresent), hasMarks: areaPresent.size > 0 });
+        progressBySubjectArea.set(key, byArea);
+      }
     }
     const submissionBySheet = new Map(submissions.map((row) => [`${row.classId}|${row.subjectId}`, row]));
     const pendingBySheet = new Set(pending.map((row) => `${row.classId}|${row.subjectId}`));
 
     const now = new Date();
-    const sheets = applicable.map((link) => {
+    const areas = [...componentsByArea].map(([id]) => ({ id, name: areaNames.get(id) ?? "Teaching area", code: areaCodes.get(id) ?? null }));
+    const sheets = applicable.flatMap((link) => {
       const key = `${link.classId}|${link.subjectId}`;
       const submission = submissionBySheet.get(key) ?? null;
-      const teacherIds = [...new Set([link.teacherId, ...link.strandAssignments.map((item) => item.teacherId)].filter((id): id is string => !!id))];
-      const classExtensions = extensions.filter((item) => item.classId === link.classId);
-      const deadlines = (teacherIds.length ? teacherIds : [null]).map((id) => effectiveDeadline(selected.deadline, classExtensions, id));
-      const deadline = deadlines.reduce<Date | null>((latest, value) => (value && (!latest || value > latest) ? value : latest), null);
-      const stats = completion(rosterByClass.get(link.classId) ?? [], progressBySubject.get(link.subjectId) ?? new Map(), new Set(submission?.excusedStudentIds ?? []));
-      return {
+      const buildSheet = (area?: { id: string; name: string; code: string | null }) => {
+        const assignment = area ? link.strandAssignments.find((row) => row.subjectStrandId === area.id) : null;
+        const strand = area ? link.subject.strands.find((row) => row.id === area.id) : null;
+        const teacherIds = area
+          ? [assignment?.teacherId ?? strand?.teacherId].filter((id): id is string => Boolean(id))
+          : [...new Set([link.teacherId, ...link.strandAssignments.map((item) => item.teacherId)].filter((id): id is string => !!id))];
+        const classExtensions = extensionsByClass.get(link.classId) ?? [];
+        const deadlines = (teacherIds.length ? teacherIds : [null]).map((id) => effectiveDeadline(selected.deadline, classExtensions, id));
+        const deadline = deadlines.reduce<Date | null>((latest, value) => (value && (!latest || value > latest) ? value : latest), null);
+        const progress = area
+          ? progressBySubjectArea.get(`${link.subjectId}|${area.id}`) ?? new Map()
+          : progressBySubject.get(link.subjectId) ?? new Map();
+        const stats = completion(rosterByClass.get(link.classId) ?? [], progress, new Set(submission?.excusedStudentIds ?? []));
+        return {
         classId: link.classId,
         className: link.class.name,
         subjectId: link.subjectId,
         subjectName: link.subject.name,
+        subjectStrandId: area?.id ?? null,
+        subjectStrandName: area?.name ?? null,
+        subjectStrandCode: area?.code ?? null,
         teacherIds,
         ...stats,
         done: stats.complete + stats.excused,
@@ -153,14 +206,29 @@ export class AssessmentTrackingService {
         submittedAt: submission?.submittedAt ?? null,
         hasPendingCorrection: pendingBySheet.has(key),
       };
+      };
+      return areas.length ? areas.map((area) => buildSheet(area)) : [buildSheet()];
     });
 
     const teacherNames = await this.teacherNames([...new Set(sheets.flatMap((sheet) => sheet.teacherIds))]);
     const named = sheets
       .map((sheet) => ({ ...sheet, teachers: sheet.teacherIds.map((id) => ({ id, name: teacherNames.get(id) ?? "Unknown teacher" })) }))
-      .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subjectName.localeCompare(b.subjectName));
+      .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subjectName.localeCompare(b.subjectName) || (a.subjectStrandCode ?? a.subjectStrandName ?? "").localeCompare(b.subjectStrandCode ?? b.subjectStrandName ?? ""));
 
-    const rollup = rollupByTeacher(named).map((row) => ({ ...row, name: row.teacherId ? (teacherNames.get(row.teacherId) ?? "Unknown teacher") : "No teacher assigned" }));
+    const subjectAreasByTeacher = new Map<string, Set<string>>();
+    for (const sheet of named) {
+      if (!sheet.subjectStrandName) continue;
+      for (const teacherId of sheet.teacherIds) {
+        const labels = subjectAreasByTeacher.get(teacherId) ?? new Set<string>();
+        labels.add(`${sheet.subjectName} (${sheet.subjectStrandCode ?? sheet.subjectStrandName})`);
+        subjectAreasByTeacher.set(teacherId, labels);
+      }
+    }
+    const rollup = rollupByTeacher(named).map((row) => ({
+      ...row,
+      name: row.teacherId ? (teacherNames.get(row.teacherId) ?? "Unknown teacher") : "No teacher assigned",
+      subjectAreas: row.teacherId ? [...(subjectAreasByTeacher.get(row.teacherId) ?? [])].sort() : [],
+    }));
     const counts = (status: TrackingStatus) => named.filter((sheet) => sheet.status === status).length;
     const pupils = named.reduce((sum, sheet) => sum + sheet.total, 0);
     const done = named.reduce((sum, sheet) => sum + sheet.done, 0);
@@ -252,10 +320,14 @@ export class AssessmentTrackingService {
       select: { id: true },
     });
     if (!submission) throw new BadRequestException("These marks have not been submitted.");
+    const roster = await db.enrollment.findMany({
+      where: { schoolId, classId: input.classId, termId: term.id, status: "ACTIVE", student: { deletedAt: null } },
+      select: { studentId: true },
+    });
     await db.$transaction(async (tx) => {
       await tx.assessmentEntrySubmission.delete({ where: { id: submission.id } });
       await tx.assessmentScore.updateMany({
-        where: { templateId: input.templateId, subjectId: input.subjectId, termId: term.id, status: "SUBMITTED" },
+        where: { templateId: input.templateId, subjectId: input.subjectId, termId: term.id, studentId: { in: roster.map((row) => row.studentId) }, status: "SUBMITTED" },
         data: { status: "DRAFT" },
       });
       await tx.auditLog.create({
@@ -298,7 +370,7 @@ export class AssessmentTrackingService {
         return userId && !cooling.has(userId)
           ? [{
               schoolId, userId, type: "GENERAL" as const, title: REMINDER_TITLE, link: "/assessments",
-              message: `${count} class${count === 1 ? "" : "es"} still need marks for ${view.template!.name}. Please complete and submit them.`,
+              message: `${count} class/subject section${count === 1 ? "" : "s"} still need marks for ${view.template!.name}. Please complete and submit them.`,
             }]
           : [];
       });

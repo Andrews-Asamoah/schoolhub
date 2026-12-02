@@ -230,6 +230,7 @@ enum TranscriptRequestType {
 
 enum AuditAction {
   FILE_DOWNLOADED
+  REPORT_VIEWED
   CREATE
   UPDATE
   DELETE

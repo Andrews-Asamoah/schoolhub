@@ -23,6 +23,7 @@ const archiveQuerySchema = z.object({
   academicYearId: z.string().trim().min(1).max(64).optional(),
   termId: z.string().trim().min(1).max(64).optional(),
   classId: z.string().trim().min(1).max(64).optional(),
+  departmentId: z.string().trim().min(1).max(64).optional(),
   q: z.string().trim().max(100).optional(),
 });
 
@@ -152,6 +153,13 @@ export class ReportPublicationController {
   archiveList(@CurrentSchool() school: School, @CurrentUser() user: AuthenticatedUser, @CurrentSchoolRole() role: string,
     @Query(new ZodValidationPipe(archiveQuerySchema)) query: z.infer<typeof archiveQuerySchema>) {
     return this.archive.list(school.id, user.id, role, query);
+  }
+
+  @Get("archive/:reportId/preview")
+  @Roles("owner", "admin", "headteacher", "teacher")
+  archivePreview(@CurrentSchool() school: School, @CurrentUser() user: AuthenticatedUser, @CurrentSchoolRole() role: string,
+    @Param("reportId") reportId: string) {
+    return this.archive.preview(school.id, user, role, reportId);
   }
 
   @Get("archive/:reportId/pdf")

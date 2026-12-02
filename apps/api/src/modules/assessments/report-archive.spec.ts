@@ -166,12 +166,13 @@ describe("ReportArchiveService.filters", () => {
         { academicYear: { id: "y2", name: "2025/26", startDate: new Date("2025-09-01") }, term: { id: "t1", name: "Term 1", termNumber: 1 } },
         { academicYear: { id: "y2", name: "2025/26", startDate: new Date("2025-09-01") }, term: { id: "t1", name: "Term 1", termNumber: 1 } },
       ]) },
-      class: { findMany: vi.fn().mockResolvedValue([{ id: "c1", name: "JHS 1A", academicYear: { name: "2025/26" } }, { id: "c2", name: "Nursery", academicYear: null }]) },
+      class: { findMany: vi.fn().mockResolvedValue([{ id: "c1", name: "JHS 1A", academicYear: { name: "2025/26" }, department: { id: "d1", name: "JHS" } }, { id: "c2", name: "Nursery", academicYear: null, department: null }]) },
     } };
     const svc = new ReportArchiveService(prisma as never, {} as never, {} as never);
     const result = await svc.filters("school1");
     expect(result.years.map(y => y.name)).toEqual(["2025/26", "2024/25"]);
     expect(result.years[0]!.terms.map(t => t.name)).toEqual(["Term 1", "Term 3"]);
-    expect(result.classes).toEqual([{ id: "c1", name: "JHS 1A (2025/26)" }, { id: "c2", name: "Nursery" }]);
+    expect(result.departments).toEqual([{ id: "d1", name: "JHS" }]);
+    expect(result.classes).toEqual([{ id: "c1", name: "JHS 1A (2025/26)", departmentId: "d1" }, { id: "c2", name: "Nursery", departmentId: null }]);
   });
 });

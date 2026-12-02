@@ -37,15 +37,26 @@ export function trendFor(averages: number[]): { change: number | null; trend: Mo
  */
 export function buildMockAnalytics(mocks: MockInfo[], students: MockStudentInfo[], scores: MockScoreRow[]) {
   const mockIds = mocks.map((mock) => mock.id);
-  const byMock = new Map(mockIds.map((id) => [id, scores.filter((row) => row.templateId === id)]));
+  const byMock = new Map(mockIds.map((id) => [id, [] as MockScoreRow[]]));
+  const studentRowsByMock = new Map(mockIds.map((id) => [id, new Map<string, MockScoreRow[]>()]));
+  const subjectRowsByMock = new Map(mockIds.map((id) => [id, new Map<string, MockScoreRow[]>()]));
+  for (const row of scores) {
+    byMock.get(row.templateId)?.push(row);
+    const mockStudents = studentRowsByMock.get(row.templateId);
+    const rowsForStudent = mockStudents?.get(row.studentId);
+    if (rowsForStudent) rowsForStudent.push(row);
+    else mockStudents?.set(row.studentId, [row]);
+    const mockSubjects = subjectRowsByMock.get(row.templateId);
+    const rowsForSubject = mockSubjects?.get(row.subjectId);
+    if (rowsForSubject) rowsForSubject.push(row);
+    else mockSubjects?.set(row.subjectId, [row]);
+  }
 
   // Pupil average per mock, then class position among the pupils who sat it.
   const averageByStudentMock = new Map<string, number>();
   const positionByStudentMock = new Map<string, number>();
   for (const mockId of mockIds) {
-    const perStudent = new Map<string, number[]>();
-    for (const row of byMock.get(mockId)!) perStudent.set(row.studentId, [...(perStudent.get(row.studentId) ?? []), row.percentage]);
-    const rows = [...perStudent].map(([id, values]) => ({ id, percentage: mean(values) }));
+    const rows = [...studentRowsByMock.get(mockId)!].map(([id, values]) => ({ id, percentage: mean(values.map((row) => row.percentage)) }));
     rows.forEach((row) => averageByStudentMock.set(`${row.id}:${mockId}`, row.percentage!));
     for (const [id, position] of rankByPercentage(rows)) positionByStudentMock.set(`${id}:${mockId}`, position);
   }
@@ -67,7 +78,7 @@ export function buildMockAnalytics(mocks: MockInfo[], students: MockStudentInfo[
   const subjects = subjectIds.map(([subjectId, name]) => {
     let previous: number | null = null;
     const points = mockIds.map((mockId) => {
-      const rows = byMock.get(mockId)!.filter((row) => row.subjectId === subjectId);
+      const rows = subjectRowsByMock.get(mockId)!.get(subjectId) ?? [];
       const average = rows.length ? round1(mean(rows.map((row) => row.percentage))!) : null;
       const delta = average != null && previous != null ? round1(average - previous) : null;
       if (average != null) previous = average;
@@ -92,7 +103,7 @@ export function buildMockAnalytics(mocks: MockInfo[], students: MockStudentInfo[
         mockId,
         average: averageByStudentMock.has(key) ? round1(averageByStudentMock.get(key)!) : null,
         position: positionByStudentMock.get(key) ?? null,
-        subjects: byMock.get(mockId)!.filter((row) => row.studentId === student.id)
+        subjects: (studentRowsByMock.get(mockId)!.get(student.id) ?? [])
           .map((row) => ({ subjectId: row.subjectId, percentage: round1(row.percentage), grade: row.grade })),
       };
     });
