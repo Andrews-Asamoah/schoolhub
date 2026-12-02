@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CircleAlert, GraduationCap, MoreVertical, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
+import { CircleAlert, MoreVertical, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   saveSubjectSchema,
@@ -54,8 +54,7 @@ interface TeacherOption { id: string; firstName: string; lastName: string; isAct
 
 type Panel =
   | { type: "form"; subject?: SubjectRow }
-  | { type: "classes"; subject: SubjectRow }
-  | { type: "team"; subject: SubjectRow }
+  | { type: "assignments"; subject: SubjectRow }
   | null;
 
 const linkButton =
@@ -82,12 +81,12 @@ export function SubjectsWorkspace() {
   const classesQuery = useQuery({
     queryKey: ["academics", "classes"],
     queryFn: () => apiFetch<ClassOption[]>("/academics/classes"),
-    enabled: canManage && panel?.type === "classes",
+    enabled: canManage && panel?.type === "assignments",
   });
   const teachersQuery = useQuery({
     queryKey: ["academics", "teachers"],
     queryFn: () => apiFetch<TeacherOption[]>("/academics/teachers"),
-    enabled: canManage && (panel?.type === "classes" || panel?.type === "team"),
+    enabled: canManage && panel?.type === "assignments",
   });
 
   const refresh = async () => {
@@ -127,17 +126,11 @@ export function SubjectsWorkspace() {
     mutationFn: (subject: SubjectRow) => apiFetch(`/subjects/${subject.id}`, { method: "DELETE" }),
     onSuccess: refresh,
   });
-  const classesMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SetSubjectClassesInput }) =>
-      apiFetch(`/subjects/${id}/classes`, { method: "PUT", body: JSON.stringify(input) }),
-    onSuccess: async () => {
-      setPanel(null);
-      await refresh();
+  const assignmentsMutation = useMutation({
+    mutationFn: async ({ id, classes, team }: { id: string; classes: SetSubjectClassesInput; team: SetSubjectTeachingTeamInput }) => {
+      await apiFetch(`/subjects/${id}/classes`, { method: "PUT", body: JSON.stringify(classes) });
+      return apiFetch(`/subjects/${id}/teaching-team`, { method: "PUT", body: JSON.stringify(team) });
     },
-  });
-  const teamMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SetSubjectTeachingTeamInput }) =>
-      apiFetch(`/subjects/${id}/teaching-team`, { method: "PUT", body: JSON.stringify(input) }),
     onSuccess: async () => {
       setPanel(null);
       await refresh();
@@ -147,8 +140,7 @@ export function SubjectsWorkspace() {
   // Opening a panel starts clean: a failure from an earlier attempt must not greet the next one.
   function openPanel(next: Panel) {
     saveMutation.reset();
-    classesMutation.reset();
-    teamMutation.reset();
+    assignmentsMutation.reset();
     setPanel(next);
   }
 
@@ -223,18 +215,9 @@ export function SubjectsWorkspace() {
             className: "text-right",
             cell: (subject: SubjectRow) => (
               <div className="inline-flex items-center justify-end gap-1.5">
-                <button type="button" className={linkButton} onClick={() => openPanel({ type: "classes", subject })}>
-                  <BookOpen className="size-3.5" />Classes
+                <button type="button" className={linkButton} onClick={() => openPanel({ type: "assignments", subject })}>
+                  <Users className="size-3.5" />Assignments
                 </button>
-                <DropdownMenu
-                  label="Assignments"
-                  icon={<Users className="size-3.5" />}
-                  triggerClassName="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <DropdownMenuItem icon={<GraduationCap className="size-3.5" />} onClick={() => openPanel({ type: "team", subject })}>
-                    Teaching team{subject.strands.length ? ` · ${subject.strands.filter((strand) => strand.isActive).length} areas` : ""}
-                  </DropdownMenuItem>
-                </DropdownMenu>
                 <DropdownMenu
                   label={`More actions for ${subject.name}`}
                   icon={<MoreVertical className="size-4" />}
@@ -309,29 +292,17 @@ export function SubjectsWorkspace() {
           onSave={(input) => saveMutation.mutate({ id: panel.subject?.id, input })}
         />
       )}
-      {canManage && panel?.type === "classes" && (
-        <ClassAssignmentPanel
+      {canManage && panel?.type === "assignments" && (
+        <AssignmentsPanel
+          key={panel.subject.id}
           subject={panel.subject}
           classes={classesQuery.data ?? []}
           teachers={(teachersQuery.data ?? []).filter((teacher) => teacher.isActive)}
           loading={classesQuery.isPending || teachersQuery.isPending}
-          pending={classesMutation.isPending}
-          error={classesMutation.error?.message}
-          onManageTeachers={() => openPanel({ type: "team", subject: panel.subject })}
+          pending={assignmentsMutation.isPending}
+          error={assignmentsMutation.error?.message}
           onCancel={() => setPanel(null)}
-          onSave={(input) => classesMutation.mutate({ id: panel.subject.id, input })}
-        />
-      )}
-      {canManage && panel?.type === "team" && (
-        <TeachingTeamPanel
-          key={panel.subject.id}
-          subject={panel.subject}
-          teachers={(teachersQuery.data ?? []).filter((teacher) => teacher.isActive)}
-          loading={teachersQuery.isPending}
-          pending={teamMutation.isPending}
-          error={teamMutation.error?.message}
-          onCancel={() => setPanel(null)}
-          onSave={(input) => teamMutation.mutate({ id: panel.subject.id, input })}
+          onSave={(classes, team) => assignmentsMutation.mutate({ id: panel.subject.id, classes, team })}
         />
       )}
 
@@ -428,131 +399,6 @@ function SubjectForm({
   );
 }
 
-function ClassAssignmentPanel({
-  subject,
-  classes,
-  teachers,
-  loading,
-  pending,
-  error,
-  onSave,
-  onManageTeachers,
-  onCancel,
-}: {
-  subject: SubjectRow;
-  classes: ClassOption[];
-  teachers: TeacherOption[];
-  loading: boolean;
-  pending: boolean;
-  error?: string;
-  onSave: (input: SetSubjectClassesInput) => void;
-  onManageTeachers: () => void;
-  onCancel: () => void;
-}) {
-  // Only teachers assigned to this subject can be put in charge of it.
-  const assignedIds = new Set(subject.teachers.map((teacher) => teacher.id));
-  const subjectTeachers = teachers.filter((teacher) => assignedIds.has(teacher.id));
-  const [selected, setSelected] = useState(
-    () =>
-      new Map(
-        subject.classes.map((row) => [
-          row.classId,
-          { teacherId: row.teacherId ?? "", isCompulsory: row.isCompulsory },
-        ]),
-      ),
-  );
-
-  function toggle(classId: string, checked: boolean) {
-    setSelected((current) => {
-      const next = new Map(current);
-      if (checked) next.set(classId, { teacherId: "", isCompulsory: true });
-      else next.delete(classId);
-      return next;
-    });
-  }
-  function patch(classId: string, value: Partial<{ teacherId: string; isCompulsory: boolean }>) {
-    setSelected((current) => {
-      const existing = current.get(classId);
-      if (!existing) return current;
-      return new Map(current).set(classId, { ...existing, ...value });
-    });
-  }
-
-  function save() {
-    onSave({
-      assignments: [...selected].map(([classId, row]) => ({
-        classId,
-        teacherId: row.teacherId || null,
-        isCompulsory: row.isCompulsory,
-      })),
-    });
-  }
-
-  return (
-    <FormModal
-      title={`Classes studying ${subject.name}`}
-      description="Tick the classes that take this subject and optionally choose who teaches it in each. Only teachers assigned to this subject are listed."
-      size="3xl"
-      onClose={onCancel}
-      onSubmit={save}
-      submitLabel="Save assignments"
-      submitting={pending}
-      submitDisabled={loading}
-      error={error}
-    >
-      {!loading && subjectTeachers.length === 0 && (
-        <p className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
-          No teachers are assigned to {subject.name} yet.
-          <button type="button" className="font-semibold underline" onClick={onManageTeachers}>
-            Assign teachers to this subject
-          </button>
-        </p>
-      )}
-      {loading ? (
-        <p className="text-xs text-muted-foreground">Loading classes and teachers…</p>
-      ) : classes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Create classes first, then assign subjects to them.</p>
-      ) : (
-        <ul className="divide-y divide-border/60 rounded-xl border border-border">
-          {classes.map((schoolClass) => {
-            const row = selected.get(schoolClass.id);
-            return (
-              <li key={schoolClass.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-xs">
-                <label className="flex min-w-[160px] items-center gap-2 font-medium text-foreground">
-                  <input type="checkbox" className="size-4 accent-primary" checked={Boolean(row)} onChange={(e) => toggle(schoolClass.id, e.target.checked)} />
-                  {schoolClass.name}
-                </label>
-                {row && (
-                  <>
-                    <Select value={row.teacherId || "__none__"} onValueChange={(value) => patch(schoolClass.id, { teacherId: value === "__none__" ? "" : value })}>
-                      <SelectTrigger aria-label={`Teacher for ${schoolClass.name}`} className="h-8 min-w-40 rounded-lg border border-border bg-card px-2 text-xs"><SelectValue placeholder="No teacher yet" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">No teacher yet</SelectItem>
-                        {subjectTeachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>)}
-                        {/* Keep an older assignment visible so it is not silently dropped. */}
-                        {row.teacherId && !assignedIds.has(row.teacherId) && (
-                          <SelectItem value={row.teacherId}>
-                            {subject.classes.find((item) => item.classId === schoolClass.id)?.teacherName ?? "Current teacher"} (not assigned to this subject)
-                          </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                    <label className="flex items-center gap-1.5 text-muted-foreground">
-                      <input type="checkbox" className="size-3.5 accent-primary" checked={row.isCompulsory} onChange={(e) => patch(schoolClass.id, { isCompulsory: e.target.checked })} />
-                      Compulsory
-                    </label>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </FormModal>
-  );
-}
-
-
 interface StrandDraft {
   key: string;
   id?: string;
@@ -565,8 +411,9 @@ interface StrandDraft {
   assignments: Record<string, string>;
 }
 
-function TeachingTeamPanel({
+function AssignmentsPanel({
   subject,
+  classes,
   teachers,
   loading,
   pending,
@@ -575,11 +422,12 @@ function TeachingTeamPanel({
   onCancel,
 }: {
   subject: SubjectRow;
+  classes: ClassOption[];
   teachers: TeacherOption[];
   loading: boolean;
   pending: boolean;
   error?: string;
-  onSave: (input: SetSubjectTeachingTeamInput) => void;
+  onSave: (classes: SetSubjectClassesInput, team: SetSubjectTeachingTeamInput) => void;
   onCancel: () => void;
 }) {
   const [strands, setStrands] = useState<StrandDraft[]>(() => subject.strands.map((strand) => ({
@@ -598,6 +446,11 @@ function TeachingTeamPanel({
     ...subject.strands.flatMap((strand) => [strand.teacherId, ...strand.assignments.map((row) => row.teacherId)].filter((id): id is string => Boolean(id))),
   ]));
   const [problem, setProblem] = useState<string | null>(null);
+  const [selectedClasses, setSelectedClasses] = useState(() => new Map(subject.classes.map((row) => [row.classId, {
+    teacherId: row.teacherId ?? "", isCompulsory: row.isCompulsory,
+  }])));
+  const assignedIds = selectedTeacherIds;
+  const subjectTeachers = teachers.filter((teacher) => assignedIds.has(teacher.id));
 
   function update(key: string, change: Partial<StrandDraft>) {
     setStrands((current) => current.map((strand) => strand.key === key ? { ...strand, ...change } : strand));
@@ -626,7 +479,9 @@ function TeachingTeamPanel({
       return;
     }
     setProblem(null);
-    onSave({
+    onSave({ assignments: [...selectedClasses].map(([classId, row]) => ({
+      classId, teacherId: row.teacherId || null, isCompulsory: row.isCompulsory,
+    })) }, {
       teacherIds: [...selectedTeacherIds],
       strands: strands.map((strand, sortOrder) => ({
         ...(strand.id ? { id: strand.id } : {}),
@@ -644,12 +499,12 @@ function TeachingTeamPanel({
 
   return (
     <FormModal
-      title={`Teaching team for ${subject.name}`}
-      description={`Choose who is qualified to teach ${subject.code}, assign one teacher to each teaching area across all classes, and set each area's contribution to the single reportable subject.`}
+      title={`Assignments for ${subject.name}`}
+      description={`Choose the classes taking ${subject.code}, assign qualified teachers, and configure teaching areas and their contributions.`}
       size="4xl"
       onClose={onCancel}
       onSubmit={submit}
-      submitLabel="Save teaching team"
+      submitLabel="Save assignments"
       submitting={pending}
       submitDisabled={loading}
       error={problem ?? error}
@@ -657,7 +512,31 @@ function TeachingTeamPanel({
       {loading ? (
         <p className="text-xs text-muted-foreground">Loading classes and teachers…</p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <section className="space-y-2 rounded-xl border border-border p-3">
+            <h3 className="text-xs font-bold">Classes taking this subject</h3>
+            {classes.length ? <ul className="divide-y divide-border/60 rounded-lg border border-border">
+              {classes.map((schoolClass) => {
+                const row = selectedClasses.get(schoolClass.id);
+                return <li key={schoolClass.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
+                  <label className="flex min-w-36 items-center gap-2 font-medium"><input type="checkbox" className="size-4 accent-primary" checked={Boolean(row)} onChange={(event) => setSelectedClasses((current) => {
+                    const next = new Map(current);
+                    if (event.target.checked) next.set(schoolClass.id, { teacherId: "", isCompulsory: true }); else next.delete(schoolClass.id);
+                    return next;
+                  })} />{schoolClass.name}</label>
+                  {row && <>
+                    <Select value={row.teacherId || "__none__"} onValueChange={(value) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, teacherId: value === "__none__" ? "" : value }))}>
+                      <SelectTrigger aria-label={`Teacher for ${schoolClass.name}`} className="h-8 min-w-40 rounded-lg border border-border bg-card px-2 text-xs"><SelectValue placeholder="No teacher yet" /></SelectTrigger>
+                      <SelectContent><SelectItem value="__none__">No teacher yet</SelectItem>{subjectTeachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>)}
+                        {row.teacherId && !assignedIds.has(row.teacherId) && <SelectItem value={row.teacherId}>{subject.classes.find((item) => item.classId === schoolClass.id)?.teacherName ?? "Current teacher"} (not qualified)</SelectItem>}
+                      </SelectContent>
+                    </Select>
+                    <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" className="size-3.5 accent-primary" checked={row.isCompulsory} onChange={(event) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, isCompulsory: event.target.checked }))} />Compulsory</label>
+                  </>}
+                </li>;
+              })}
+            </ul> : <p className="text-xs text-muted-foreground">Create classes first, then assign this subject.</p>}
+          </section>
           {subject.strands.some((strand) => strand.assignments.length > 0) && <div className="rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
             <p>Older class-specific area assignments will be normalized to the selected area teachers when you save.</p>
             <ul className="mt-1 list-inside list-disc">{subject.strands.flatMap((strand) => strand.assignments.map((assignment) => <li key={`${strand.id}:${assignment.classId}`}>{strand.name} · {assignment.className}: {assignment.teacherName}</li>))}</ul>
