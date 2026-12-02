@@ -101,7 +101,8 @@ export function ClassesWorkspace({
 }: ClassesWorkspaceProps) {
   const queryClient = useQueryClient();
   const { activeRole } = useSchoolRole();
-  const canManage = ["owner", "admin", "headteacher"].includes(activeRole ?? "");
+  // Class structure and class-teacher assignments are owner/admin-only in the API.
+  const canManage = ["owner", "admin"].includes(activeRole ?? "");
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [showClassForm, setShowClassForm] = useState(false);
