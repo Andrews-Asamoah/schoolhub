@@ -235,7 +235,9 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
       !weekdays.length ||
       !reason.trim() ||
       reason.trim().length < 8 ||
+      overrides.length > 250 ||
       overrides.some((item) => !item.date || item.label.trim().length < 2) ||
+      overrides.some((item) => item.date < term!.startDate.slice(0, 10) || item.date > term!.endDate.slice(0, 10)) ||
       new Set(uniqueDates).size !== uniqueDates.length
     )
       return;
@@ -250,6 +252,9 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
   };
   const buttonClass =
     "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-40";
+  const enteredDates = overrides.map((item) => item.date).filter(Boolean);
+  const duplicateDates = new Set(enteredDates).size !== enteredDates.length;
+  const outsideTerm = Boolean(term && overrides.some((item) => item.date && (item.date < term.startDate.slice(0, 10) || item.date > term.endDate.slice(0, 10))));
   return (
     <>
       <AttendanceRolloutPolicy />
@@ -332,6 +337,8 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
                 <button
                   type="button"
                   className={buttonClass}
+                  disabled={overrides.length >= 250}
+                  title={overrides.length >= 250 ? "A term can have at most 250 date overrides" : undefined}
                   onClick={() =>
                     setOverrides((prev) => [
                       ...prev,
@@ -356,6 +363,7 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
                   >
                     <DatePicker
                       value={entry.date}
+                      ariaLabel={`Override date ${index + 1}`}
                       onChange={(v) =>
                         setOverrides((prev) =>
                           prev.map((row, i) =>
@@ -413,6 +421,8 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
                   </div>
                 ))}
               </div>
+              {duplicateDates && <p role="alert" className="text-xs text-destructive">Each date can have only one calendar override.</p>}
+              {outsideTerm && <p role="alert" className="text-xs text-destructive">Override dates must fall within the selected term.</p>}
             </div>
             <div>
               <label
@@ -450,7 +460,9 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
                   query.isFetching ||
                   !weekdays.length ||
                   reason.trim().length < 8 ||
+                  overrides.length > 250 ||
                   overrides.some((o) => !o.date || o.label.trim().length < 2) ||
+                  outsideTerm ||
                   new Set(overrides.map((x) => x.date)).size !==
                     overrides.length
                 }

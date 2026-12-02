@@ -21,6 +21,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { AcademicYearCard } from "@/components/school/academic-year-card";
 import { AcademicCalendarPolicyWorkspace } from "@/components/school/academic-calendar-policy-workspace";
+import { useSchoolRole } from "@/components/school/school-role-switcher";
 
 type YearValues = Omit<CreateAcademicYearInput, "isCurrent" | "terms"> & {
   isCurrent?: boolean;
@@ -69,6 +70,8 @@ function blankTerm(termNumber: number) {
 
 export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
   const queryClient = useQueryClient();
+  const { activeRole } = useSchoolRole();
+  const canManageYears = activeRole === "owner" || activeRole === "admin";
   const validationSummary = useRef<HTMLDivElement>(null);
   const mutation = useMutation({
     meta: { success: "Academic year and terms saved. The setup checklist has been updated." },
@@ -118,7 +121,7 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
 
   return (
     <div className="space-y-5">
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      {canManageYears ? <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <div className="border-b border-border/60 bg-gradient-to-r from-primary/10 via-card to-info/10 px-5 py-5 sm:px-6">
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
@@ -356,11 +359,11 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
             </FormSubmitButton>
           </div>
         </form>
-      </section>
+      </section> : <p className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">You can review the academic calendar and manage instructional days here. Only a school owner or administrator can create or edit academic years and terms.</p>}
 
       <section className="grid gap-3 lg:grid-cols-2">
         {years.map((year) => (
-          <AcademicYearCard key={year.id} year={year} />
+          <AcademicYearCard key={year.id} year={year} canManage={canManageYears} />
         ))}
       </section>
       {years.some(year => year.terms.length > 0) && <AcademicCalendarPolicyWorkspace years={years} />}

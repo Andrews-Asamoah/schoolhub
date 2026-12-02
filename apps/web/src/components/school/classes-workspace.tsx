@@ -857,26 +857,22 @@ function ClassTeacherAssignmentsPanel({
         <form.Field name="teacherId">
           {(field) => (
             <FormField label="Assign teacher" htmlFor={field.name} error={field.state.meta.errors}>
-              <FormSelect
-                id={field.name}
-                data-autofocus
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-                required
+              <Select
+                value={field.state.value || "__none__"}
+                onValueChange={(value) => field.handleChange(value === "__none__" ? "" : value)}
               >
-                <option value="">Select a teacher</option>
-                {teachers.map((teacher) => (
-                  <option
-                    key={teacher.id}
-                    value={teacher.id}
-                    disabled={!teacher.isActive}
-                  >
-                    {teacher.firstName} {teacher.lastName}
-                    {teacher.isActive ? "" : " (inactive)"}
-                  </option>
-                ))}
-              </FormSelect>
+                <SelectTrigger id={field.name} data-autofocus aria-label="Assign teacher" className={controlClasses}>
+                  <SelectValue placeholder="Select a teacher" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__" disabled>Select a teacher</SelectItem>
+                  {teachers.map((teacher) => (
+                    <SelectItem key={teacher.id} value={teacher.id} disabled={!teacher.isActive}>
+                      {teacher.firstName} {teacher.lastName}{teacher.isActive ? "" : " (inactive)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FormField>
           )}
         </form.Field>

@@ -25,7 +25,10 @@ export interface YearRecord {
 }
 
 const day = (value: string) => value.slice(0, 10);
-const show = (value: string) => new Date(value).toLocaleDateString();
+const show = (value: string) => {
+  const [year = 0, month = 1, date = 1] = day(value).split("-").map(Number);
+  return new Date(year, month - 1, date).toLocaleDateString();
+};
 
 const smallButton =
   "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground/80 transition hover:bg-muted/50 disabled:opacity-50";
@@ -33,7 +36,7 @@ const primaryButton =
   "inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50";
 
 /** One academic year with inline editing of the year, its terms, and adding terms later. */
-export function AcademicYearCard({ year }: { year: YearRecord }) {
+export function AcademicYearCard({ year, canManage = true }: { year: YearRecord; canManage?: boolean }) {
   const queryClient = useQueryClient();
   const [editingYear, setEditingYear] = useState(false);
   const [editingTermId, setEditingTermId] = useState<string | null>(null);
@@ -99,20 +102,20 @@ export function AcademicYearCard({ year }: { year: YearRecord }) {
               <span className="rounded-full bg-success/10 px-2 py-1 text-[10px] font-semibold text-success">
                 Current
               </span>
-            ) : (
+            ) : canManage ? (
               <button
                 type="button"
                 className={smallButton}
                 disabled={saveYear.isPending || year.terms.length === 0}
                 title={year.terms.length === 0 ? "Add a term first" : undefined}
-                onClick={() => saveYear.mutate({ isCurrent: true })}
+                onClick={() => { saveYear.reset(); saveYear.mutate({ isCurrent: true }); }}
               >
                 Make current
               </button>
-            )}
-            <button type="button" className={smallButton} onClick={() => setEditingYear(true)} aria-label={`Edit ${year.name}`}>
+            ) : null}
+            {canManage && <button type="button" className={smallButton} onClick={() => { saveYear.reset(); setEditingYear(true); }} aria-label={`Edit ${year.name}`}>
               <Pencil className="size-3" /> Edit
-            </button>
+            </button>}
           </div>
         </div>
       )}
@@ -145,19 +148,19 @@ export function AcademicYearCard({ year }: { year: YearRecord }) {
                 </span>
               </span>
               <span className="flex gap-1.5">
-                {year.isCurrent && !term.isCurrent && (
+                {canManage && year.isCurrent && !term.isCurrent && (
                   <button
                     type="button"
                     className={smallButton}
                     disabled={saveTerm.isPending}
-                    onClick={() => saveTerm.mutate({ id: term.id, input: { isCurrent: true } })}
+                    onClick={() => { saveTerm.reset(); saveTerm.mutate({ id: term.id, input: { isCurrent: true } }); }}
                   >
                     Make current
                   </button>
                 )}
-                <button type="button" className={smallButton} onClick={() => setEditingTermId(term.id)} aria-label={`Edit ${term.name}`}>
+                {canManage && <button type="button" className={smallButton} onClick={() => { saveTerm.reset(); setEditingTermId(term.id); }} aria-label={`Edit ${term.name}`}>
                   <Pencil className="size-3" /> Edit
-                </button>
+                </button>}
               </span>
             </li>
           ),
@@ -167,7 +170,7 @@ export function AcademicYearCard({ year }: { year: YearRecord }) {
         )}
       </ul>
 
-      {addingTerm && nextTermNumber ? (
+      {canManage && addingTerm && nextTermNumber ? (
         <div className="mt-3">
           <TermForm
             initial={{ name: `Term ${nextTermNumber}`, startDate: "", endDate: "" }}
@@ -187,7 +190,7 @@ export function AcademicYearCard({ year }: { year: YearRecord }) {
             }
           />
         </div>
-      ) : (
+      ) : canManage ? (
         <button
           type="button"
           className={`${smallButton} mt-3`}
@@ -200,7 +203,7 @@ export function AcademicYearCard({ year }: { year: YearRecord }) {
         >
           <Plus className="size-3" /> Add term
         </button>
-      )}
+      ) : null}
 
       {error && (
         <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
@@ -231,6 +234,7 @@ function YearForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!values.name.trim()) return setProblem("Enter a name for the academic year.");
+    if (!values.startDate || !values.endDate) return setProblem("Choose both academic year dates.");
     if (values.endDate <= values.startDate) return setProblem("The academic year must end after it starts.");
     setProblem(null);
     onSave({ ...values, ...(current !== isCurrent ? { isCurrent: current } : {}) });
