@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, MoreVertical, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
+import { ChevronDown, CircleAlert, MoreVertical, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   saveSubjectSchema,
@@ -49,7 +49,7 @@ interface SubjectRow {
     assignments: { classId: string; className: string; teacherId: string; teacherName: string }[];
   }[];
 }
-interface ClassOption { id: string; name: string; level: string }
+interface ClassOption { id: string; name: string; level: string; department: { id: string; name: string; code: string } | null }
 interface TeacherOption { id: string; firstName: string; lastName: string; isActive: boolean }
 
 type Panel =
@@ -467,8 +467,24 @@ function AssignmentsPanel({
   const [selectedClasses, setSelectedClasses] = useState(() => new Map(subject.classes.map((row) => [row.classId, {
     teacherId: row.teacherId ?? "", isCompulsory: row.isCompulsory,
   }])));
+  const [expandedDepartments, setExpandedDepartments] = useState<Set<string>>(() => new Set());
   const assignedIds = selectedTeacherIds;
   const subjectTeachers = teachers.filter((teacher) => assignedIds.has(teacher.id));
+  const departmentGroups = useMemo(() => {
+    const groups = new Map<string, { id: string; name: string; code: string | null; classes: ClassOption[] }>();
+    for (const schoolClass of classes) {
+      const id = schoolClass.department?.id ?? "__unassigned__";
+      const group = groups.get(id) ?? {
+        id,
+        name: schoolClass.department?.name ?? "Unassigned department",
+        code: schoolClass.department?.code ?? null,
+        classes: [],
+      };
+      group.classes.push(schoolClass);
+      groups.set(id, group);
+    }
+    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [classes]);
   const hasTeachingAreas = strands.some((strand) => strand.isActive);
 
   function update(key: string, change: Partial<StrandDraft>) {
@@ -602,27 +618,57 @@ function AssignmentsPanel({
           <section className="space-y-2 rounded-xl border border-border p-3">
             <h3 className="text-xs font-bold">Classes taking this subject</h3>
             {hasTeachingAreas && <p className="text-[11px] text-muted-foreground">Select the classes for this subject here. Assign each area’s teacher above; a whole-subject class teacher does not apply when the subject is split into teaching areas.</p>}
-            {classes.length ? <ul className="divide-y divide-border/60 rounded-lg border border-border">
-              {classes.map((schoolClass) => {
-                const row = selectedClasses.get(schoolClass.id);
-                return <li key={schoolClass.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
-                  <label className="flex min-w-36 items-center gap-2 font-medium"><input type="checkbox" className="size-4 accent-primary" checked={Boolean(row)} onChange={(event) => setSelectedClasses((current) => {
-                    const next = new Map(current);
-                    if (event.target.checked) next.set(schoolClass.id, { teacherId: "", isCompulsory: true }); else next.delete(schoolClass.id);
-                    return next;
-                  })} />{schoolClass.name}</label>
-                  {row && <>
-                    {!hasTeachingAreas && <Select value={row.teacherId || "__none__"} onValueChange={(value) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, teacherId: value === "__none__" ? "" : value }))}>
-                      <SelectTrigger aria-label={`Teacher for ${schoolClass.name}`} className="h-8 min-w-40 rounded-lg border border-border bg-card px-2 text-xs"><SelectValue placeholder="No teacher yet" /></SelectTrigger>
-                      <SelectContent><SelectItem value="__none__">No teacher yet</SelectItem>{subjectTeachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>)}
-                        {row.teacherId && !assignedIds.has(row.teacherId) && <SelectItem value={row.teacherId}>{subject.classes.find((item) => item.classId === schoolClass.id)?.teacherName ?? "Current teacher"} (not qualified)</SelectItem>}
-                      </SelectContent>
-                    </Select>}
-                    <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" className="size-3.5 accent-primary" checked={row.isCompulsory} onChange={(event) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, isCompulsory: event.target.checked }))} />Compulsory</label>
-                  </>}
-                </li>;
+            {departmentGroups.length ? <div className="space-y-2">
+              {departmentGroups.map((department) => {
+                const selectedCount = department.classes.filter((item) => selectedClasses.has(item.id)).length;
+                const allSelected = selectedCount === department.classes.length;
+                const expanded = expandedDepartments.has(department.id);
+                return <section key={department.id} className="overflow-hidden rounded-lg border border-border">
+                  <div className="flex items-center gap-3 bg-muted/30 px-3 py-2">
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold hover:text-primary" aria-expanded={expanded} onClick={() => setExpandedDepartments((current) => {
+                      const next = new Set(current);
+                      if (expanded) next.delete(department.id); else next.add(department.id);
+                      return next;
+                    })}>
+                      <ChevronDown className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-0" : "-rotate-90"}`} />
+                      <span className="truncate">{department.name}{department.code ? ` (${department.code})` : ""}</span>
+                      <span className="shrink-0 text-[10px] font-normal text-muted-foreground">{selectedCount}/{department.classes.length} selected</span>
+                    </button>
+                    <label className="flex shrink-0 items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                      <input type="checkbox" className="size-4 accent-primary" aria-label={`Select all classes in ${department.name}`} checked={allSelected} ref={(input) => { if (input) input.indeterminate = selectedCount > 0 && !allSelected; }} onChange={() => setSelectedClasses((current) => {
+                        const next = new Map(current);
+                        for (const schoolClass of department.classes) {
+                          if (allSelected) next.delete(schoolClass.id);
+                          else if (!next.has(schoolClass.id)) next.set(schoolClass.id, { teacherId: "", isCompulsory: true });
+                        }
+                        return next;
+                      })} />All
+                    </label>
+                  </div>
+                  {expanded && <ul className="divide-y divide-border/60 border-t border-border">
+                    {department.classes.map((schoolClass) => {
+                      const row = selectedClasses.get(schoolClass.id);
+                      return <li key={schoolClass.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
+                        <label className="flex min-w-36 flex-1 items-center gap-2 font-medium"><input type="checkbox" className="size-4 accent-primary" checked={Boolean(row)} onChange={(event) => setSelectedClasses((current) => {
+                          const next = new Map(current);
+                          if (event.target.checked) next.set(schoolClass.id, { teacherId: "", isCompulsory: true }); else next.delete(schoolClass.id);
+                          return next;
+                        })} />{schoolClass.name}</label>
+                        {row && <>
+                          {!hasTeachingAreas && <Select value={row.teacherId || "__none__"} onValueChange={(value) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, teacherId: value === "__none__" ? "" : value }))}>
+                            <SelectTrigger aria-label={`Teacher for ${schoolClass.name}`} className="h-8 min-w-40 rounded-lg border border-border bg-card px-2 text-xs"><SelectValue placeholder="No teacher yet" /></SelectTrigger>
+                            <SelectContent><SelectItem value="__none__">No teacher yet</SelectItem>{subjectTeachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>)}
+                              {row.teacherId && !assignedIds.has(row.teacherId) && <SelectItem value={row.teacherId}>{subject.classes.find((item) => item.classId === schoolClass.id)?.teacherName ?? "Current teacher"} (not qualified)</SelectItem>}
+                            </SelectContent>
+                          </Select>}
+                          <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" className="size-3.5 accent-primary" checked={row.isCompulsory} onChange={(event) => setSelectedClasses((current) => new Map(current).set(schoolClass.id, { ...row, isCompulsory: event.target.checked }))} />Compulsory</label>
+                        </>}
+                      </li>;
+                    })}
+                  </ul>}
+                </section>;
               })}
-            </ul> : <p className="text-xs text-muted-foreground">Create classes first, then assign this subject.</p>}
+            </div> : <p className="text-xs text-muted-foreground">Create classes first, then assign this subject.</p>}
           </section>
         </div>
       )}
