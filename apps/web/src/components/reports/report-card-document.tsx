@@ -19,6 +19,8 @@ export interface ReportDocSubject {
   totalWeight?: number;
   gradeRemark?: string | null;
   components?: { name: string; marksObtained: number; maxMarks: number; percentage: number; weight: number }[];
+  /** Student-portal feedback. Deliberately not rendered by the printable report. */
+  learningAreas?: { id: string; name: string; score: number; contribution: number; weight: number }[];
 }
 
 export interface ReportDocLayout {

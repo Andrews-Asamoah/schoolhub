@@ -125,7 +125,7 @@ export class TimetableImportService {
           id: true,
           name: true,
           code: true,
-          strands: { where: { isActive: true }, select: { id: true, name: true, code: true } },
+          strands: { where: { isActive: true }, select: { id: true, name: true, code: true, teacherId: true } },
         },
       }),
       db.teacher.findMany({
@@ -249,7 +249,7 @@ export class TimetableImportService {
         errors.push('Subject is required for a lesson.');
       }
 
-      let strand: { id: string } | null = null;
+      let strand: { id: string; teacherId: string | null } | null = null;
       if (subject && type === 'LESSON') {
         if (subject.strands.length > 0) {
           const key = normalizeKey(raw.strand ?? '');
@@ -305,10 +305,11 @@ export class TimetableImportService {
         const link = classSubjectByKey.get(`${klass.id}|${subject.id}`);
         if (!link) return fail([`${klass.name} does not study ${subject.name}. Add the subject to the class first.`]);
         if (strand) {
-          const assigned = link.strandAssignments.find((a) => a.subjectStrandId === strand!.id)?.teacherId ?? null;
-          if (!assigned) return fail([`This teaching area has no teacher assigned to ${klass.name}.`]);
+          const assigned = link.strandAssignments.find((a) => a.subjectStrandId === strand!.id)?.teacherId
+            ?? strand.teacherId;
+          if (!assigned) return fail([`This teaching area has no teacher assigned yet.`]);
           if (teacherId && teacherId !== assigned) {
-            return fail(['The teacher must match the one assigned to this teaching area and class.']);
+            return fail(['The teacher must match the one assigned to this teaching area.']);
           }
           effectiveTeacherId = assigned;
         } else {

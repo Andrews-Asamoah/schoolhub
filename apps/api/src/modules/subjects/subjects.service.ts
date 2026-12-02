@@ -9,6 +9,7 @@ import type {
   SetSubjectClassesInput,
   SetSubjectTeachersInput,
   SetSubjectStrandsInput,
+  SetSubjectTeachingTeamInput,
 } from "@schoolhub/shared";
 import { findUnqualifiedTeachers } from "./subject-assignments.js";
 import { periodsOverlap } from "../timetable/timetable-rules.js";
@@ -53,6 +54,7 @@ export class SubjectsService {
         strands: {
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           include: {
+            teacher: { select: teacherSelect },
             classAssignments: {
               where: {
                 classSubject: {
@@ -84,8 +86,10 @@ export class SubjectsService {
         id: row.teacher.id,
         name: teacherName(row.teacher),
       })),
-      strands: strands.map(({ classAssignments, ...strand }) => ({
+      strands: strands.map(({ classAssignments, teacher, ...strand }) => ({
         ...strand,
+        teacherId: strand.teacherId,
+        teacherName: teacher ? teacherName(teacher) : null,
         assignments: classAssignments.map((row) => ({
           classId: row.classSubject.class.id,
           className: row.classSubject.class.name,
@@ -246,65 +250,86 @@ export class SubjectsService {
     return this.list(schoolId, true).then((all) => all.find((s) => s.id === id));
   }
 
-  /** Replace strand metadata and per-class teaching responsibility without deleting historical strands. */
-  async setStrands(schoolId: string, id: string, input: SetSubjectStrandsInput) {
+  /** Save qualified teachers, area owners and optional class overrides as one atomic teaching-team change. */
+  async setTeachingTeam(schoolId: string, id: string, input: SetSubjectTeachingTeamInput) {
     await this.require(schoolId, id);
+    const strandNames = new Set<string>();
+    for (const strand of input.strands) {
+      const name = strand.name.toLocaleLowerCase();
+      if (strandNames.has(name)) throw new BadRequestException("Teaching-area names must be unique within a subject.");
+      strandNames.add(name);
+      const classes = new Set(strand.assignments.map((row) => row.classId));
+      if (classes.size !== strand.assignments.length) throw new BadRequestException(`A class can only have one teacher for ${strand.name}.`);
+    }
     const requestedIds = input.strands.flatMap((strand) => strand.id ? [strand.id] : []);
     const existing = requestedIds.length
       ? await this.prisma.client.subjectStrand.findMany({
           where: { id: { in: requestedIds }, subjectId: id },
-          select: { id: true },
+          select: { id: true, isActive: true, contributionPercent: true },
         })
       : [];
     if (existing.length !== new Set(requestedIds).size) {
       throw new BadRequestException("A selected teaching area does not belong to this subject.");
     }
 
-    const classIds = [...new Set(input.strands.flatMap((strand) => strand.assignments.map((row) => row.classId)))];
-    const teacherIds = [...new Set(input.strands.flatMap((strand) => strand.assignments.map((row) => row.teacherId)))];
+    const teacherIds = [...new Set([...input.teacherIds, ...input.strands.flatMap((strand) => [strand.teacherId, ...strand.assignments.map((row) => row.teacherId)].filter((value): value is string => Boolean(value)))])];
     const activeStrands = input.strands.filter((strand) => strand.isActive);
-    const weights = activeStrands.map((strand) => strand.examWeightPercent);
-    if (weights.some((weight) => weight > 0) && Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 100) > 0.01) {
-      throw new BadRequestException("When examination contributions are configured, active teaching-area weights must add up to 100%.");
+    const weights = activeStrands.map((strand) => strand.contributionPercent);
+    if (activeStrands.length && Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 100) > 0.01) {
+      throw new BadRequestException("Active teaching-area contributions must add up to 100%.");
     }
-    const [classSubjects, teacherCount, qualified, allOfferings] = await Promise.all([
-      classIds.length
-        ? this.prisma.client.classSubject.findMany({
-            where: { subjectId: id, classId: { in: classIds }, class: { schoolId, deletedAt: null } },
-            select: { id: true, classId: true },
-          })
-        : Promise.resolve([]),
+    const [teacherCount, allOfferings, assignedClass, timetabled] = await Promise.all([
       this.countTeachers(schoolId, teacherIds),
-      this.prisma.client.subjectTeacher.findMany({
-        where: { subjectId: id, teacherId: { in: teacherIds } },
-        select: { teacherId: true },
-      }),
       this.prisma.client.classSubject.findMany({
         where: { subjectId: id, class: { schoolId, deletedAt: null } },
         select: { id: true, classId: true },
       }),
+      this.prisma.client.classSubject.findFirst({
+        where: { subjectId: id, teacherId: input.teacherIds.length ? { not: null, notIn: input.teacherIds } : { not: null } },
+        select: { class: { select: { name: true } } },
+      }),
+      this.prisma.client.timetableEntry.findFirst({
+        where: { subjectId: id, teacherId: input.teacherIds.length ? { not: null, notIn: input.teacherIds } : { not: null } },
+        select: { class: { select: { name: true } } },
+      }),
     ]);
-    if (classSubjects.length !== classIds.length) {
-      throw new BadRequestException("Teaching areas can only be assigned to classes that take this subject.");
+    const existingMarks = existing.length ? await this.prisma.client.assessmentScore.findFirst({
+      where: { subjectId: id, template: { components: { some: { subjectStrandId: { in: existing.map((strand) => strand.id) } } } } },
+      select: { id: true },
+    }) : null;
+    if (existingMarks) {
+      const currentById = new Map(existing.map((strand) => [strand.id, strand]));
+      const changesMarkedRule = input.strands.some((strand) => {
+        const current = strand.id ? currentById.get(strand.id) : null;
+        return current && (current.isActive !== strand.isActive || Number(current.contributionPercent) !== strand.contributionPercent);
+      });
+      if (changesMarkedRule) throw new ConflictException("Teaching-area activity and contribution weights are locked after marks are recorded. Create a new assessment setup for a future term to change them.");
     }
+    const disabledAreaIds = input.strands.filter((strand) => strand.id && !strand.isActive && existing.some((row) => row.id === strand.id && row.isActive)).map((strand) => strand.id!);
+    const scheduledDisabledArea = disabledAreaIds.length ? await this.prisma.client.timetableEntry.findFirst({
+      where: { subjectId: id, subjectStrandId: { in: disabledAreaIds }, type: "LESSON" },
+      select: { class: { select: { name: true } } },
+    }) : null;
+    if (scheduledDisabledArea) throw new ConflictException(`Remove this teaching area from the timetable${scheduledDisabledArea.class ? ` in ${scheduledDisabledArea.class.name}` : ""} before deactivating it.`);
     if (teacherCount.expected !== teacherCount.found) {
       throw new BadRequestException("Choose active teachers that belong to this school.");
     }
-    const qualifiedIds = new Set(qualified.map((row) => row.teacherId));
-    if (teacherIds.some((teacherId) => !qualifiedIds.has(teacherId))) {
-      throw new BadRequestException("Add each teacher to the subject's qualified-teacher list before assigning a teaching area.");
-    }
-    const requiredClassIds = new Set(allOfferings.map((row) => row.classId));
+    if (assignedClass) throw new ConflictException(`A removed teacher is still assigned to ${assignedClass.class.name} for this subject. Reassign that class first.`);
+    if (timetabled) throw new ConflictException(`A removed teacher still has lessons for this subject${timetabled.class ? ` (${timetabled.class.name})` : ""}. Reassign or remove those lessons first.`);
     for (const strand of activeStrands) {
-      const assignedClassIds = new Set(strand.assignments.map((row) => row.classId));
-      if (requiredClassIds.size === 0 || assignedClassIds.size !== requiredClassIds.size ||
-          [...requiredClassIds].some((classId) => !assignedClassIds.has(classId))) {
-        throw new BadRequestException(`Assign a qualified teacher for ${strand.name} in every class that studies this subject.`);
+      if (allOfferings.length && !strand.teacherId) {
+        throw new BadRequestException(`Choose one teacher responsible for ${strand.name} across the subject's classes.`);
       }
+      if (strand.teacherId && !input.teacherIds.includes(strand.teacherId)) throw new BadRequestException(`Add the ${strand.name} teacher to the teaching team.`);
+      if (strand.assignments.some((assignment) => !input.teacherIds.includes(assignment.teacherId))) throw new BadRequestException(`Add each ${strand.name} class-override teacher to the teaching team.`);
+      const offeredIds = new Set(allOfferings.map((row) => row.classId));
+      if (strand.assignments.some((assignment) => !offeredIds.has(assignment.classId))) throw new BadRequestException("Class overrides can only be set for classes that take this subject.");
+      if (strand.assignments.some((assignment) => assignment.teacherId === strand.teacherId)) throw new BadRequestException(`Remove redundant class overrides for ${strand.name}; the area teacher already applies to every class.`);
     }
-    const classSubjectByClass = new Map([...allOfferings, ...classSubjects].map((row) => [row.classId, row.id]));
 
     await this.prisma.client.$transaction(async (tx) => {
+      await tx.subjectTeacher.deleteMany({ where: { subjectId: id, ...(input.teacherIds.length ? { teacherId: { notIn: input.teacherIds } } : {}) } });
+      if (input.teacherIds.length) await tx.subjectTeacher.createMany({ data: input.teacherIds.map((teacherId) => ({ subjectId: id, teacherId })), skipDuplicates: true });
       const timetableChanges: { classId: string; subjectStrandId: string; teacherId: string }[] = [];
       for (const strand of input.strands) {
         const values = {
@@ -312,7 +337,8 @@ export class SubjectsService {
           code: strand.code || null,
           description: strand.description || null,
           sortOrder: strand.sortOrder,
-          examWeightPercent: new Prisma.Decimal(strand.examWeightPercent),
+          teacherId: strand.teacherId,
+          contributionPercent: new Prisma.Decimal(strand.contributionPercent),
           isActive: strand.isActive,
         };
         const saved = strand.id
@@ -320,20 +346,27 @@ export class SubjectsService {
           : await tx.subjectStrand.create({ data: { subjectId: id, ...values }, select: { id: true } });
         await tx.classSubjectStrandAssignment.deleteMany({ where: { subjectStrandId: saved.id } });
         const assignments = strand.assignments.map((row) => ({
-          classSubjectId: classSubjectByClass.get(row.classId)!,
+          classSubjectId: allOfferings.find((item) => item.classId === row.classId)!.id,
           subjectStrandId: saved.id,
           teacherId: row.teacherId,
         }));
         if (assignments.length) {
           await tx.classSubjectStrandAssignment.createMany({ data: assignments });
         }
-        for (const { classId, teacherId } of strand.assignments) {
-          timetableChanges.push({ classId, subjectStrandId: saved.id, teacherId });
+        for (const offering of allOfferings) {
+          const teacherId = strand.assignments.find((override) => override.classId === offering.classId)?.teacherId ?? strand.teacherId ?? null;
+          if (teacherId) timetableChanges.push({ classId: offering.classId, subjectStrandId: saved.id, teacherId });
         }
       }
       await this.syncTimetableTeachers(tx, schoolId, id, timetableChanges);
     });
     return this.list(schoolId, true).then((all) => all.find((subject) => subject.id === id));
+  }
+
+  async setStrands(schoolId: string, id: string, input: SetSubjectStrandsInput) {
+    const current = await this.prisma.client.subjectTeacher.findMany({ where: { subjectId: id }, select: { teacherId: true } });
+    const teacherIds = [...new Set([...current.map((row) => row.teacherId), ...input.strands.flatMap((strand) => [strand.teacherId, ...strand.assignments.map((row) => row.teacherId)].filter((value): value is string => Boolean(value)))])];
+    return this.setTeachingTeam(schoolId, id, { ...input, teacherIds });
   }
 
   /** Replace the set of teachers qualified to teach this subject. */
@@ -345,10 +378,11 @@ export class SubjectsService {
       throw new BadRequestException("Choose active teachers that belong to this school.");
     }
     const assignedStrandTeacher = await this.prisma.client.classSubjectStrandAssignment.findFirst({
-      where: { subjectStrand: { subjectId: id }, teacherId: { notIn: unique } },
+      where: { subjectStrand: { subjectId: id }, ...(unique.length ? { teacherId: { notIn: unique } } : {}) },
       select: { id: true },
     });
-    if (assignedStrandTeacher) {
+    const globalStrandTeacher = await this.prisma.client.subjectStrand.findFirst({ where: { subjectId: id, teacherId: unique.length ? { notIn: unique } : { not: null } }, select: { id: true, name: true } });
+    if (assignedStrandTeacher || globalStrandTeacher) {
       throw new ConflictException("A teacher is still assigned to a teaching area. Reassign that area before removing the teacher from this subject.");
     }
     const assignedClass = await this.prisma.client.classSubject.findFirst({

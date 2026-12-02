@@ -5,7 +5,7 @@ import {
   saveSubjectSchema,
   type SaveSubjectInput,
   type SetSubjectClassesInput,
-  type SetSubjectStrandsInput,
+  type SetSubjectTeachingTeamInput,
 } from "@schoolhub/shared";
 import { FormModal } from "@/components/ui/form-modal";
 import { BulkImportButton } from "@/components/bulk-import/bulk-import-button";
@@ -42,7 +42,9 @@ interface SubjectRow {
     code: string | null;
     description: string | null;
     sortOrder: number;
-    examWeightPercent: number | string;
+    teacherId: string | null;
+    teacherName: string | null;
+    contributionPercent: number | string;
     isActive: boolean;
     assignments: { classId: string; className: string; teacherId: string; teacherName: string }[];
   }[];
@@ -53,8 +55,7 @@ interface TeacherOption { id: string; firstName: string; lastName: string; isAct
 type Panel =
   | { type: "form"; subject?: SubjectRow }
   | { type: "classes"; subject: SubjectRow }
-  | { type: "teachers"; subject: SubjectRow }
-  | { type: "strands"; subject: SubjectRow }
+  | { type: "team"; subject: SubjectRow }
   | null;
 
 const linkButton =
@@ -81,12 +82,12 @@ export function SubjectsWorkspace() {
   const classesQuery = useQuery({
     queryKey: ["academics", "classes"],
     queryFn: () => apiFetch<ClassOption[]>("/academics/classes"),
-    enabled: canManage && (panel?.type === "classes" || panel?.type === "strands"),
+    enabled: canManage && panel?.type === "classes",
   });
   const teachersQuery = useQuery({
     queryKey: ["academics", "teachers"],
     queryFn: () => apiFetch<TeacherOption[]>("/academics/teachers"),
-    enabled: canManage && (panel?.type === "classes" || panel?.type === "teachers" || panel?.type === "strands"),
+    enabled: canManage && (panel?.type === "classes" || panel?.type === "team"),
   });
 
   const refresh = async () => {
@@ -134,17 +135,9 @@ export function SubjectsWorkspace() {
       await refresh();
     },
   });
-  const strandsMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SetSubjectStrandsInput }) =>
-      apiFetch(`/subjects/${id}/strands`, { method: "PUT", body: JSON.stringify(input) }),
-    onSuccess: async () => {
-      setPanel(null);
-      await refresh();
-    },
-  });
-  const teachersMutation = useMutation({
-    mutationFn: ({ id, teacherIds }: { id: string; teacherIds: string[] }) =>
-      apiFetch(`/subjects/${id}/teachers`, { method: "PUT", body: JSON.stringify({ teacherIds }) }),
+  const teamMutation = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: SetSubjectTeachingTeamInput }) =>
+      apiFetch(`/subjects/${id}/teaching-team`, { method: "PUT", body: JSON.stringify(input) }),
     onSuccess: async () => {
       setPanel(null);
       await refresh();
@@ -155,8 +148,7 @@ export function SubjectsWorkspace() {
   function openPanel(next: Panel) {
     saveMutation.reset();
     classesMutation.reset();
-    strandsMutation.reset();
-    teachersMutation.reset();
+    teamMutation.reset();
     setPanel(next);
   }
 
@@ -239,11 +231,8 @@ export function SubjectsWorkspace() {
                   icon={<Users className="size-3.5" />}
                   triggerClassName="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <DropdownMenuItem icon={<GraduationCap className="size-3.5" />} onClick={() => openPanel({ type: "teachers", subject })}>
-                    Teachers
-                  </DropdownMenuItem>
-                  <DropdownMenuItem icon={<BookOpen className="size-3.5" />} onClick={() => openPanel({ type: "strands", subject })}>
-                    Teaching areas{subject.strands.length ? ` (${subject.strands.filter((strand) => strand.isActive).length})` : ""}
+                  <DropdownMenuItem icon={<GraduationCap className="size-3.5" />} onClick={() => openPanel({ type: "team", subject })}>
+                    Teaching team{subject.strands.length ? ` · ${subject.strands.filter((strand) => strand.isActive).length} areas` : ""}
                   </DropdownMenuItem>
                 </DropdownMenu>
                 <DropdownMenu
@@ -328,33 +317,21 @@ export function SubjectsWorkspace() {
           loading={classesQuery.isPending || teachersQuery.isPending}
           pending={classesMutation.isPending}
           error={classesMutation.error?.message}
-          onManageTeachers={() => openPanel({ type: "teachers", subject: panel.subject })}
+          onManageTeachers={() => openPanel({ type: "team", subject: panel.subject })}
           onCancel={() => setPanel(null)}
           onSave={(input) => classesMutation.mutate({ id: panel.subject.id, input })}
         />
       )}
-      {canManage && panel?.type === "strands" && (
-        <StrandsPanel
+      {canManage && panel?.type === "team" && (
+        <TeachingTeamPanel
           key={panel.subject.id}
-          subject={panel.subject}
-          classes={classesQuery.data ?? []}
-          teachers={(teachersQuery.data ?? []).filter((teacher) => teacher.isActive)}
-          loading={classesQuery.isPending || teachersQuery.isPending}
-          pending={strandsMutation.isPending}
-          error={strandsMutation.error?.message}
-          onCancel={() => setPanel(null)}
-          onSave={(input) => strandsMutation.mutate({ id: panel.subject.id, input })}
-        />
-      )}
-      {canManage && panel?.type === "teachers" && (
-        <TeacherPanel
           subject={panel.subject}
           teachers={(teachersQuery.data ?? []).filter((teacher) => teacher.isActive)}
           loading={teachersQuery.isPending}
-          pending={teachersMutation.isPending}
-          error={teachersMutation.error?.message}
+          pending={teamMutation.isPending}
+          error={teamMutation.error?.message}
           onCancel={() => setPanel(null)}
-          onSave={(teacherIds) => teachersMutation.mutate({ id: panel.subject.id, teacherIds })}
+          onSave={(input) => teamMutation.mutate({ id: panel.subject.id, input })}
         />
       )}
 
@@ -373,7 +350,6 @@ export function SubjectsWorkspace() {
     </div>
   );
 }
-
 function Notice({ children, tone = "info" }: { children: React.ReactNode; tone?: "info" | "error" }) {
   return (
     <p
@@ -583,14 +559,14 @@ interface StrandDraft {
   name: string;
   code: string;
   description: string;
-  examWeightPercent: string;
+  teacherId: string;
+  contributionPercent: string;
   isActive: boolean;
   assignments: Record<string, string>;
 }
 
-function StrandsPanel({
+function TeachingTeamPanel({
   subject,
-  classes,
   teachers,
   loading,
   pending,
@@ -599,28 +575,28 @@ function StrandsPanel({
   onCancel,
 }: {
   subject: SubjectRow;
-  classes: ClassOption[];
   teachers: TeacherOption[];
   loading: boolean;
   pending: boolean;
   error?: string;
-  onSave: (input: SetSubjectStrandsInput) => void;
+  onSave: (input: SetSubjectTeachingTeamInput) => void;
   onCancel: () => void;
 }) {
-  const qualifiedIds = new Set(subject.teachers.map((teacher) => teacher.id));
-  const qualifiedTeachers = teachers.filter((teacher) => qualifiedIds.has(teacher.id));
-  const offeredClassIds = new Set(subject.classes.map((row) => row.classId));
-  const offeredClasses = classes.filter((row) => offeredClassIds.has(row.id));
   const [strands, setStrands] = useState<StrandDraft[]>(() => subject.strands.map((strand) => ({
     key: strand.id,
     id: strand.id,
     name: strand.name,
     code: strand.code ?? "",
     description: strand.description ?? "",
-    examWeightPercent: String(strand.examWeightPercent ?? 0),
+    teacherId: strand.teacherId ?? "",
+    contributionPercent: String(strand.contributionPercent ?? 0),
     isActive: strand.isActive,
     assignments: Object.fromEntries(strand.assignments.map((assignment) => [assignment.classId, assignment.teacherId])),
   })));
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState(() => new Set([
+    ...subject.teachers.map((teacher) => teacher.id),
+    ...subject.strands.flatMap((strand) => [strand.teacherId, ...strand.assignments.map((row) => row.teacherId)].filter((id): id is string => Boolean(id))),
+  ]));
   const [problem, setProblem] = useState<string | null>(null);
 
   function update(key: string, change: Partial<StrandDraft>) {
@@ -638,65 +614,65 @@ function StrandsPanel({
         setProblem("Every active teaching area needs a name.");
         return;
       }
-      if (!offeredClasses.length) {
-        setProblem("Assign this subject to at least one class before assigning teaching areas.");
+      if (subject.classes.length && !strand.teacherId) {
+        setProblem(`Choose one teacher responsible for ${strand.name} across all classes that take ${subject.code}.`);
         return;
       }
-      const assigned = Object.values(strand.assignments).filter(Boolean);
-      if (assigned.length !== offeredClasses.length) {
-        setProblem(`Assign a qualified teacher for ${strand.name} in every class that takes ${subject.code}.`);
-        return;
-      }
+      if (strand.teacherId && !selectedTeacherIds.has(strand.teacherId)) { setProblem(`Add the ${strand.name} teacher to the teaching team.`); return; }
     }
-    const weights = active.map((strand) => Number(strand.examWeightPercent) || 0);
-    if (weights.some((weight) => weight > 0) && Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 100) > 0.01) {
-      setProblem("When examination contributions are configured, teaching-area weights must add up to 100%.");
+    const weights = active.map((strand) => Number(strand.contributionPercent) || 0);
+    if (active.length && Math.abs(weights.reduce((sum, weight) => sum + weight, 0) - 100) > 0.01) {
+      setProblem("Teaching-area contributions must add up to 100%.");
       return;
     }
     setProblem(null);
     onSave({
+      teacherIds: [...selectedTeacherIds],
       strands: strands.map((strand, sortOrder) => ({
         ...(strand.id ? { id: strand.id } : {}),
+        teacherId: strand.teacherId || null,
         name: strand.name.trim(),
         code: strand.code.trim() || undefined,
         description: strand.description.trim() || undefined,
         sortOrder,
-        examWeightPercent: Number(strand.examWeightPercent) || 0,
+        contributionPercent: Number(strand.contributionPercent) || 0,
         isActive: strand.isActive,
-        assignments: strand.isActive ? offeredClasses.map((schoolClass) => ({
-          classId: schoolClass.id,
-          teacherId: strand.assignments[schoolClass.id] ?? "",
-        })).filter((assignment) => assignment.teacherId) : [],
+        assignments: [],
       })),
     });
   }
 
   return (
     <FormModal
-      title={`Teaching areas for ${subject.name}`}
-      description={`Keep ${subject.code} as one reportable subject. Each teaching area has a class-specific teacher allocation and can own its assessment components.`}
+      title={`Teaching team for ${subject.name}`}
+      description={`Choose who is qualified to teach ${subject.code}, assign one teacher to each teaching area across all classes, and set each area's contribution to the single reportable subject.`}
       size="4xl"
       onClose={onCancel}
       onSubmit={submit}
-      submitLabel="Save teaching areas"
+      submitLabel="Save teaching team"
       submitting={pending}
-      submitDisabled={loading || !qualifiedTeachers.length || !offeredClasses.length}
+      submitDisabled={loading}
       error={problem ?? error}
     >
-      {!qualifiedTeachers.length && (
-        <p className="mb-3 rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
-          First use the Teachers action to add qualified teachers to {subject.name}. Only qualified teachers can be assigned to a teaching area.
-        </p>
-      )}
-      {!offeredClasses.length && (
-        <p className="mb-3 rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
-          Assign {subject.name} to classes first. Teaching-area responsibilities are set per class.
-        </p>
-      )}
       {loading ? (
         <p className="text-xs text-muted-foreground">Loading classes and teachers…</p>
       ) : (
         <div className="space-y-3">
+          {subject.strands.some((strand) => strand.assignments.length > 0) && <div className="rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning">
+            <p>Older class-specific area assignments will be normalized to the selected area teachers when you save.</p>
+            <ul className="mt-1 list-inside list-disc">{subject.strands.flatMap((strand) => strand.assignments.map((assignment) => <li key={`${strand.id}:${assignment.classId}`}>{strand.name} · {assignment.className}: {assignment.teacherName}</li>))}</ul>
+          </div>}
+          <section className="space-y-2 rounded-xl border border-border p-3">
+            <h3 className="text-xs font-bold">Qualified teaching team</h3>
+            <p className="text-[11px] text-muted-foreground">Selected teachers can be assigned to this subject, its classes, or a teaching area.</p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {teachers.map((teacher) => <label key={teacher.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs">
+                <input type="checkbox" className="size-4 accent-primary" checked={selectedTeacherIds.has(teacher.id)} onChange={(event) => setSelectedTeacherIds((current) => { const next = new Set(current); if (event.target.checked) next.add(teacher.id); else next.delete(teacher.id); return next; })} />
+                {teacher.firstName} {teacher.lastName}
+              </label>)}
+              {!teachers.length && <p className="text-xs text-muted-foreground">No active teachers yet.</p>}
+            </div>
+          </section>
           {strands.map((strand, index) => (
             <section key={strand.key} className="space-y-3 rounded-xl border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -717,110 +693,34 @@ function StrandsPanel({
                 <FormField label="Code (optional)" htmlFor={`strand-code-${strand.key}`}>
                   <FormInput id={`strand-code-${strand.key}`} value={strand.code} onChange={(event) => update(strand.key, { code: event.target.value.toUpperCase() })} disabled={!strand.isActive} placeholder="ART" />
                 </FormField>
-                <FormField label="Exam contribution (%)" htmlFor={`strand-weight-${strand.key}`} hint="Optional; active areas must total 100% when used.">
-                  <FormInput id={`strand-weight-${strand.key}`} type="number" min={0} max={100} step="0.01" value={strand.examWeightPercent} onChange={(event) => update(strand.key, { examWeightPercent: event.target.value })} disabled={!strand.isActive} />
+                <FormField label="Subject contribution (%)" htmlFor={`strand-weight-${strand.key}`} hint="Default split: 50% per teaching area.">
+                  <FormInput id={`strand-weight-${strand.key}`} type="number" min={0} max={100} step="0.01" value={strand.contributionPercent} onChange={(event) => update(strand.key, { contributionPercent: event.target.value })} disabled={!strand.isActive} />
                 </FormField>
                 <FormField label="Description (optional)" htmlFor={`strand-description-${strand.key}`}>
                   <FormInput id={`strand-description-${strand.key}`} value={strand.description} onChange={(event) => update(strand.key, { description: event.target.value })} disabled={!strand.isActive} />
                 </FormField>
               </div>
-              {strand.isActive && offeredClasses.map((schoolClass) => (
-                <div key={schoolClass.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
-                  <span className="text-xs font-semibold">{schoolClass.name}</span>
-                  <Select
-                    value={strand.assignments[schoolClass.id] || "__none__"}
-                    onValueChange={(teacherId) => update(strand.key, { assignments: { ...strand.assignments, [schoolClass.id]: teacherId === "__none__" ? "" : teacherId } })}
-                  >
-                    <SelectTrigger aria-label={`${strand.name} teacher for ${schoolClass.name}`} className="h-9 min-w-48 rounded-lg border border-border bg-card px-3 text-xs">
-                      <SelectValue placeholder="Choose teacher" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">Choose teacher</SelectItem>
-                      {qualifiedTeachers.map((teacher) => (
-                        <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
+              {strand.isActive && <FormField label="Teaching area teacher" htmlFor={`strand-teacher-${strand.key}`} hint={`Applies to all ${subject.classes.length} classes taking this subject.`}>
+                <Select value={strand.teacherId || "__none__"} onValueChange={(teacherId) => { const next = teacherId === "__none__" ? "" : teacherId; update(strand.key, { teacherId: next }); if (next) setSelectedTeacherIds((current) => new Set([...current, next])); }}>
+                  <SelectTrigger id={`strand-teacher-${strand.key}`} aria-label={`${strand.name} teacher`} className="h-9 rounded-lg border border-border bg-card px-3 text-xs"><SelectValue placeholder="Choose teacher" /></SelectTrigger>
+                  <SelectContent><SelectItem value="__none__">Choose teacher</SelectItem>{teachers.map((teacher) => <SelectItem key={teacher.id} value={teacher.id}>{teacher.firstName} {teacher.lastName}</SelectItem>)}</SelectContent>
+                </Select>
+              </FormField>}
             </section>
           ))}
           {!strands.length && <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">No teaching areas configured. Add one only when the subject is genuinely delivered by different specialists.</p>}
           {strands.length < 50 && (
-            <button type="button" className={outline} onClick={() => setStrands((current) => [...current, {
-              key: `new-${Date.now()}-${current.length}`,
-              name: "",
-              code: "",
-              description: "",
-              examWeightPercent: "0",
-              isActive: true,
-              assignments: {},
-            }])}>
+            <button type="button" className={outline} onClick={() => setStrands((current) => {
+              const share = Math.round(100 / (current.filter((item) => item.isActive).length + 1) * 100) / 100;
+              return [...current.map((item) => item.isActive ? { ...item, contributionPercent: String(share) } : item), {
+                key: `new-${Date.now()}-${current.length}`, name: "", code: "", description: "", teacherId: "",
+                contributionPercent: String(share), isActive: true, assignments: {},
+              }];
+            })}>
               <Plus className="size-4" /> Add teaching area
             </button>
           )}
         </div>
-      )}
-    </FormModal>
-  );
-}
-
-function TeacherPanel({
-  subject,
-  teachers,
-  loading,
-  pending,
-  error,
-  onSave,
-  onCancel,
-}: {
-  subject: SubjectRow;
-  teachers: TeacherOption[];
-  loading: boolean;
-  pending: boolean;
-  error?: string;
-  onSave: (teacherIds: string[]) => void;
-  onCancel: () => void;
-}) {
-  const [selected, setSelected] = useState(() => new Set(subject.teachers.map((teacher) => teacher.id)));
-  return (
-    <FormModal
-      title={`Teachers qualified for ${subject.name}`}
-      description="These teachers can be suggested when this subject is placed on the timetable."
-      size="3xl"
-      onClose={onCancel}
-      onSubmit={() => onSave([...selected])}
-      submitLabel="Save teachers"
-      submitting={pending}
-      submitDisabled={loading}
-      error={error}
-    >
-      {loading ? (
-        <p className="text-xs text-muted-foreground">Loading teachers…</p>
-      ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {teachers.map((teacher) => (
-            <li key={teacher.id}>
-              <label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={selected.has(teacher.id)}
-                  onChange={(e) =>
-                    setSelected((current) => {
-                      const next = new Set(current);
-                      if (e.target.checked) next.add(teacher.id);
-                      else next.delete(teacher.id);
-                      return next;
-                    })
-                  }
-                />
-                {teacher.firstName} {teacher.lastName}
-              </label>
-            </li>
-          ))}
-          {teachers.length === 0 && <li className="text-xs text-muted-foreground">No active teachers yet.</li>}
-        </ul>
       )}
     </FormModal>
   );

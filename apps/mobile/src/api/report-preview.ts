@@ -19,6 +19,7 @@ export const reportDataSchema = z.object({
             }),
           )
           .optional(),
+        learningAreas: z.array(z.object({ id: z.string(), name: z.string(), score: z.number(), contribution: z.number(), weight: z.number() })).optional(),
       }),
     )
     .optional(),

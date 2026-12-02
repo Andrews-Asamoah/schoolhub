@@ -243,6 +243,7 @@ const assessmentReportSchema = z.object({
       subject: z.object({ id: z.string(), name: z.string(), code: z.string() }),
       totalScore: z.coerce.number().nullable(),
       percentage: z.coerce.number().nullable(),
+      learningAreas: z.array(z.object({ id: z.string(), name: z.string(), score: z.number(), contribution: z.number(), weight: z.number() })).optional(),
       componentScores: z.array(
         z.object({
           marksObtained: z.coerce.number(),

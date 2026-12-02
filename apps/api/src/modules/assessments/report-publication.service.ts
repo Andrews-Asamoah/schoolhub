@@ -26,6 +26,18 @@ function approvalOf(version: ApprovalVersion | undefined, signatures?: { teacher
   };
 }
 
+/** Guardians receive the official subject results; teaching-area diagnostics are student-only. */
+function guardianReportData(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const data = value as Record<string, unknown>;
+  if (!Array.isArray(data.subjects)) return value;
+  return { ...data, subjects: data.subjects.map((subject) => {
+    if (!subject || typeof subject !== "object" || Array.isArray(subject)) return subject;
+    const { learningAreas: _studentOnly, ...official } = subject as Record<string, unknown>;
+    return official;
+  }) };
+}
+
 @Injectable()
 export class ReportPublicationService {
   constructor(private readonly prisma: PrismaService, private readonly assets: ReportAssetsService) {}
@@ -126,7 +138,7 @@ export class ReportPublicationService {
     return Promise.all(reports.map(async report => {
       const version = byReport.get(report.setId + ":" + report.studentId);
       const signatures = version ? await this.assets.approvalSignatures(schoolId, version, signatureCache) : undefined;
-      return { ...report, pdfAvailable: !!version, approval: approvalOf(version, signatures) };
+      return { ...report, data: guardianReportData(report.data), pdfAvailable: !!version, approval: approvalOf(version, signatures) };
     }));
   }
 
@@ -193,7 +205,7 @@ export class ReportPublicationService {
           enrollments: { where: { academicYearId: set.academicYearId, termId: set.termId, status: { in: ["ACTIVE", "COMPLETED"] }, classId: { in: classIds } }, select: { class: { select: { id: true, name: true, level: true } } }, take: 1 },
           // A batch reports its one assessment. Batches made before reports were assessment-based
           // fall back to the signed-off termly scores of the term.
-          assessmentScores: { where: { termId: set.termId, status: { in: [...REPORTABLE_SCORE_STATUSES] }, ...(set.assessmentTemplateId ? { templateId: set.assessmentTemplateId } : { template: { category: "TERMLY" } }) }, include: { subject: { select: { id: true, name: true, code: true } }, template: { select: { components: { select: { id: true, componentType: true, maxMarks: true, weight: true } }, gradingSystem: { select: { name: true, method: true, gradeScales: { orderBy: { displayOrder: "asc" }, select: { grade: true, description: true, minScore: true, maxScore: true } } } } } }, componentScores: { include: { component: { select: { id: true, name: true, weight: true, maxMarks: true } } }, orderBy: { createdAt: "asc" } } } },
+          assessmentScores: { where: { termId: set.termId, status: { in: [...REPORTABLE_SCORE_STATUSES] }, ...(set.assessmentTemplateId ? { templateId: set.assessmentTemplateId } : { template: { category: "TERMLY" } }) }, include: { subject: { select: { id: true, name: true, code: true } }, template: { select: { components: { select: { id: true, componentType: true, maxMarks: true, weight: true, subjectStrandId: true, subjectStrand: { select: { name: true, contributionPercent: true } } } }, gradingSystem: { select: { name: true, method: true, gradeScales: { orderBy: { displayOrder: "asc" }, select: { grade: true, description: true, minScore: true, maxScore: true } } } } } }, componentScores: { include: { component: { select: { id: true, name: true, weight: true, maxMarks: true } } }, orderBy: { createdAt: "asc" } } } },
           remarks: { where: { termId: set.termId }, include: { teacher: { include: { profile: true } } } },
         },
       });
@@ -217,7 +229,7 @@ export class ReportPublicationService {
         student.assessmentScores.map((score) => buildSubjectRow({
           subject: score.subject, totalScore: Number(score.totalScore), percentage: Number(score.percentage), grade: score.grade, position: score.position, remarks: score.remarks,
           template: {
-            components: score.template.components.map((c) => ({ id: c.id, componentType: c.componentType, maxMarks: Number(c.maxMarks), weight: Number(c.weight) })),
+            components: score.template.components.map((c) => ({ id: c.id, componentType: c.componentType, maxMarks: Number(c.maxMarks), weight: Number(c.weight), subjectStrandId: c.subjectStrandId, subjectStrandName: c.subjectStrand?.name ?? null, subjectStrandWeight: c.subjectStrand ? Number(c.subjectStrand.contributionPercent) : null })),
             gradeScales: score.template.gradingSystem.gradeScales,
           },
           cells: score.componentScores.map((c) => ({ componentId: c.componentId, componentName: c.component.name, weight: Number(c.component.weight), marksObtained: Number(c.marksObtained), maxMarks: Number(c.maxMarks), percentage: Number(c.percentage) })),

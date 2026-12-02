@@ -9,19 +9,24 @@ function setup() {
       lesson("lesson-b", "class-b", "strand-b", "teacher-b"),
     ]).mockResolvedValueOnce([]),
     updateMany: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null),
   };
   const offerings = [{ id: "offering-a", classId: "class-a" }, { id: "offering-b", classId: "class-b" }];
   const client = {
     subject: { findFirst: vi.fn().mockResolvedValue({ id: "subject" }) },
     subjectStrand: {
-      findMany: vi.fn().mockResolvedValue([{ id: "strand-a" }, { id: "strand-b" }]),
+      findMany: vi.fn().mockResolvedValue([{ id: "strand-a", isActive: true, contributionPercent: 50 }, { id: "strand-b", isActive: true, contributionPercent: 50 }]),
       update: vi.fn().mockResolvedValueOnce({ id: "strand-a" }).mockResolvedValueOnce({ id: "strand-b" }),
     },
-    classSubject: { findMany: vi.fn().mockResolvedValue(offerings) },
+    classSubject: { findMany: vi.fn().mockResolvedValue(offerings), findFirst: vi.fn().mockResolvedValue(null) },
     teacher: {
       count: vi.fn(({ where }: { where: { id: { in: string[] } } }) => where.id.in.length),
     },
-    subjectTeacher: { findMany: vi.fn().mockResolvedValue([{ teacherId: "teacher-a" }, { teacherId: "teacher-b" }, { teacherId: "teacher-c" }]) },
+    subjectTeacher: {
+      findMany: vi.fn().mockResolvedValue([{ teacherId: "teacher-a" }, { teacherId: "teacher-b" }, { teacherId: "teacher-c" }]),
+      deleteMany: vi.fn(), createMany: vi.fn(),
+    },
+    assessmentScore: { findFirst: vi.fn().mockResolvedValue(null) },
     classSubjectStrandAssignment: { deleteMany: vi.fn(), createMany: vi.fn() },
     timetableEntry,
     $transaction: vi.fn((run: (tx: unknown) => unknown) => run(client)),
@@ -41,8 +46,8 @@ function lesson(id: string, classId: string, subjectStrandId: string, teacherId:
 
 function strand(id: string, teacherId: string) {
   return {
-    id, name: id, sortOrder: 0, examWeightPercent: 0, isActive: true,
-    assignments: [{ classId: "class-a", teacherId }, { classId: "class-b", teacherId }],
+    id, name: id, sortOrder: 0, teacherId, contributionPercent: 50, isActive: true,
+    assignments: [],
   };
 }
 

@@ -16,11 +16,30 @@ export interface ReportComponent {
   componentType: string;
   maxMarks: number;
   weight: number;
+  subjectStrandId?: string | null;
+  subjectStrandName?: string | null;
+  subjectStrandWeight?: number | null;
 }
 
 export interface ReportCell {
   componentId: string;
   marksObtained: number;
+}
+
+export function learningAreaBreakdown(components: readonly ReportComponent[], cells: readonly ReportCell[]) {
+  return [...new Map(components.filter((component) => component.subjectStrandId).map((component) => [component.subjectStrandId!, component])).values()].map((area) => {
+    const areaComponents = components.filter((component) => component.subjectStrandId === area.subjectStrandId);
+    const areaWeight = areaComponents.reduce((sum, component) => sum + component.weight, 0) || 100;
+    const score = areaComponents.reduce((sum, component) => {
+      if (component.maxMarks <= 0) return sum;
+      const own = cells.filter((cell) => cell.componentId === component.id);
+      if (!own.length) return sum;
+      const average = own.reduce((markSum, cell) => markSum + cell.marksObtained / component.maxMarks, 0) / own.length;
+      return sum + average * component.weight / areaWeight * 100;
+    }, 0);
+    const contributionPercent = area.subjectStrandWeight ?? 0;
+    return { id: area.subjectStrandId!, name: area.subjectStrandName ?? "Teaching area", score: round2(score), contribution: round2(score * contributionPercent / 100), weight: contributionPercent };
+  });
 }
 
 export interface ScoreSplit {
@@ -46,7 +65,23 @@ export function splitScore(components: readonly ReportComponent[], cells: readon
   let classWeight = 0;
   let examScore = 0;
   let examWeight = 0;
-  for (const component of components) {
+  const areas = new Map<string, ReportComponent[]>();
+  for (const component of components) if (component.subjectStrandId) areas.set(component.subjectStrandId, [...(areas.get(component.subjectStrandId) ?? []), component]);
+  if (areas.size) {
+    for (const areaComponents of areas.values()) {
+      const areaShare = areaComponents[0]?.subjectStrandWeight ?? 0;
+      const areaWeight = areaComponents.reduce((sum, component) => sum + component.weight, 0) || 100;
+      for (const component of areaComponents) {
+        const isExam = EXAM_COMPONENT_TYPES.includes(component.componentType);
+        const weight = component.weight / areaWeight * areaShare;
+        if (isExam) examWeight += weight; else classWeight += weight;
+        const own = cells.filter((cell) => cell.componentId === component.id);
+        if (!own.length || component.maxMarks <= 0) continue;
+        const contribution = (own.reduce((sum, cell) => sum + cell.marksObtained / component.maxMarks, 0) / own.length) * weight;
+        if (isExam) examScore += contribution; else classScore += contribution;
+      }
+    }
+  } else for (const component of components) {
     const isExam = EXAM_COMPONENT_TYPES.includes(component.componentType);
     if (isExam) examWeight += component.weight;
     else classWeight += component.weight;
@@ -136,13 +171,14 @@ export function buildSubjectRow(row: ScoreRow) {
     examWeight: split.examWeight,
     totalWeight: split.totalWeight,
     gradeRemark: gradeRemark(row.grade, row.template.gradeScales),
-    components: row.cells.map((cell) => ({
+    components: row.template.components.some((component) => component.subjectStrandId) ? [] : row.cells.map((cell) => ({
       name: cell.componentName,
       marksObtained: cell.marksObtained,
       maxMarks: cell.maxMarks,
       percentage: cell.percentage,
       weight: cell.weight,
     })),
+    learningAreas: learningAreaBreakdown(row.template.components, row.cells),
   };
 }
 

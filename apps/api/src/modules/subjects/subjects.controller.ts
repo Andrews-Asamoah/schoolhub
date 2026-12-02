@@ -16,10 +16,12 @@ import {
   setSubjectClassesSchema,
   setSubjectTeachersSchema,
   setSubjectStrandsSchema,
+  setSubjectTeachingTeamSchema,
   type SaveSubjectInput,
   type SetSubjectClassesInput,
   type SetSubjectTeachersInput,
   type SetSubjectStrandsInput,
+  type SetSubjectTeachingTeamInput,
 } from "@schoolhub/shared";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
 import { Roles } from "../../common/decorators/roles.decorator.js";
@@ -82,6 +84,16 @@ export class SubjectsController {
     @Body(new ZodValidationPipe(setSubjectStrandsSchema)) body: SetSubjectStrandsInput,
   ) {
     return this.subjects.setStrands(school.id, id, body);
+  }
+
+  @Put(":id/teaching-team")
+  @Roles("owner", "admin")
+  setTeachingTeam(
+    @CurrentSchool() school: School,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(setSubjectTeachingTeamSchema)) body: SetSubjectTeachingTeamInput,
+  ) {
+    return this.subjects.setTeachingTeam(school.id, id, body);
   }
 
   @Put(":id/teachers")

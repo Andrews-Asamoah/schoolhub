@@ -57,6 +57,7 @@ export function ReportPreview({
                 {component.name}: {component.marksObtained}/{component.maxMarks}
               </Text>
             ))}
+            {row.learningAreas?.map((area) => <Text key={area.id}>  {area.name}: {area.score.toFixed(1)}/100 · {area.weight}% of subject</Text>)}
           </View>
         ))}
         {approval?.teacher?.remark ? (

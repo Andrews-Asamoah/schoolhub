@@ -381,7 +381,7 @@ export class AssessmentEntryService {
         classes: { select: { classId: true } },
         components: {
           orderBy: { displayOrder: "asc" },
-          include: { subjectStrand: { select: { id: true, name: true, subjectId: true } } },
+          include: { subjectStrand: { select: { id: true, name: true, subjectId: true, contributionPercent: true } } },
         },
         gradingSystem: { include: { gradeScales: { orderBy: { displayOrder: "asc" } } } },
       },
@@ -449,6 +449,7 @@ export class AssessmentEntryService {
             expectedCount: component.expectedCount,
             subjectStrandId: component.subjectStrandId,
             subjectStrandName: component.subjectStrand?.name ?? null,
+            subjectStrandWeight: component.subjectStrand ? Number(component.subjectStrand.contributionPercent) : null,
           }),
         ),
         bands: row.gradingSystem.gradeScales.map(

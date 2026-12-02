@@ -8,6 +8,7 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import {
   canManageAcademicContext,
 } from "../../common/academic-context.js";
+import { learningAreaBreakdown } from "./report-card-data.js";
 
 @Injectable()
 export class AssessmentsService {
@@ -81,6 +82,7 @@ export class AssessmentsService {
       where: { studentId, termId, template: { category: "TERMLY" } },
       include: {
         subject: true,
+        template: { include: { components: { include: { subjectStrand: { select: { name: true, contributionPercent: true } } } } } },
         componentScores: { include: { component: true } },
       },
     });
@@ -97,7 +99,21 @@ export class AssessmentsService {
       termId,
       academicYear: term.academicYear,
       class: enrollment.class,
-      scores,
+      scores: scores.map((score) => ({
+        ...score,
+        learningAreas: learningAreaBreakdown(
+          score.template.components.map((component) => ({
+            id: component.id,
+            componentType: component.componentType,
+            maxMarks: Number(component.maxMarks),
+            weight: Number(component.weight),
+            subjectStrandId: component.subjectStrandId,
+            subjectStrandName: component.subjectStrand?.name ?? null,
+            subjectStrandWeight: component.subjectStrand ? Number(component.subjectStrand.contributionPercent) : null,
+          })),
+          score.componentScores.map((cell) => ({ componentId: cell.componentId, marksObtained: Number(cell.marksObtained) })),
+        ),
+      })),
       remarks,
     };
   }

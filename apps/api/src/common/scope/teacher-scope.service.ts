@@ -9,7 +9,7 @@ import { assignedClassIds } from "./teacher-access.js";
  * A class counts as "taught" when the teacher is, in the current academic year:
  *  - its class teacher (an active ClassTeacherAssignment),
  *  - the assigned teacher of one of its subjects (ClassSubject.teacherId), or a teacher of one of
- *    its teaching areas (ClassSubjectStrandAssignment), or
+ *    its teaching areas (a subject-wide area teacher or a legacy class override), or
  *  - scheduled to teach it on the timetable.
  */
 export interface TeacherAssignments {
@@ -72,7 +72,7 @@ export class TeacherScopeService {
       ...(currentYear ? { OR: [{ academicYearId: currentYear.id }, { academicYearId: null }] } : {}),
     };
 
-    const [classTeacher, subjects, strandAssignments] = await Promise.all([
+    const [classTeacher, subjects, strandAssignments, defaultStrandAssignments] = await Promise.all([
       db.classTeacherAssignment.findMany({
         where: {
           schoolId,
@@ -92,7 +92,22 @@ export class TeacherScopeService {
         },
         select: { subjectStrandId: true, classSubject: { select: { classId: true, subjectId: true } } },
       }),
+      db.classSubject.findMany({
+        where: { class: classInScope, subject: { isActive: true, deletedAt: null, strands: { some: { teacherId: teacher.id, isActive: true } } } },
+        select: {
+          classId: true,
+          subjectId: true,
+          subject: { select: { strands: { where: { teacherId: teacher.id, isActive: true }, select: { id: true } } } },
+        },
+      }),
     ]);
+    const overridden = new Set(strandAssignments.map((row) => `${row.classSubject.classId}:${row.subjectStrandId}`));
+    const effectiveStrandAssignments = [
+      ...strandAssignments.map((row) => ({ classId: row.classSubject.classId, subjectId: row.classSubject.subjectId, subjectStrandId: row.subjectStrandId })),
+      ...defaultStrandAssignments.flatMap((row) => row.subject.strands
+        .filter((strand) => !overridden.has(`${row.classId}:${strand.id}`))
+        .map((strand) => ({ classId: row.classId, subjectId: row.subjectId, subjectStrandId: strand.id }))),
+    ];
 
     return {
       currentYearId: currentYear?.id ?? null,
@@ -100,11 +115,7 @@ export class TeacherScopeService {
         teacherId: teacher.id,
         classTeacherClassIds: [...new Set(classTeacher.map((row) => row.classId))],
         subjectAssignments: subjects,
-        subjectStrandAssignments: strandAssignments.map((row) => ({
-          classId: row.classSubject.classId,
-          subjectId: row.classSubject.subjectId,
-          subjectStrandId: row.subjectStrandId,
-        })),
+        subjectStrandAssignments: effectiveStrandAssignments,
       } satisfies TeacherAssignments,
     };
   }

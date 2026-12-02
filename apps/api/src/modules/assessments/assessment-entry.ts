@@ -89,6 +89,7 @@ export interface EntryComponent {
   expectedCount: number;
   subjectStrandId?: string | null;
   subjectStrandName?: string | null;
+  subjectStrandWeight?: number | null;
   canEdit?: boolean;
 }
 
@@ -138,10 +139,43 @@ export function computeStudentResult(
   let totalScore = 0;
   let totalWeight = 0;
   let complete = true;
+  const cellsByComponent = new Map<string, MarkCell[]>();
+  for (const cell of cells) {
+    const bucket = cellsByComponent.get(cell.componentId);
+    if (bucket) bucket.push(cell);
+    else cellsByComponent.set(cell.componentId, [cell]);
+  }
+
+  const areas = new Map<string, { weight: number; components: EntryComponent[] }>();
+  for (const component of components) {
+    if (!component.subjectStrandId) continue;
+    const area = areas.get(component.subjectStrandId) ?? { weight: component.subjectStrandWeight ?? 0, components: [] };
+    area.components.push(component);
+    areas.set(component.subjectStrandId, area);
+  }
+  const areaMode = areas.size > 0;
+  const scoredAreas = new Set<string>();
 
   for (const component of components) {
+    if (areaMode && component.subjectStrandId) {
+      if (scoredAreas.has(component.subjectStrandId)) continue;
+      scoredAreas.add(component.subjectStrandId);
+      const area = areas.get(component.subjectStrandId)!;
+      const areaWeight = area.components.reduce((sum, item) => sum + item.weight, 0);
+      totalWeight += area.weight;
+      for (const item of area.components) {
+        const own = cellsByComponent.get(item.id) ?? [];
+        if (own.length === 0) {
+          if (item.isRequired) complete = false;
+          continue;
+        }
+        const average = own.reduce((sum, cell) => sum + cell.marks / item.maxMarks, 0) / own.length;
+        if (areaWeight > 0) totalScore += average * (item.weight / areaWeight) * area.weight;
+      }
+      continue;
+    }
     totalWeight += component.weight;
-    const own = cells.filter((cell) => cell.componentId === component.id);
+    const own = cellsByComponent.get(component.id) ?? [];
     if (own.length === 0) {
       if (component.isRequired) complete = false;
       continue;

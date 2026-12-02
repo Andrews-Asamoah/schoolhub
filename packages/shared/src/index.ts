@@ -1371,21 +1371,24 @@ export const setSubjectTeachersSchema = z.object({
 });
 export type SetSubjectTeachersInput = z.infer<typeof setSubjectTeachersSchema>;
 
-/** Replace a subject's strand metadata and its class-specific teacher allocations. */
-export const setSubjectStrandsSchema = z.object({
-  strands: z.array(z.object({
+/** Replace a subject's strand metadata and any legacy per-class exceptions. */
+const subjectStrandInputSchema = z.object({
     id: z.string().min(1).optional(),
     name: z.string().trim().min(2).max(80),
     code: z.string().trim().max(20).optional(),
     description: z.string().trim().max(500).optional(),
     sortOrder: z.number().int().min(0).max(100).default(0),
-    examWeightPercent: z.number().min(0).max(100).default(0),
+    teacherId: z.string().min(1).nullable().optional(),
+    contributionPercent: z.number().min(0).max(100).default(0),
     isActive: z.boolean().default(true),
     assignments: z.array(z.object({
       classId: z.string().min(1),
       teacherId: z.string().min(1),
     })).max(200).default([]),
-  })).max(50),
+  });
+const subjectStrandsSchema = z.array(subjectStrandInputSchema).max(50);
+export const setSubjectStrandsSchema = z.object({
+  strands: subjectStrandsSchema,
 }).superRefine((value, ctx) => {
   const names = new Set<string>();
   for (const strand of value.strands) {
@@ -1401,6 +1404,12 @@ export const setSubjectStrandsSchema = z.object({
   }
 });
 export type SetSubjectStrandsInput = z.infer<typeof setSubjectStrandsSchema>;
+
+export const setSubjectTeachingTeamSchema = z.object({
+  teacherIds: z.array(z.string().min(1)).max(200),
+  strands: subjectStrandsSchema,
+});
+export type SetSubjectTeachingTeamInput = z.infer<typeof setSubjectTeachingTeamSchema>;
 
 // ============================================================================
 // TIMETABLE
@@ -2006,9 +2015,30 @@ export const saveAssessmentTemplateSchema = z
     components: z.array(assessmentComponentInputSchema).min(1, "Add at least one component").max(12),
   })
   .superRefine((value, ctx) => {
-    const total = value.components.reduce((sum, component) => sum + component.weight, 0);
-    if (Math.abs(total - 100) > 0.01) {
-      ctx.addIssue({ code: "custom", path: ["components"], message: `Component weights must add up to 100%. They add up to ${Math.round(total * 100) / 100}%.` });
+    const areaIds = new Set(value.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
+    if (areaIds.size) {
+      if (value.components.some((component) => !component.subjectStrandId)) {
+        ctx.addIssue({ code: "custom", path: ["components"], message: "Assign every component to a teaching area when a subject has teaching areas." });
+      }
+      let classWeightForFirstArea: number | null = null;
+      for (const areaId of areaIds) {
+        const area = value.components.filter((component) => component.subjectStrandId === areaId);
+        const total = area.reduce((sum, component) => sum + component.weight, 0);
+        if (Math.abs(total - 100) > 0.01) {
+          ctx.addIssue({ code: "custom", path: ["components"], message: `Components in each teaching area must add up to 100%. An area adds up to ${Math.round(total * 100) / 100}%.` });
+        }
+        const classWeight = area.filter((component) => component.componentType !== "FINAL_EXAM").reduce((sum, component) => sum + component.weight, 0);
+        if (classWeightForFirstArea == null) classWeightForFirstArea = classWeight;
+        else if (Math.abs(classWeight - classWeightForFirstArea) > 0.01) {
+          ctx.addIssue({ code: "custom", path: ["components"], message: "Keep the class-score and exam split consistent across teaching areas." });
+          break;
+        }
+      }
+    } else {
+      const total = value.components.reduce((sum, component) => sum + component.weight, 0);
+      if (Math.abs(total - 100) > 0.01) {
+        ctx.addIssue({ code: "custom", path: ["components"], message: `Component weights must add up to 100%. They add up to ${Math.round(total * 100) / 100}%.` });
+      }
     }
     if (value.category === "MOCK") {
       if (!value.academicYearId) ctx.addIssue({ code: "custom", path: ["academicYearId"], message: "Choose the academic year this mock belongs to." });

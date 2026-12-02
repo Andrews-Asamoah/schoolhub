@@ -96,6 +96,10 @@ export default function StudentReportsScreen() {
                     }
                     divider={index < entries.length - 1}
                   />
+                  {score.learningAreas?.map((area) => <View key={area.id} style={{ marginStart: spacing.lg, paddingVertical: spacing.xs }}>
+                    <Text style={[type.caption, { color: colors.mutedForeground }]}>{area.name} · {area.weight}% of subject</Text>
+                    <Text style={[type.bodyStrong, { color: colors.foreground }]}>{area.score.toFixed(1)} / 100</Text>
+                  </View>)}
                 </View>
               ))}
             </>

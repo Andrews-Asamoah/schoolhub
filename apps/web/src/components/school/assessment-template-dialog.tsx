@@ -115,7 +115,13 @@ export function AssessmentTemplateDialog({
   const selectedSubject = setup.subjects.find((subject) => subject.code === subjectCode);
   const subjectStrands = selectedSubject?.strands ?? [];
   const totalWeight = Math.round(rows.reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100;
-  const weightOk = Math.abs(totalWeight - 100) <= 0.01;
+  const areaWeights = subjectStrands.map((strand) => ({ name: strand.name, total: Math.round(rows.filter((row) => row.subjectStrandId === strand.id).reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100 }));
+  const weightOk = subjectStrands.length
+    ? rows.every((row) => Boolean(row.subjectStrandId)) && areaWeights.every((area) => Math.abs(area.total - 100) <= 0.01)
+    : Math.abs(totalWeight - 100) <= 0.01;
+  const weightSummary = subjectStrands.length
+    ? areaWeights.map((area) => `${area.name} ${area.total}%`).join(" · ")
+    : `Weights total ${totalWeight}%`;
 
   // A standard mock is one total out of 100, so the component editor stays out of the way.
   const showComponents = !isMock || rows.length !== 1;
@@ -368,7 +374,7 @@ export function AssessmentTemplateDialog({
                 className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${weightOk ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}
               >
                 {weightOk ? <CircleCheck className="size-3.5" /> : <CircleAlert className="size-3.5" />}
-                Weights total {totalWeight}%{weightOk ? "" : ", needs to be 100%"}
+                {weightSummary}{weightOk ? "" : subjectStrands.length ? " · each area must total 100%" : " · needs to be 100%"}
               </p>
             </div>
             <div className="hidden grid-cols-[1fr_8rem_4.5rem_4.5rem_auto] gap-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70 sm:grid" aria-hidden="true">

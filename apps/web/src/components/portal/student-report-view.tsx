@@ -65,6 +65,13 @@ export function StudentReportView() {
       approval={active.approval}
       published={{ publishedAt: active.publishedAt }}
     />}
+    {active?.data.subjects?.some((row) => row.learningAreas?.length) && <section className="space-y-3 rounded-2xl border border-primary/15 bg-card p-4 print:hidden" aria-label="Teaching area feedback">
+      <div><h2 className="text-sm font-bold">Teaching area progress</h2><p className="mt-1 text-xs text-muted-foreground">Use these marks to see where to focus. The official report shows the combined subject score.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">{(active.data.subjects ?? []).flatMap((row) => (row.learningAreas ?? []).map((area) => <article key={`${row.subject.id}:${area.id}`} className="rounded-xl border border-border p-3">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold">{row.subject.name}</p><p className="text-[11px] text-muted-foreground">{area.name} · contributes {area.weight}%</p></div><p className="text-sm font-bold tabular-nums">{area.score.toFixed(1)}<span className="text-[10px] font-medium text-muted-foreground"> / 100</span></p></div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, area.score))}%` }} /></div>
+      </article>))}</div>
+    </section>}
     <style>{`@media print { body * { visibility: hidden; } .report-print-area, .report-print-area * { visibility: visible; } .report-print-area { position: absolute; inset: 0; width: 100%; border: 0; box-shadow: none; padding: 0; background: white !important; color: black !important; } .report-print-area section { break-inside: avoid; } @page { size: A4; margin: 12mm; } }`}</style>
   </div>;
 }

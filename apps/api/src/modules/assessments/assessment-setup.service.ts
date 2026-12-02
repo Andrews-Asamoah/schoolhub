@@ -533,6 +533,11 @@ export class AssessmentSetupService {
           throw new BadRequestException("Choose a teaching area belonging to the selected subject.");
         }
       }
+      if (strandIds.size > 0) {
+        const configured = new Set(input.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
+        const missing = [...strandIds].filter((strandId) => !configured.has(strandId));
+        if (missing.length) throw new BadRequestException("Add at least one assessment component for every active teaching area.");
+      }
     }
     if (sameName) {
       throw new ConflictException(

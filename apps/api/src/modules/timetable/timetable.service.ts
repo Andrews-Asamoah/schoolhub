@@ -400,7 +400,7 @@ export class TimetableService {
         where: { id: input.subjectId, schoolId, deletedAt: null, isActive: true },
         select: {
           id: true,
-          strands: { where: { isActive: true }, select: { id: true } },
+          strands: { where: { isActive: true }, select: { id: true, teacherId: true } },
         },
       });
       if (!subject) throw new BadRequestException('Choose an active subject from this school.');
@@ -424,14 +424,16 @@ export class TimetableService {
           },
           select: { teacherId: true },
         });
-        if (!assignment) {
+        const area = subject.strands.find((strand) => strand.id === input.subjectStrandId);
+        const assignedTeacherId = assignment?.teacherId ?? area?.teacherId ?? null;
+        if (!assignedTeacherId) {
           throw new BadRequestException('This teaching area has no teacher assigned to the selected class.');
         }
-        if (input.teacherId && input.teacherId !== assignment.teacherId) {
-          throw new BadRequestException('The timetable teacher must match the teacher assigned to this teaching area and class.');
+        if (input.teacherId && input.teacherId !== assignedTeacherId) {
+          throw new BadRequestException('The timetable teacher must match the teacher assigned to this teaching area.');
         }
         subjectStrandId = input.subjectStrandId;
-        teacherId = assignment.teacherId;
+        teacherId = assignedTeacherId;
       } else {
         if (input.subjectStrandId) {
           throw new BadRequestException('This subject does not have teaching areas configured.');
