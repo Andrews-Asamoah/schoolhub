@@ -14,6 +14,8 @@ model AssessmentEntrySubmission {
   templateId       String
   classId          String
   subjectId        String
+  subjectStrandId  String?
+  scopeKey         String   @default("ALL")
   termId           String
   submittedById    String
   submittedAt      DateTime @default(now())
@@ -22,8 +24,9 @@ model AssessmentEntrySubmission {
 
   school   School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   template AssessmentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  subjectStrand SubjectStrand? @relation(fields: [subjectStrandId], references: [id], onDelete: Cascade)
 
-  @@unique([templateId, classId, subjectId, termId], map: "assessment_submission_sheet_key")
+  @@unique([templateId, classId, subjectId, termId, scopeKey], map: "assessment_submission_scope_key")
   @@index([schoolId, termId], map: "assessment_submissions_school_term_idx")
   @@map("assessment_entry_submissions")
 }
@@ -36,6 +39,8 @@ model AssessmentMarkCorrection {
   templateId   String
   classId      String
   subjectId    String
+  subjectStrandId String?
+  scopeKey     String   @default("ALL")
   termId       String
   reason       String                     @db.VarChar(2000)
   status       AssessmentCorrectionStatus @default(PENDING)
@@ -47,10 +52,11 @@ model AssessmentMarkCorrection {
 
   school   School                        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   template AssessmentTemplate             @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  subjectStrand SubjectStrand?             @relation(fields: [subjectStrandId], references: [id], onDelete: Cascade)
   items    AssessmentMarkCorrectionItem[]
 
   @@index([schoolId, status, requestedAt(sort: Desc)], map: "assessment_corrections_school_status_idx")
-  @@index([templateId, classId, subjectId, status], map: "assessment_corrections_sheet_status_idx")
+  @@index([templateId, classId, subjectId, scopeKey, status], map: "assessment_corrections_sheet_status_idx")
   @@map("assessment_mark_corrections")
 }
 

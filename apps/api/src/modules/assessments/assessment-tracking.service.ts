@@ -77,7 +77,7 @@ export class AssessmentTrackingService {
       select: {
         id: true, classId: true, subjectId: true, teacherId: true,
         class: { select: { id: true, name: true, level: true, departmentId: true } },
-        subject: { select: { id: true, name: true, code: true, strands: { select: { id: true, name: true, teacherId: true } } } },
+        subject: { select: { id: true, name: true, code: true, strands: { where: { isActive: true }, select: { id: true, name: true, teacherId: true } } } },
         strandAssignments: { select: { subjectStrandId: true, teacherId: true } },
       },
     });
@@ -115,7 +115,7 @@ export class AssessmentTrackingService {
       db.assessmentExtension.findMany({ where: { templateId: selected.id }, select: { classId: true, teacherId: true, deadline: true } }),
       db.assessmentMarkCorrection.findMany({
         where: { schoolId, templateId: selected.id, termId: term.id, status: "PENDING" },
-        select: { classId: true, subjectId: true },
+        select: { classId: true, subjectId: true, scopeKey: true },
       }),
     ]);
 
@@ -169,15 +169,17 @@ export class AssessmentTrackingService {
         progressBySubjectArea.set(key, byArea);
       }
     }
-    const submissionBySheet = new Map(submissions.map((row) => [`${row.classId}|${row.subjectId}`, row]));
-    const pendingBySheet = new Set(pending.map((row) => `${row.classId}|${row.subjectId}`));
+    const submissionBySheet = new Map(submissions.map((row) => [`${row.classId}|${row.subjectId}|${row.scopeKey}`, row]));
+    const pendingBySheet = new Set(pending.map((row) => `${row.classId}|${row.subjectId}|${row.scopeKey}`));
 
     const now = new Date();
     const areas = [...componentsByArea].map(([id]) => ({ id, name: areaNames.get(id) ?? "Teaching area", code: areaCodes.get(id) ?? null }));
     const sheets = applicable.flatMap((link) => {
       const key = `${link.classId}|${link.subjectId}`;
-      const submission = submissionBySheet.get(key) ?? null;
       const buildSheet = (area?: { id: string; name: string; code: string | null }) => {
+        const scopeKey = area?.id ?? "ALL";
+        const scopedKey = `${key}|${scopeKey}`;
+        const submission = submissionBySheet.get(scopedKey) ?? null;
         const assignment = area ? link.strandAssignments.find((row) => row.subjectStrandId === area.id) : null;
         const strand = area ? link.subject.strands.find((row) => row.id === area.id) : null;
         const teacherIds = area
@@ -204,10 +206,11 @@ export class AssessmentTrackingService {
         deadline,
         status: trackingStatus(stats, submission !== null, deadline, now),
         submittedAt: submission?.submittedAt ?? null,
-        hasPendingCorrection: pendingBySheet.has(key),
+        hasPendingCorrection: pendingBySheet.has(scopedKey),
       };
       };
-      return areas.length ? areas.map((area) => buildSheet(area)) : [buildSheet()];
+      const linkAreas = areas.filter((area) => link.subject.strands.some((strand) => strand.id === area.id));
+      return linkAreas.length ? linkAreas.map((area) => buildSheet(area)) : [buildSheet()];
     });
 
     const teacherNames = await this.teacherNames([...new Set(sheets.flatMap((sheet) => sheet.teacherIds))]);
@@ -316,7 +319,7 @@ export class AssessmentTrackingService {
     const db = this.prisma.client;
     const term = await this.currentTerm(schoolId);
     const submission = await db.assessmentEntrySubmission.findFirst({
-      where: { schoolId, templateId: input.templateId, classId: input.classId, subjectId: input.subjectId, termId: term.id },
+      where: { schoolId, templateId: input.templateId, classId: input.classId, subjectId: input.subjectId, termId: term.id, scopeKey: input.subjectStrandId ?? "ALL" },
       select: { id: true },
     });
     if (!submission) throw new BadRequestException("These marks have not been submitted.");
@@ -333,7 +336,7 @@ export class AssessmentTrackingService {
       await tx.auditLog.create({
         data: {
           schoolId, userId: actorId, action: "UPDATE", entityType: "AssessmentSubmission",
-          entityId: `${input.templateId}:${input.classId}:${input.subjectId}:${term.id}`,
+          entityId: `${input.templateId}:${input.classId}:${input.subjectId}:${term.id}:${input.subjectStrandId ?? "ALL"}`,
           newValues: { reopened: true, reason: input.reason },
         },
       });

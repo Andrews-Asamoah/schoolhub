@@ -51,9 +51,10 @@ export class AssessmentsController {
     @Query("classId") classId: string,
     @Query("subjectId") subjectId: string,
     @Query("templateId") templateId?: string,
+    @Query("subjectStrandId") subjectStrandId?: string,
   ) {
     if (!classId || !subjectId) throw new BadRequestException("Choose a class and a subject.");
-    return this.entry.getSheet(school.id, user.id, role, { classId, subjectId, templateId });
+    return this.entry.getSheet(school.id, user.id, role, { classId, subjectId, templateId, subjectStrandId });
   }
 
   @Put("entry")
@@ -80,10 +81,11 @@ export class AssessmentsController {
     @Query("classId") classId: string,
     @Query("subjectId") subjectId: string,
     @Query("templateId") templateId: string,
+    @Query("subjectStrandId") subjectStrandId?: string,
   ) {
     if (!file) throw new BadRequestException("Choose a CSV or XLSX file.");
     if (!classId || !subjectId || !templateId) throw new BadRequestException("Choose a class, a subject and an assessment.");
-    return this.marksImport.preview(school.id, user.id, role, { classId, subjectId, templateId }, file);
+    return this.marksImport.preview(school.id, user.id, role, { classId, subjectId, templateId, subjectStrandId }, file);
   }
 
   /** Saves one batch of previewed rows in a single transaction; every row gets its own created/updated/failed result. */

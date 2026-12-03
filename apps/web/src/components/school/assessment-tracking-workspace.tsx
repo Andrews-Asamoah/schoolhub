@@ -258,7 +258,7 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
               <TableCell className="print:hidden">
                 <div className="flex justify-end gap-1.5">
                   {sheet.status === "SUBMITTED" ? (
-                    <button type="button" onClick={() => onReopen(sheet)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 font-semibold hover:bg-muted"><Unlock className="size-3.5" /> {sheet.subjectStrandId ? "Reopen subject" : "Reopen"}</button>
+                    <button type="button" onClick={() => onReopen(sheet)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 font-semibold hover:bg-muted"><Unlock className="size-3.5" /> {sheet.subjectStrandId ? "Reopen area" : "Reopen"}</button>
                   ) : sheet.total > 0 && (
                     <button type="button" onClick={() => onExtend(sheet)} className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 font-semibold hover:bg-muted">Extend</button>
                   )}
@@ -304,11 +304,11 @@ function ExtendModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSh
 function ReopenModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSheet; templateId: string; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const save = useMutation({
-    mutationFn: () => post("/assessments/tracking/reopen", { templateId, classId: sheet.classId, subjectId: sheet.subjectId, reason }),
+    mutationFn: () => post("/assessments/tracking/reopen", { templateId, classId: sheet.classId, subjectId: sheet.subjectId, subjectStrandId: sheet.subjectStrandId ?? undefined, reason }),
     onSuccess: onDone,
   });
   return (
-    <FormModal title="Reopen submitted marks" description={`${sheet.subjectName}${sheet.subjectStrandCode || sheet.subjectStrandName ? ` (${sheet.subjectStrandCode || sheet.subjectStrandName})` : ""} · ${sheet.className}. Reopening affects the parent subject sheet and all its teaching areas; the teacher can edit marks again.`} onClose={onClose}
+      <FormModal title="Reopen submitted marks" description={`${sheet.subjectName}${sheet.subjectStrandCode || sheet.subjectStrandName ? ` (${sheet.subjectStrandCode || sheet.subjectStrandName})` : ""} · ${sheet.className}. Only this teaching area's sign-off is removed; other teaching areas remain submitted.`} onClose={onClose}
       onSubmit={() => save.mutate()} submitLabel="Reopen" submitting={save.isPending} submitDisabled={reason.trim().length < 10} error={save.error?.message ?? null} size="md">
       <FormField label="Reason" htmlFor="reopen-reason" hint="At least 10 characters. This is recorded in the audit trail."><FormTextarea id="reopen-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></FormField>
     </FormModal>

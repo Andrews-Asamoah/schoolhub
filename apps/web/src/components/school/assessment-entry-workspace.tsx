@@ -32,6 +32,8 @@ interface SheetStudent {
   marks: { componentId: string; occurrenceIndex: number; marks: number }[];
   totalScore: number;
   percentage: number;
+  aggregatePercentage: number;
+  aggregateComplete: boolean;
   grade: string | null;
   complete: boolean;
   excused: boolean;
@@ -42,6 +44,8 @@ interface Sheet {
   subject: { id: string; name: string };
   term: { id: string; name: string };
   templates: { id: string; name: string }[];
+  areaOptions: { id: string; name: string; code: string | null; contributionPercent: number }[];
+  area?: { id: string; name: string; code: string | null; contributionPercent: number } | null;
   template: { id: string; name: string; deadline: string | null; components: Component[]; grades: { grade: string; description: string; minScore: number; maxScore: number }[]; gradingMethod?: GradingMethod; boundaries?: { grade: string; minScore: number }[] | null } | null;
   students: SheetStudent[];
   stats: { count: number; mean: number | null; median: number | null; highest: number | null; lowest: number | null; passRate: number | null };
@@ -58,6 +62,7 @@ interface SubjectRow {
   name: string;
   isActive: boolean;
   classes: { classId: string; className: string }[];
+  strands?: { id: string; name: string; code: string | null; isActive: boolean }[];
 }
 
 const cellKey = (studentId: string, componentId: string, slot: number) => `${studentId}|${componentId}|${slot}`;
@@ -90,7 +95,7 @@ export function AssessmentEntryWorkspace({
 
   // class -> subjects the person can enter marks for
   const catalogue = useMemo(() => {
-    const classes = new Map<string, { id: string; name: string; subjects: { id: string; name: string }[] }>();
+    const classes = new Map<string, { id: string; name: string; subjects: { id: string; name: string; areaNames?: string[] }[] }>();
     if (mode === "teacher") {
       for (const klass of teaching.data?.classes ?? []) {
         if (klass.subjects.length) classes.set(klass.id, { id: klass.id, name: klass.name, subjects: klass.subjects });
@@ -99,7 +104,11 @@ export function AssessmentEntryWorkspace({
       for (const subject of subjects.data ?? []) {
         for (const link of subject.classes) {
           const entry = classes.get(link.classId) ?? { id: link.classId, name: link.className, subjects: [] };
-          entry.subjects.push({ id: subject.id, name: subject.name });
+          entry.subjects.push({
+            id: subject.id,
+            name: subject.name,
+            areaNames: subject.strands?.filter((strand) => strand.isActive).map((strand) => strand.code ?? strand.name),
+          });
           classes.set(link.classId, entry);
         }
       }
@@ -110,6 +119,7 @@ export function AssessmentEntryWorkspace({
   const [classId, setClassId] = useState(initial?.classId ?? "");
   const [subjectId, setSubjectId] = useState(initial?.subjectId ?? "");
   const [templateId, setTemplateId] = useState("");
+  const [subjectStrandId, setSubjectStrandId] = useState("");
 
   const [correcting, setCorrecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -133,23 +143,27 @@ export function AssessmentEntryWorkspace({
   const effectiveClassId = activeClass?.id ?? "";
   const effectiveSubjectId = activeSubject?.id ?? "";
 
-  const sheetKey = ["assessments", "entry", effectiveClassId, effectiveSubjectId, templateId];
+  const sheetKey = ["assessments", "entry", effectiveClassId, effectiveSubjectId, templateId, subjectStrandId];
   const sheetQuery = useQuery({
     queryKey: sheetKey,
     queryFn: () =>
       apiFetch<Sheet>(
-        `/assessments/entry?classId=${effectiveClassId}&subjectId=${effectiveSubjectId}${templateId ? `&templateId=${templateId}` : ""}`,
+        `/assessments/entry?classId=${effectiveClassId}&subjectId=${effectiveSubjectId}${templateId ? `&templateId=${templateId}` : ""}${subjectStrandId ? `&subjectStrandId=${subjectStrandId}` : ""}`,
       ),
     enabled: !!effectiveClassId && !!effectiveSubjectId,
     retry: false,
   });
   const sheet = sheetQuery.data;
-  const [draft, setDraft] = useMarkDraft<{value:string;expectedMarks:number|null}>(JSON.stringify(["sba", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id]), (value): value is {value:string;expectedMarks:number|null} => { const row=value as {value?:unknown;expectedMarks?:unknown}|null; return !!row && typeof row.value === "string" && (row.expectedMarks === null || typeof row.expectedMarks === "number"); });
+  useEffect(() => {
+    if (!subjectStrandId && sheet?.areaOptions.length === 1) setSubjectStrandId(sheet.areaOptions[0]!.id);
+    else if (subjectStrandId && sheet?.areaOptions.length && !sheet.areaOptions.some((area) => area.id === subjectStrandId)) setSubjectStrandId("");
+  }, [sheet?.areaOptions, subjectStrandId]);
+  const [draft, setDraft] = useMarkDraft<{value:string;expectedMarks:number|null}>(JSON.stringify(["sba", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id, sheet?.area?.id]), (value): value is {value:string;expectedMarks:number|null} => { const row=value as {value?:unknown;expectedMarks?:unknown}|null; return !!row && typeof row.value === "string" && (row.expectedMarks === null || typeof row.expectedMarks === "number"); });
 
   // Keep absence choices in the same principal/role/term/sheet-scoped tab storage as marks.
   // Uploads and background refetches must not discard an unsubmitted choice.
   const [excuseDraft, setExcuseDraft] = useMarkDraft<boolean>(
-    JSON.stringify(["sba-excuses", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id]),
+    JSON.stringify(["sba-excuses", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id, sheet?.area?.id]),
     (value): value is boolean => typeof value === "boolean",
   );
   const excusedIds = new Set((sheet?.students ?? [])
@@ -220,6 +234,7 @@ export function AssessmentEntryWorkspace({
         classId: effectiveClassId,
         subjectId: effectiveSubjectId,
         templateId: sheet?.template?.id,
+        subjectStrandId: sheet?.area?.id,
         termId: sheet?.term.id,
         entries: student.marks.map((mark) => ({
           studentId: student.studentId,
@@ -246,7 +261,7 @@ export function AssessmentEntryWorkspace({
     mutationFn: () =>
       apiFetch<Sheet>("/assessments/entry/submit", {
         method: "POST",
-        body: JSON.stringify({ classId: effectiveClassId, subjectId: effectiveSubjectId, templateId: sheet?.template?.id, excusedStudentIds: [...excusedIds] }),
+        body: JSON.stringify({ classId: effectiveClassId, subjectId: effectiveSubjectId, templateId: sheet?.template?.id, subjectStrandId: sheet?.area?.id, excusedStudentIds: [...excusedIds] }),
       }),
     onSuccess: (result) => {
       setExcuseDraft({});
@@ -266,6 +281,7 @@ export function AssessmentEntryWorkspace({
           classId: effectiveClassId,
           subjectId: effectiveSubjectId,
           templateId: sheet?.template?.id,
+          subjectStrandId: sheet?.area?.id,
           reason: reason.trim(),
           applyNow: canApplyNow && applyNow,
           items: changes.map(({ studentId, componentId, occurrenceIndex, marks }) => ({ studentId, componentId, occurrenceIndex, marks })),
@@ -314,6 +330,7 @@ export function AssessmentEntryWorkspace({
   }
 
   const components = sheet?.template?.components ?? [];
+  const teachingAreas = sheet?.area ? [[sheet.area.id, sheet.area.name] as const] : [];
   const editable = !!sheet?.canEdit;
   const editableComponentIds = new Set(components.filter((component) => component.canEdit).map((component) => component.id));
 
@@ -322,27 +339,43 @@ export function AssessmentEntryWorkspace({
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border/80 bg-card p-4">
         <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
           Class
-          <Select value={effectiveClassId} onValueChange={(value) => guard(() => { setClassId(value); setSubjectId(""); setTemplateId(""); })}>
+          <Select value={effectiveClassId} onValueChange={(value) => guard(() => { setClassId(value); setSubjectId(""); setTemplateId(""); setSubjectStrandId(""); })}>
             <SelectTrigger aria-label="Class" className={`${field} min-w-40`}><SelectValue /></SelectTrigger>
             <SelectContent>{catalogue.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}</SelectContent>
           </Select>
         </label>
         <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
           Subject
-          <Select value={effectiveSubjectId || "__none__"} onValueChange={(value) => guard(() => { setSubjectId(value === "__none__" ? "" : value); setTemplateId(""); })}>
+          <Select value={effectiveSubjectId || "__none__"} onValueChange={(value) => guard(() => { setSubjectId(value === "__none__" ? "" : value); setTemplateId(""); setSubjectStrandId(""); })}>
             <SelectTrigger aria-label="Subject" className={`${field} min-w-44`}><SelectValue placeholder="No subjects" /></SelectTrigger>
             <SelectContent>
               {!activeClass?.subjects.length && <SelectItem value="__none__" disabled>No subjects</SelectItem>}
-              {activeClass?.subjects.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}
+              {activeClass?.subjects.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.areaNames?.length ? `${entry.name} · ${entry.areaNames.join(", ")}` : entry.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </label>
         {sheet && sheet.templates.length > 1 && (
           <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
             Assessment
-            <Select value={templateId || sheet.template?.id || sheet.templates[0]?.id || "__none__"} onValueChange={(value) => guard(() => setTemplateId(value))}>
+            <Select value={templateId || sheet.template?.id || sheet.templates[0]?.id || "__none__"} onValueChange={(value) => guard(() => { setTemplateId(value); setSubjectStrandId(""); })}>
               <SelectTrigger aria-label="Assessment template" className={`${field} min-w-44`}><SelectValue /></SelectTrigger>
               <SelectContent>{sheet.templates.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </label>
+        )}
+        {sheet && sheet.areaOptions.length > 0 && (
+          <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+            Teaching area
+            <Select value={subjectStrandId || "__none__"} onValueChange={(value) => guard(() => setSubjectStrandId(value === "__none__" ? "" : value))}>
+              <SelectTrigger aria-label="Teaching area" className={`${field} min-w-40`}><SelectValue placeholder="Choose area" /></SelectTrigger>
+              <SelectContent>
+                {!subjectStrandId && <SelectItem value="__none__" disabled>Choose an area</SelectItem>}
+                {sheet.areaOptions.map((area) => <SelectItem key={area.id} value={area.id}>{area.code || area.name} · {area.contributionPercent}%</SelectItem>)}
+              </SelectContent>
             </Select>
           </label>
         )}
@@ -355,7 +388,7 @@ export function AssessmentEntryWorkspace({
       {sheet && !sheet.template && (
         <p className="rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-xs text-warning">
           {sheet.readOnlyReason}
-          {onOpenSetup && (
+          {onOpenSetup && sheet.templates.length === 0 && (
             <button type="button" onClick={onOpenSetup} className="ml-2 font-semibold underline">
               Set up an assessment
             </button>
@@ -368,6 +401,11 @@ export function AssessmentEntryWorkspace({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-4">
             <div>
               <h3 className="text-sm font-bold text-foreground">{sheet.subject.name} · {sheet.class.name}</h3>
+              {teachingAreas.length > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {teachingAreas[0]?.[1]} marks · contributes {sheet.area?.contributionPercent}% to {sheet.subject.name}
+                </p>
+              )}
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {sheet.template.name}
                 {sheet.template.deadline && ` · due ${new Date(sheet.template.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
@@ -409,7 +447,8 @@ export function AssessmentEntryWorkspace({
                         {!component.canEdit && mode === "teacher" && <span className="block font-normal normal-case tracking-normal">Read only</span>}
                       </TableHead>
                     ))}
-                    <TableHead scope="col" className="text-center">Total (%)</TableHead>
+                    <TableHead scope="col" className="text-center">Area score (%)</TableHead>
+                    <TableHead scope="col" className="text-center">Parent total (%)</TableHead>
                     <TableHead scope="col" className="text-center">Grade</TableHead>
                     <TableHead scope="col">Description</TableHead>
                     <TableHead scope="col" className="text-center">Pos.</TableHead>
@@ -465,6 +504,7 @@ export function AssessmentEntryWorkspace({
                         }),
                       )}
                       <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.marks.length ? `${student.percentage}%` : "—"}</TableCell>
+                      <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.aggregateComplete ? `${student.aggregatePercentage}%` : "In progress"}</TableCell>
                       <TableCell className="text-center">
                         {student.grade ? (
                           <span className="rounded-md bg-primary/10 px-2 py-0.5 font-bold text-primary">{student.grade}</span>
@@ -547,6 +587,7 @@ export function AssessmentEntryWorkspace({
                     classId: effectiveClassId,
                     subjectId: effectiveSubjectId,
                     templateId: sheet.template!.id,
+                    subjectStrandId: sheet.area?.id,
                     termId: sheet.term.id,
                     entries: changes.map(({ studentId, componentId, occurrenceIndex, marks, expectedMarks }) => ({ studentId, componentId, occurrenceIndex, marks, expectedMarks })),
                   })
@@ -636,7 +677,7 @@ export function AssessmentEntryWorkspace({
           confirming.kind === "submit"
             ? {
                 title: "Submit these marks?",
-                description: `${sheet?.subject.name ?? "This subject"} for ${sheet?.class.name ?? "this class"} will be sent for reporting${excusedCount ? `, with ${excusedCount} pupil${excusedCount === 1 ? "" : "s"} marked absent / excused` : ""}. You will not be able to edit the marks directly afterwards; changes will need approval.`,
+                description: `${sheet?.area?.code ?? sheet?.area?.name ?? sheet?.subject.name ?? "This subject"} marks for ${sheet?.class.name ?? "this class"} will be submitted${sheet?.area ? ` as a ${sheet.area.contributionPercent}% contribution to ${sheet.subject.name}` : " for reporting"}${excusedCount ? `, with ${excusedCount} pupil${excusedCount === 1 ? "" : "s"} marked absent / excused` : ""}. You will not be able to edit these marks directly afterwards; changes will need approval.`,
                 confirmLabel: "Submit marks",
                 variant: "primary" as const,
                 loading: submit.isPending,
@@ -690,6 +731,7 @@ export function AssessmentEntryWorkspace({
             subjectId: sheet.subject.id,
             subjectName: sheet.subject.name,
             templateId: sheet.template.id,
+            subjectStrandId: sheet.area?.id,
             templateName: sheet.template.name,
             termId: sheet.term.id,
             termName: sheet.term.name,

@@ -50,21 +50,32 @@ export class AssessmentEntryService {
     schoolId: string,
     userId: string,
     role: string | undefined,
-    query: { classId: string; subjectId: string; templateId?: string },
+    query: { classId: string; subjectId: string; templateId?: string; subjectStrandId?: string },
   ) {
     const ctx = await this.loadContext(schoolId, userId, role, query.classId, query.subjectId);
     if (!canViewMarks(role, ctx.assignments, query.classId, query.subjectId)) {
       throw new ForbiddenException("You do not teach this subject in this class.");
     }
+    if (ctx.subject.strands.length > 0 && ctx.areas.length === 0) {
+      throw new ForbiddenException("You are not assigned to a teaching area for this subject in this class.");
+    }
     const templates = ctx.templates;
     const selected = templates.find((template) => template.id === query.templateId) ?? templates[0] ?? null;
+    const areaOptions = ctx.areas.filter((area) => !selected || selected.components.some((component) => component.subjectStrandId === area.id));
 
     const base = {
       class: ctx.klass,
       subject: ctx.subject,
       term: { id: ctx.term.id, name: ctx.term.name },
       templates: templates.map((template) => ({ id: template.id, name: template.name, category: template.category })),
+      areaOptions,
     };
+    if (ctx.subject.strands.length && !query.subjectStrandId) {
+      return { ...base, template: null, students: [], canEdit: false, readOnlyReason: "Choose your teaching area to enter its marks. Each area submits independently; the subject total combines all area contributions." };
+    }
+    if (query.subjectStrandId && !areaOptions.some((area) => area.id === query.subjectStrandId)) {
+      throw new ForbiddenException("That teaching area is not available for this assessment.");
+    }
     if (!selected) {
       return {
         ...base,
@@ -76,6 +87,7 @@ export class AssessmentEntryService {
     }
 
     const sheetWhere = { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: selected.id };
+    const scopeKey = query.subjectStrandId ?? "ALL";
     const [roster, scores, pending] = await Promise.all([
       this.loadRoster(ctx.klass.id, ctx.term.id),
       this.prisma.client.assessmentScore.findMany({
@@ -86,21 +98,27 @@ export class AssessmentEntryService {
         },
       }),
       this.prisma.client.assessmentMarkCorrection.findFirst({
-        where: { schoolId, classId: ctx.klass.id, status: "PENDING", ...sheetWhere },
+        where: { schoolId, classId: ctx.klass.id, status: "PENDING", scopeKey, ...sheetWhere },
         select: { id: true, requestedAt: true, requestedById: true },
       }),
     ]);
     const byStudent = new Map(scores.map((row) => [row.studentId, row]));
-    const submission = selected.submission;
+    const submission = selected.submissions.find((item) => item.scopeKey === scopeKey) ?? null;
+    const scopedComponents = query.subjectStrandId
+      ? selected.components.filter((component) => component.subjectStrandId === query.subjectStrandId)
+      : selected.components;
+    const scopedIds = new Set(scopedComponents.map((component) => component.id));
     const excused = new Set(submission?.excusedStudentIds ?? []);
 
     const students = roster.map((student) => {
-      const cells = (byStudent.get(student.id)?.componentScores ?? []).map((cell) => ({
+      const allCells = (byStudent.get(student.id)?.componentScores ?? []).map((cell) => ({
         componentId: cell.componentId,
         occurrenceIndex: cell.occurrenceIndex,
         marks: Number(cell.marksObtained),
       }));
-      const result = computeStudentResult(selected.components, cells, selected.bands, selected.method);
+      const cells = allCells.filter((cell) => scopedIds.has(cell.componentId));
+      const result = computeStudentResult(scopedComponents, cells, selected.bands, selected.method);
+      const aggregate = computeStudentResult(selected.components, allCells, selected.bands, selected.method);
       return {
         studentId: student.id,
         admissionNumber: student.admissionNumber,
@@ -108,27 +126,29 @@ export class AssessmentEntryService {
         marks: cells,
         totalScore: result.totalScore,
         percentage: result.percentage,
-        grade: result.grade,
+        aggregatePercentage: aggregate.percentage,
+        aggregateComplete: aggregate.complete,
+        grade: aggregate.complete ? aggregate.grade : null,
         complete: result.complete,
         excused: excused.has(student.id),
         position: null as number | null,
       };
     });
     const ranks = rankByPercentage(
-      students.map((student) => ({ id: student.studentId, percentage: student.complete ? student.percentage : null })),
+      students.map((student) => ({ id: student.studentId, percentage: student.aggregateComplete ? student.aggregatePercentage : null })),
     );
     for (const student of students) student.position = ranks.get(student.studentId) ?? null;
     if (selected.method === "CLASS_RANK") {
       // Graded against set boundaries, or else against classmates (only complete results count towards the class).
       const graded = rankedGrades(
-        students.filter((student) => student.complete).map((student) => ({ id: student.studentId, percentage: student.percentage })),
+        students.filter((student) => student.aggregateComplete).map((student) => ({ id: student.studentId, percentage: student.aggregatePercentage })),
         selected.bands,
         selected.boundaries,
       );
       for (const student of students) student.grade = graded.get(student.studentId)?.grade ?? null;
     }
 
-    const canEnterAnyComponent = selected.components.some((component) =>
+    const canEnterAnyComponent = scopedComponents.some((component) =>
       canEnterComponentMarks(role, ctx.assignments, query.classId, query.subjectId, component.subjectStrandId),
     );
     const deadline = effectiveDeadline(selected.deadline, selected.extensions, ctx.assignments.teacherId);
@@ -146,7 +166,7 @@ export class AssessmentEntryService {
         id: selected.id,
         name: selected.name,
         deadline,
-        components: selected.components.map((component) => ({
+        components: scopedComponents.map((component) => ({
           id: component.id,
           name: component.name,
           maxMarks: component.maxMarks,
@@ -167,6 +187,7 @@ export class AssessmentEntryService {
           : null,
       },
       students,
+      area: query.subjectStrandId ? areaOptions.find((area) => area.id === query.subjectStrandId) ?? null : null,
       stats: classStats(students.filter((student) => student.complete).map((student) => student.percentage)),
       canEdit: lock === null,
       readOnlyReason: lock ? LOCK_MESSAGES[lock] : null,
@@ -192,6 +213,7 @@ export class AssessmentEntryService {
       classId: input.classId,
       subjectId: input.subjectId,
       templateId: input.templateId,
+      subjectStrandId: input.subjectStrandId,
     });
   }
 
@@ -211,18 +233,21 @@ export class AssessmentEntryService {
     if (input.termId && input.termId !== ctx.term.id) throw new ConflictException("The academic term changed. Your draft was preserved; return to its original term before saving.");
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
-    this.assertEditable(template, ctx.assignments.teacherId);
+    this.assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const scopedComponents = input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components;
+    const scopeKey = input.subjectStrandId ?? "ALL";
+    this.assertEditable({ ...template, submission: template.submissions.find((item) => item.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
 
     const roster = await this.loadRoster(ctx.klass.id, ctx.term.id);
     const rosterIds = new Set(roster.map((student) => student.id));
     if (input.entries.some((entry) => !rosterIds.has(entry.studentId))) {
       throw new BadRequestException("Marks can only be entered for pupils enrolled in this class this term.");
     }
-    const problems = validateMarks(input.entries, template.components);
+    const problems = validateMarks(input.entries, scopedComponents);
     if (problems.length) {
       throw new BadRequestException(problems.slice(0, 3).map((problem) => problem.message).join(" "));
     }
-    const componentById = new Map(template.components.map((component) => [component.id, component]));
+    const componentById = new Map(scopedComponents.map((component) => [component.id, component]));
     const unauthorized = input.entries.find((entry) => {
       const component = componentById.get(entry.componentId);
       return !component || !canEnterComponentMarks(
@@ -260,11 +285,14 @@ export class AssessmentEntryService {
     const ctx = await this.loadContext(schoolId, userId, role, input.classId, input.subjectId);
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
-    const canEnter = template.components.some((component) =>
+    this.assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const scopedComponents = input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components;
+    const scopeKey = input.subjectStrandId ?? "ALL";
+    const canEnter = scopedComponents.some((component) =>
       canEnterComponentMarks(role, ctx.assignments, input.classId, input.subjectId, component.subjectStrandId),
     );
     if (!canEnter) throw new ForbiddenException("Only a teacher assigned to this subject can submit these marks.");
-    this.assertEditable(template, ctx.assignments.teacherId);
+    this.assertEditable({ ...template, submission: template.submissions.find((item) => item.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
 
     const roster = await this.loadRoster(ctx.klass.id, ctx.term.id);
     const rosterIds = roster.map((student) => student.id);
@@ -275,7 +303,7 @@ export class AssessmentEntryService {
     const progress = new Map(
       scores.map((row) => {
         const result = computeStudentResult(
-          template.components,
+          scopedComponents,
           row.componentScores.map((cell) => ({ componentId: cell.componentId, occurrenceIndex: cell.occurrenceIndex, marks: Number(cell.marksObtained) })),
           template.bands,
           template.method,
@@ -299,23 +327,28 @@ export class AssessmentEntryService {
             templateId: template.id,
             classId: ctx.klass.id,
             subjectId: ctx.subject.id,
+            subjectStrandId: input.subjectStrandId ?? null,
+            scopeKey,
             termId: ctx.term.id,
             submittedById: userId,
             note: input.note ?? null,
             excusedStudentIds: excused,
           },
         });
-        await tx.assessmentScore.updateMany({
-          where: { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: template.id, studentId: { in: rosterIds } },
-          data: { status: "SUBMITTED" },
-        });
+        const areaIds = [...new Set(template.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []))];
+        if (!areaIds.length || areaIds.every((areaId) => areaId === input.subjectStrandId || template.submissions.some((row) => row.scopeKey === areaId))) {
+          await tx.assessmentScore.updateMany({
+            where: { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: template.id, studentId: { in: rosterIds } },
+            data: { status: "SUBMITTED" },
+          });
+        }
         await tx.auditLog.create({
           data: {
             schoolId,
             userId,
             action: "UPDATE",
             entityType: "AssessmentSubmission",
-            entityId: `${template.id}:${ctx.klass.id}:${ctx.subject.id}:${ctx.term.id}`,
+            entityId: `${template.id}:${ctx.klass.id}:${ctx.subject.id}:${ctx.term.id}:${scopeKey}`,
             newValues: { submitted: true, excusedStudentIds: excused },
           },
         });
@@ -326,7 +359,7 @@ export class AssessmentEntryService {
       }
       throw error;
     }
-    return this.getSheet(schoolId, userId, role, { classId: input.classId, subjectId: input.subjectId, templateId: template.id });
+    return this.getSheet(schoolId, userId, role, { classId: input.classId, subjectId: input.subjectId, templateId: template.id, subjectStrandId: input.subjectStrandId });
   }
 
   /** Throws the reason a sheet can't be edited directly (locked, submitted or past its deadline). */
@@ -342,6 +375,19 @@ export class AssessmentEntryService {
       canEnterAnyComponent: true,
     });
     if (lock) throw new ForbiddenException(LOCK_MESSAGES[lock]);
+  }
+
+  assertAreaScope(
+    template: { components: EntryComponent[] },
+    areas: { id: string }[],
+    subjectStrandId?: string,
+  ) {
+    if (areas.length && !subjectStrandId) {
+      throw new BadRequestException("Choose a teaching area. Parent-subject marks cannot be entered for a subject with teaching areas.");
+    }
+    if (subjectStrandId && (!areas.some((area) => area.id === subjectStrandId) || !template.components.some((component) => component.subjectStrandId === subjectStrandId))) {
+      throw new ForbiddenException("You are not assigned to that teaching area for this assessment.");
+    }
   }
 
   // ---------------------------------------------------------------- helpers
@@ -365,7 +411,7 @@ export class AssessmentEntryService {
         where: { id: classId, schoolId, deletedAt: null },
         select: { id: true, name: true, level: true, departmentId: true },
       }),
-      db.subject.findFirst({ where: { id: subjectId, schoolId }, select: { id: true, name: true, code: true } }),
+      db.subject.findFirst({ where: { id: subjectId, schoolId }, select: { id: true, name: true, code: true, strands: { where: { isActive: true }, select: { id: true, name: true, code: true, teacherId: true, contributionPercent: true } } } }),
       db.classSubject.findFirst({ where: { classId, subjectId }, select: { id: true } }),
       role === "teacher" ? this.teacherScope.getAssignments(schoolId, userId) : Promise.resolve(NO_ASSIGNMENTS),
     ]);
@@ -389,7 +435,7 @@ export class AssessmentEntryService {
       db.assessmentExtension.findMany({ where: { classId, template: { schoolId } }, select: { templateId: true, teacherId: true, deadline: true } }),
       db.assessmentEntrySubmission.findMany({
         where: { schoolId, classId, subjectId, termId: term.id },
-        select: { templateId: true, submittedAt: true, note: true, excusedStudentIds: true },
+        select: { templateId: true, subjectStrandId: true, scopeKey: true, submittedAt: true, note: true, excusedStudentIds: true },
       }),
       // Mark boundaries are set per assessment, subject and term (WAEC resets them every year).
       db.assessmentGradeBoundary.findMany({
@@ -403,7 +449,8 @@ export class AssessmentEntryService {
       own[row.grade] = Number(row.minScore);
       boundariesByTemplate.set(row.templateId, own);
     }
-    const submissionByTemplate = new Map(submissionRows.map((row) => [row.templateId, row]));
+    const submissionByTemplate = new Map<string, typeof submissionRows>();
+    for (const row of submissionRows) submissionByTemplate.set(row.templateId, [...(submissionByTemplate.get(row.templateId) ?? []), row]);
     const templates = rows
       .map((row) => ({
         row,
@@ -435,7 +482,7 @@ export class AssessmentEntryService {
         isLocked: row.isLocked,
         deadline: row.deadline,
         extensions: extensionRows.filter((item) => item.templateId === row.id).map((item) => ({ teacherId: item.teacherId, deadline: item.deadline })),
-        submission: submissionByTemplate.get(row.id) ?? null,
+        submissions: submissionByTemplate.get(row.id) ?? [],
         method: row.gradingSystem.method,
         boundaries: row.gradingSystem.method === "CLASS_RANK" ? boundariesByTemplate.get(row.id) ?? null : null,
         components: row.components.map(
@@ -463,7 +510,17 @@ export class AssessmentEntryService {
         ),
       }));
 
-    return { term, klass, subject, assignments, templates };
+    const assignedAreas = new Set(assignments.subjectStrandAssignments.filter((assignment) => assignment.classId === classId && assignment.subjectId === subjectId).map((assignment) => assignment.subjectStrandId));
+    const areas = subject.strands
+      .filter((strand) => role !== "teacher" || assignedAreas.has(strand.id))
+      .map((strand) => ({ id: strand.id, name: strand.name, code: strand.code, contributionPercent: Number(strand.contributionPercent) }));
+    const scopedTemplates = subject.strands.length
+      ? templates.filter((template) => {
+          const configured = new Set(template.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
+          return template.components.length > 0 && template.components.every((component) => component.subjectStrandId && subject.strands.some((strand) => strand.id === component.subjectStrandId)) && subject.strands.every((strand) => configured.has(strand.id));
+        })
+      : templates;
+    return { term, klass, subject, assignments, areas, templates: scopedTemplates };
   }
 
   async loadRoster(classId: string, termId: string) {

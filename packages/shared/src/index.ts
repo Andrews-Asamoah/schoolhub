@@ -594,6 +594,7 @@ export const saveAssessmentEntrySchema = z.object({
   classId: z.string().min(1),
   subjectId: z.string().min(1),
   templateId: z.string().min(1),
+  subjectStrandId: z.string().min(1).optional(),
   termId: z.string().min(1).optional(),
   entries: z
     .array(
@@ -683,6 +684,7 @@ const sheetRef = {
 /** A teacher signs a sheet off. Pupils who could not be assessed are listed as excused. */
 export const submitAssessmentEntrySchema = z.object({
   ...sheetRef,
+  subjectStrandId: z.string().min(1).optional(),
   excusedStudentIds: z.array(z.string().min(1)).max(500).default([]),
   note: z.string().trim().max(500).optional(),
 });
@@ -691,6 +693,7 @@ export type SubmitAssessmentEntryInput = z.infer<typeof submitAssessmentEntrySch
 /** Ask for marks to change on a sheet that is locked, submitted or past its deadline. */
 export const requestMarkCorrectionSchema = z.object({
   ...sheetRef,
+  subjectStrandId: z.string().min(1).optional(),
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(2000),
   items: z
     .array(
@@ -730,6 +733,7 @@ export type ExtendAssessmentDeadlineInput = z.infer<typeof extendAssessmentDeadl
 
 export const reopenAssessmentEntrySchema = z.object({
   ...sheetRef,
+  subjectStrandId: z.string().min(1).optional(),
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(500),
 });
 export type ReopenAssessmentEntryInput = z.infer<typeof reopenAssessmentEntrySchema>;
@@ -2163,6 +2167,7 @@ export const importAssessmentMarksBatchSchema = z.object({
   classId: z.string().min(1),
   subjectId: z.string().min(1),
   templateId: z.string().min(1),
+  subjectStrandId: z.string().min(1).optional(),
   termId: z.string().min(1).optional(),
   rows: z
     .array(

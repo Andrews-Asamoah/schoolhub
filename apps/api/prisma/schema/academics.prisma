@@ -321,6 +321,8 @@ model SubjectStrand {
   teacher            Teacher?                        @relation("SubjectStrandTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   classAssignments   ClassSubjectStrandAssignment[]
   assessmentComponents AssessmentComponent[]
+  entrySubmissions    AssessmentEntrySubmission[]
+  markCorrections     AssessmentMarkCorrection[]
   timetableEntries   TimetableEntry[]
 
   @@unique([subjectId, name])

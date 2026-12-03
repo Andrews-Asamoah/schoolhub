@@ -45,6 +45,7 @@ interface SheetRef {
   classId: string;
   subjectId: string;
   templateId: string;
+  subjectStrandId?: string;
 }
 
 /**
@@ -75,11 +76,14 @@ export class AssessmentMarksImportService {
     const ctx = await this.entry.loadContext(schoolId, userId, role, query.classId, query.subjectId);
     const template = ctx.templates.find((item) => item.id === query.templateId);
     if (!template) throw new NotFoundException("That assessment does not apply to this class and subject.");
+    this.entry.assertAreaScope(template, ctx.areas, query.subjectStrandId);
+    const scopeKey = query.subjectStrandId ?? "ALL";
+    const scopedTemplate = { ...template, components: query.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === query.subjectStrandId) : template.components };
     // Fails with the reason (locked, submitted, past its deadline) before any file work.
-    this.entry.assertEditable(template, ctx.assignments.teacherId);
+    this.entry.assertEditable({ ...template, submission: template.submissions.find((submission) => submission.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
 
     const editableIds = new Set(
-      template.components
+      scopedTemplate.components
         .filter((component) =>
           canEnterComponentMarks(role, ctx.assignments, query.classId, query.subjectId, component.subjectStrandId),
         )
@@ -93,7 +97,7 @@ export class AssessmentMarksImportService {
 
     // ---- headings -----------------------------------------------------------
     const columns = marksImportColumns(
-      template.components.map((component) => ({
+      scopedTemplate.components.map((component) => ({
         id: component.id,
         name: component.name,
         maxMarks: component.maxMarks,
@@ -295,6 +299,7 @@ export class AssessmentMarksImportService {
           classId: input.classId,
           subjectId: input.subjectId,
           templateId: input.templateId,
+          subjectStrandId: input.subjectStrandId,
           ...(input.termId ? { termId: input.termId } : {}),
           entries: input.rows.flatMap((row) =>
             row.row.entries.map((entry) => ({ studentId: row.row.studentId, ...entry })),

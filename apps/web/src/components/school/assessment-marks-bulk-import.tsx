@@ -31,6 +31,7 @@ export interface MarksImportSheet {
   subjectId: string;
   subjectName: string;
   templateId: string;
+  subjectStrandId?: string;
   templateName: string;
   termId: string;
   termName: string;
@@ -98,7 +99,7 @@ export function AssessmentMarksBulkImport({
   const template = useMemo(() => buildMarksTemplate(sheet), [sheet]);
   const entriesFor = (row: MarksPreviewRow) =>
     (row.row?.entries ?? []).filter((entry) => mode === "overwrite" || entry.expectedMarks === null);
-  const query = new URLSearchParams({ classId: sheet.classId, subjectId: sheet.subjectId, templateId: sheet.templateId });
+  const query = new URLSearchParams({ classId: sheet.classId, subjectId: sheet.subjectId, templateId: sheet.templateId, ...(sheet.subjectStrandId ? { subjectStrandId: sheet.subjectStrandId } : {}) });
 
   return (
     <SpreadsheetImportDialog<MarksPreviewRow, MarksResult>
@@ -168,6 +169,7 @@ export function AssessmentMarksBulkImport({
             classId: sheet.classId,
             subjectId: sheet.subjectId,
             templateId: sheet.templateId,
+            subjectStrandId: sheet.subjectStrandId,
             termId: sheet.termId,
             rows: toSend.map(({ row, entries }) => ({
               rowNumber: row.rowNumber,

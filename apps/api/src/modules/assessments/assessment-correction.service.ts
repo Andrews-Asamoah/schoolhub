@@ -46,10 +46,13 @@ export class AssessmentCorrectionService {
     const ctx = await this.entry.loadContext(school.id, userId, role, input.classId, input.subjectId);
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
+    this.entry.assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const scopeKey = input.subjectStrandId ?? "ALL";
+    const scopedTemplate = { ...template, components: input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components };
 
     const lock = sheetLock({
       templateLocked: template.isLocked,
-      submitted: template.submission !== null,
+      submitted: template.submissions.some((submission) => submission.scopeKey === scopeKey),
       deadline: effectiveDeadline(template.deadline, template.extensions, ctx.assignments.teacherId),
       now: new Date(),
       canEnterAnyComponent: true,
@@ -58,13 +61,13 @@ export class AssessmentCorrectionService {
       throw new BadRequestException("This sheet is still open, so change the marks directly instead of requesting a correction.");
     }
 
-    const componentById = new Map(template.components.map((component) => [component.id, component]));
+    const componentById = new Map(scopedTemplate.components.map((component) => [component.id, component]));
     const forbidden = input.items.find((item) => {
       const component = componentById.get(item.componentId);
       return !component || !canEnterComponentMarks(role, ctx.assignments, input.classId, input.subjectId, component.subjectStrandId);
     });
     if (forbidden) throw new ForbiddenException("You can only correct marks for the teaching areas assigned to you in this class.");
-    const problems = validateMarks(input.items, template.components);
+    const problems = validateMarks(input.items, scopedTemplate.components);
     if (problems.length) throw new BadRequestException(problems.slice(0, 3).map((problem) => problem.message).join(" "));
 
     const roster = await this.entry.loadRoster(ctx.klass.id, ctx.term.id);
@@ -90,6 +93,8 @@ export class AssessmentCorrectionService {
             templateId: template.id,
             classId: ctx.klass.id,
             subjectId: ctx.subject.id,
+            subjectStrandId: input.subjectStrandId ?? null,
+            scopeKey,
             termId: ctx.term.id,
             reason: input.reason,
             requestedById: userId,
