@@ -155,8 +155,12 @@ export class AssessmentSetupService {
             pairs,
             new Map(classList.map((klass) => [klass.id, klass])),
             new Map(subjects.map((subject) => [subject.id, subject])),
-            templates.filter((row) => row.category === "TERMLY").map(scopeOf),
+            templates.filter((row) => row.category === "TERMLY").map((row) => ({ ...scopeOf(row), id: row.id })),
             term.termNumber,
+            {
+              strandsBySubject: new Map(subjects.filter((subject) => subject.strands.length).map((subject) => [subject.id, subject.strands.map((strand) => strand.id)])),
+              strandsByTemplate: new Map(templates.map((row) => [row.id, new Set(row.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []))])),
+            },
           ).slice(0, 200)
         : [],
     };

@@ -41,7 +41,7 @@ interface SheetStudent {
 }
 interface Sheet {
   class: { id: string; name: string };
-  subject: { id: string; name: string };
+  subject: { id: string; name: string; code: string };
   term: { id: string; name: string };
   templates: { id: string; name: string }[];
   areaOptions: { id: string; name: string; code: string | null; contributionPercent: number }[];
@@ -81,7 +81,7 @@ export function AssessmentEntryWorkspace({
   mode: "teacher" | "manager";
   initial?: { classId: string; subjectId: string } | null;
   /** For managers: jump to where assessments are set up. */
-  onOpenSetup?: () => void;
+  onOpenSetup?: (subjectCode: string) => void;
 }) {
   const queryClient = useQueryClient();
   const teaching = useTeachingOverview(mode === "teacher");
@@ -380,8 +380,8 @@ export function AssessmentEntryWorkspace({
         <p className="rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-xs text-warning">
           {sheet.readOnlyReason}
           {onOpenSetup && sheet.templates.length === 0 && (sheet.areaOptions.length === 0 || !!sheet.area) && (
-            <button type="button" onClick={onOpenSetup} className="ml-2 font-semibold underline">
-              Set up an assessment
+            <button type="button" onClick={() => onOpenSetup(sheet.subject.code)} className="ml-2 font-semibold underline">
+              Set up {sheet.subject.name} assessments
             </button>
           )}
         </p>

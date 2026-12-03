@@ -51,6 +51,7 @@ const rowFrom = (component: { id?: string; name: string; componentType: Assessme
 export function AssessmentTemplateDialog({
   setup,
   template,
+  initialSubjectCode,
   category: newCategory,
   onClose,
   onSaved,
@@ -58,6 +59,7 @@ export function AssessmentTemplateDialog({
 }: {
   setup: AssessmentSetup;
   template?: SetupTemplate;
+  initialSubjectCode?: string;
   /** The kind of assessment being created; an existing assessment keeps its own. */
   category?: "TERMLY" | "MOCK";
   onClose: () => void;
@@ -80,21 +82,27 @@ export function AssessmentTemplateDialog({
       ?? setup.gradingSystems[0];
   const currentYear = setup.years.find((year) => year.isCurrent) ?? setup.years[0];
   const nextMockNumber = Math.max(0, ...setup.templates.filter((item) => item.category === "MOCK" && item.academicYearId === (currentYear?.id ?? null)).map((item) => item.sequence ?? 0)) + 1;
+  const initialSubject = setup.subjects.find((subject) => subject.code === initialSubjectCode);
 
   const [academicYearId, setAcademicYearId] = useState(template?.academicYearId ?? currentYear?.id ?? "");
   const [sequence, setSequence] = useState(template?.sequence ? String(template.sequence) : isMock ? String(nextMockNumber) : "");
   const [nameTouched, setNameTouched] = useState(!!template);
-  const [name, setName] = useState(template?.name ?? (isMock ? `Mock ${nextMockNumber}` : ""));
+  const [name, setName] = useState(template?.name ?? (isMock ? `Mock ${nextMockNumber}` : initialSubject ? `${initialSubject.name} (${initialSubject.code}) termly assessment` : ""));
   const [description, setDescription] = useState(template?.description ?? "");
   const [gradingSystemId, setGradingSystemId] = useState(template?.gradingSystem.id ?? firstScale?.id ?? "");
   const [allClasses, setAllClasses] = useState(template ? template.allClasses : true);
   const [classIds, setClassIds] = useState<string[]>(template?.allClasses ? [] : template?.classIds ?? []);
-  const [subjectCode, setSubjectCode] = useState(template?.subjectCode ?? "");
+  const [subjectCode, setSubjectCode] = useState(template?.subjectCode ?? initialSubjectCode ?? "");
   const [termNumber, setTermNumber] = useState(template?.termNumber ? String(template.termNumber) : "");
   const [deadline, setDeadline] = useState(template?.deadline?.slice(0, 10) ?? "");
   const [isActive, setIsActive] = useState(template?.isActive ?? true);
   const [isLocked, setIsLocked] = useState(template?.isLocked ?? false);
-  const [rows, setRows] = useState<Row[]>(() => (template?.components ?? (isMock ? [MOCK_COMPONENT_DEFAULT] : STANDARD_COMPONENTS)).map(rowFrom));
+  const [rows, setRows] = useState<Row[]>(() => {
+    if (template) return template.components.map(rowFrom);
+    const defaults = isMock ? [MOCK_COMPONENT_DEFAULT] : STANDARD_COMPONENTS;
+    const strands = initialSubject?.strands ?? [];
+    return (strands.length ? defaults.flatMap((component) => strands.map((strand) => ({ ...component, subjectStrandId: strand.id }))) : defaults).map(rowFrom);
+  });
   const [attempted, setAttempted] = useState(false);
   const [creatingScale, setCreatingScale] = useState(false);
 

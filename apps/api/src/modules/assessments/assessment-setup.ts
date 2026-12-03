@@ -40,15 +40,23 @@ export function findUncoveredPairs(
   pairs: { classId: string; subjectId: string }[],
   classes: Map<string, TargetClass & { name: string }>,
   subjects: Map<string, { id: string; code: string; name: string }>,
-  templates: TemplateScope[],
+  templates: (TemplateScope & { id?: string })[],
   termNumber: number,
+  areaCoverage?: { strandsBySubject: Map<string, string[]>; strandsByTemplate: Map<string, Set<string>> },
 ) {
   const uncovered: { classId: string; className: string; subjectId: string; subjectName: string }[] = [];
   for (const pair of pairs) {
     const klass = classes.get(pair.classId);
     const subject = subjects.get(pair.subjectId);
     if (!klass || !subject) continue;
-    if (templates.some((template) => templateSpecificity(template, klass, subject.code, termNumber) !== null)) continue;
+    const requiredStrands = areaCoverage?.strandsBySubject.get(subject.id) ?? [];
+    if (templates.some((template) => {
+      if (templateSpecificity(template, klass, subject.code, termNumber) === null) return false;
+      if (requiredStrands.length === 0) return true;
+      if (!template.id || template.subjectCode?.toLowerCase() !== subject.code.toLowerCase()) return false;
+      const configured = areaCoverage?.strandsByTemplate.get(template.id);
+      return requiredStrands.every((strandId) => configured?.has(strandId));
+    })) continue;
     uncovered.push({ classId: klass.id, className: klass.name, subjectId: subject.id, subjectName: subject.name });
   }
   return uncovered.sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subjectName.localeCompare(b.subjectName));

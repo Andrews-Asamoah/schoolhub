@@ -28,10 +28,10 @@ const iconButton =
  * scales, and the termly assessments teachers enter marks against. Mock exams
  * are separate and intentionally cover only their selected classes.
  */
-export function AssessmentSetupWorkspace() {
+export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjectCode?: string }) {
   const queryClient = useQueryClient();
   const canExport = useCanExportTables();
-  const [editing, setEditing] = useState<SetupTemplate | "new" | "new-mock" | null>(null);
+  const [editing, setEditing] = useState<SetupTemplate | "new" | "new-mock" | null>(initialSubjectCode ? "new" : null);
   const [scaleDialog, setScaleDialog] = useState<{ system?: SetupGradingSystem; asCopy?: boolean } | "new" | null>(null);
   const [boundariesFor, setBoundariesFor] = useState<SetupTemplate | null>(null);
 
@@ -56,14 +56,26 @@ export function AssessmentSetupWorkspace() {
   const quickStart = useMutation({
     mutationFn: async (setup: AssessmentSetup) => {
       const scaleId = setup.gradingSystems[0]?.id ?? (await createStandardScale());
+      const base = { gradingSystemId: scaleId, classIds: [], category: "TERMLY", isActive: true, isLocked: false };
       await apiFetch("/assessments/setup/templates", {
         method: "POST",
-        body: JSON.stringify({ name: "Termly assessment", gradingSystemId: scaleId, classIds: [], components: STANDARD_COMPONENTS }),
+        body: JSON.stringify({ ...base, name: "Termly assessment", components: STANDARD_COMPONENTS }),
       });
+      await Promise.all(setup.subjects.filter((subject) => subject.strands.length > 0).map((subject) =>
+        apiFetch("/assessments/setup/templates", {
+          method: "POST",
+          body: JSON.stringify({
+            ...base,
+            name: `${subject.name} (${subject.code}) termly assessment`,
+            subjectCode: subject.code,
+            components: STANDARD_COMPONENTS.flatMap((component) => subject.strands.map((strand) => ({ ...component, subjectStrandId: strand.id }))),
+          }),
+        }),
+      ));
     },
     onSuccess: async () => {
       await refresh();
-      toast.success("Done. Every class and subject now has a Termly assessment (class assessment 30 + exam 70). Teachers can enter marks.");
+      toast.success("Termly assessments are ready. Teaching-area subjects now have separate components for every area, with the same class assessment and exam weighting.");
     },
   });
 
@@ -109,9 +121,9 @@ export function AssessmentSetupWorkspace() {
       value: (template) => template.components.map((component) => `${component.name} ${component.weight}%`).join(", "),
       cell: (template) => (
         <ul className="space-y-0.5 text-xs">
-          {template.components.map((component) => (
+              {template.components.map((component) => (
             <li key={component.id}>
-              {component.name} <span className="text-muted-foreground">· out of {component.maxMarks} · {component.weight}%</span>
+                  {component.name}{component.subjectStrandName && <span className="text-muted-foreground"> ({component.subjectStrandName})</span>} <span className="text-muted-foreground">· out of {component.maxMarks} · {component.weight}%</span>
               {component.isRepeatable && <span className="text-muted-foreground"> · ×{component.expectedCount}</span>}
             </li>
           ))}
@@ -351,6 +363,7 @@ export function AssessmentSetupWorkspace() {
         <AssessmentTemplateDialog
           key={typeof editing === "string" ? editing : editing.id}
           setup={setup}
+          initialSubjectCode={typeof editing === "string" && editing === "new" ? initialSubjectCode : undefined}
           category={editing === "new-mock" ? "MOCK" : undefined}
           template={typeof editing === "string" ? undefined : editing}
           onClose={() => setEditing(null)}
