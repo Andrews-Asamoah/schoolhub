@@ -4,13 +4,13 @@ import { FileText, LoaderCircle, Printer, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiFetch, downloadAcademicReport } from "@/lib/api";
-import { ReportCardDocument, type ReportDocApproval, type ReportDocLayout, type ReportDocSubject, type ReportDocumentProps } from "@/components/reports/report-card-document";
+import { ReportCardDocument, type ReportDocApproval, type ReportDocGradeScale, type ReportDocLayout, type ReportDocSubject, type ReportDocumentProps } from "@/components/reports/report-card-document";
 import { accessibleAccentForeground } from "@/lib/accent-foreground";
 
 interface PublishedReport {
   id: string;
   pdfAvailable?: boolean;
-  data: { student?: { class?: { name?: string; level?: string } | null }; subjects?: ReportDocSubject[]; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
+  data: { student?: { class?: { name?: string; level?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
   approval?: ReportDocApproval | null;
   student: { admissionNumber: string | null; profile: { firstName: string; otherNames?: string | null; lastName: string; user?: { image: string | null } | null } };
   publishedAt: string | null;
@@ -61,6 +61,7 @@ export function StudentReportView() {
       summary={active.data.summary}
       attendance={active.data.attendance}
       subjects={subjects}
+      gradeScale={active.data.gradeScale}
       legacyRemarks={active.data.remarks}
       approval={active.approval}
       published={{ publishedAt: active.publishedAt }}

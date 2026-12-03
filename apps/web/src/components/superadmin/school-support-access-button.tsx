@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { useState } from "react";
 import { Headset, LoaderCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -62,10 +63,10 @@ export function SchoolSupportAccessButton({ ticket }: Props) {
         <h2 id="support-access-title" className="text-lg font-semibold">Assist {ticket.school.name}</h2>
         <p className="mt-2 text-sm text-muted-foreground">This ticket authorizes a one-hour platform support session. Your platform account remains visible and all access is audited.</p>
         <label htmlFor="support-access-level" className="mt-5 block text-sm font-medium">Access requested by the school</label>
-        <select id="support-access-level" value={level} onChange={(event) => setLevel(event.target.value as "READ_ONLY" | "MANAGE")} className="mt-2 w-full rounded-lg border border-input bg-background p-2.5 text-sm">
+        <FormSelect id="support-access-level" value={level} onChange={(event) => setLevel(event.target.value as "READ_ONLY" | "MANAGE")} className="mt-2 w-full rounded-lg border border-input bg-background p-2.5 text-sm">
           <option value="READ_ONLY">Read only</option>
           {ticket.requestedAccessLevel === "MANAGE" && <option value="MANAGE">Manage school records</option>}
-        </select>
+        </FormSelect>
         <label htmlFor="support-access-reason" className="mt-4 block text-sm font-medium">Reason for access</label>
         <textarea id="support-access-reason" autoFocus required minLength={10} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} className="mt-2 min-h-28 w-full rounded-lg border border-input bg-background p-3 text-sm" placeholder="Describe the action needed for this support case." />
         <div className="mt-1 text-right text-xs text-muted-foreground">{reason.trim().length}/500</div>

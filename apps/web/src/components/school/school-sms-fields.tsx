@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { useId } from "react";
 import type { SchoolHubtelConnectionInput } from "@schoolhub/shared";
 export const emptySchoolSms = (): SchoolHubtelConnectionInput => ({
@@ -44,7 +45,7 @@ export function SchoolSmsFields({
       </label>
       <label className="grid min-w-0 gap-1 text-xs font-medium text-foreground">
         Hubtel API endpoint
-        <select
+        <FormSelect
           aria-label="Hubtel API endpoint"
           aria-describedby={fieldId + "-endpoint-help"}
           className={input}
@@ -63,7 +64,7 @@ export function SchoolSmsFields({
           <option value="https://smsc.hubtel.com/v1/messages">
             smsc.hubtel.com
           </option>
-        </select>
+        </FormSelect>
         <span
           id={fieldId + "-endpoint-help"}
           className="font-normal text-muted-foreground"

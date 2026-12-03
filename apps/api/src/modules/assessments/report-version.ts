@@ -76,7 +76,7 @@ export type AcademicSnapshot = {
     summary?: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number };
     attendance?: { present: number; total: number; rate: number | null } | null;
     subjects?: SnapshotSubject[];
-    /** Added with the printed grade key; older snapshots lack it and the PDF falls back to the grades used. */
+    /** Immutable scale captured with the marks. Legacy reports may not contain it. */
     gradeScale?: { name: string; method: string; rows: { grade: string; description: string; min: number; max: number }[] } | null;
     remarks?: { type: string; content: string; teacher: string }[];
   };
@@ -145,6 +145,13 @@ function hexToRgb(value: string | undefined, fallback: Rgb): Rgb {
 }
 const onAccent = ([r, g, b]: Rgb): Rgb => (0.299 * r + 0.587 * g + 0.114 * b > 160 ? [20, 20, 20] : [255, 255, 255]);
 const num = (value: number | null | undefined, digits = 1) => (value == null ? "—" : Number(value.toFixed(digits)).toString());
+const gradeBoundary = (value: number) => Number(value.toFixed(2)).toString();
+const bestSixAggregate = (subjects: readonly SnapshotSubject[]) => {
+  const recordedGrades = subjects.flatMap(({ grade }) => grade?.trim() ? [grade.trim()] : []);
+  if (recordedGrades.length < 6 || recordedGrades.some((grade) => !/^\d+(?:\.\d+)?$/.test(grade))) return null;
+  const grades = recordedGrades.map(Number).filter(Number.isFinite);
+  return grades.length < 6 ? null : grades.sort((a, b) => a - b).slice(0, 6).reduce((sum, grade) => sum + grade, 0);
+};
 
 /** Generate an authenticated download from immutable stored data only.
  * Approval lines are attributable e-signoff records, NOT certificate-based
@@ -290,7 +297,21 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
     doc.line(margin, y + height, margin + width, y + height);
     y += height;
   });
-  y += 18;
+  const totalsHeight = 34;
+  if (y + totalsHeight > bottom) { page(); header(); }
+  const totalScore = subjects.reduce((sum, row) => sum + (Number.isFinite(row.totalScore) ? row.totalScore : 0), 0);
+  const aggregate = bestSixAggregate(subjects);
+  doc.setFillColor(241, 243, 246);
+  doc.rect(margin, y, width, totalsHeight, "F");
+  doc.setDrawColor(175, 180, 188);
+  doc.line(margin, y, margin + width, y);
+  const totalScoreIndex = showExam ? 3 : 2;
+  const gradeIndex = totalScoreIndex + 1;
+  text("TOTAL", spans[0]!.x + pad, y + 12, { bold: true, size: 8.5 });
+  text(num(totalScore), spans[totalScoreIndex]!.x + spans[totalScoreIndex]!.w / 2, y + 12, { bold: true, size: 8.5, align: "center" });
+  text("AGGREGATE (BEST 6 GRADES)", spans[0]!.x + pad, y + 27, { bold: true, size: 7.5 });
+  text(aggregate == null ? "—" : String(aggregate), spans[gradeIndex]!.x + spans[gradeIndex]!.w / 2, y + 27, { bold: true, size: 8.5, align: "center" });
+  y += totalsHeight + 10;
 
   // Class teacher's and headteacher's remarks side by side, each with its signature.
   const gap = 20;
@@ -328,14 +349,11 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
   });
   y += signatureHeight + 30;
 
-  // Grade key at the bottom: the scale the grades came from and what each grade means.
+  // Grade key at the bottom: the full scale captured with the marks.
   const scale = snapshot.report.gradeScale ?? null;
   const keyRows: { grade: string; description: string; range: string }[] = scale?.rows.length
-    ? scale.rows.map((row) => ({ grade: row.grade, description: row.description, range: scale.method === "SCORE_BANDS" ? `${num(row.min)}–${num(row.max)}` : "" }))
-    // Reports sealed before the scale was stored: show the grades this pupil actually earned.
-    : [...new Map(subjects.filter((row) => row.grade).map((row) => [row.grade!, row.gradeRemark ?? ""])).entries()]
-      .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
-      .map(([grade, description]) => ({ grade, description, range: "" }));
+    ? scale.rows.map((row) => ({ grade: row.grade, description: row.description, range: scale.method === "SCORE_BANDS" ? `${gradeBoundary(row.min)}–${gradeBoundary(row.max)}` : "" }))
+    : [];
   if (keyRows.length) {
     const hasRange = keyRows.some((row) => row.range);
     const keyTitle = scale ? `GRADING SCALE: ${scale.name.toUpperCase()}` : "GRADES USED IN THIS REPORT";
@@ -359,6 +377,10 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
       });
     }
     y = keyTop + Math.max(...columnHeights) + 10;
+  } else {
+    ensure(20);
+    text("The grading scale used was not preserved in this archived report.", margin, y, { size: 8, color: [90, 90, 90] });
+    y += 12;
   }
 
   const grey: Rgb = [110, 110, 110];
@@ -368,20 +390,20 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
   const verifyUrl = approval.preview ? null : extras.verifyUrl ?? null;
   if (verifyUrl) {
     // Verification block: QR on the left, what it does and the code to quote on the right.
-    const qr = 70;
+    const qr = 54;
     const textX = margin + qr + 14;
     const textWidth = width - qr - 14;
     const urlLines = wrap(verifyUrl, textWidth, 7.5);
-    const blockHeight = Math.max(qr, 52 + urlLines.length * 9) + 4;
+    const blockHeight = Math.max(qr, 43 + urlLines.length * 7.5) + 4;
     ensure(blockHeight + 34);
     doc.setDrawColor(200, 204, 210);
     doc.line(margin, y - 8, margin + width, y - 8);
     drawQr(doc, verifyUrl, margin, y, qr);
     text("VERIFY THIS REPORT", textX, y + 10, { bold: true, size: 9, color: accent });
-    wrap("Scan the QR code, or open the link below, to confirm that this report was issued by the school and has not been altered. Compare the results shown there with this page.", textWidth, 8)
-      .slice(0, 3).forEach((line, index) => text(line, textX, y + 22 + index * 10, { size: 8, color: [60, 60, 60] }));
-    urlLines.forEach((line, index) => text(line, textX, y + 54 + index * 9, { size: 7.5, color: grey }));
-    text(`Verification code: ${reportVerificationCode(approval.snapshotHash)}`, textX, y + 54 + urlLines.length * 9 + 3, { bold: true, size: 8.5, color: [30, 30, 30] });
+    wrap("Scan to confirm school issuance and check that this copy has not changed.", textWidth, 8)
+      .slice(0, 2).forEach((line, index) => text(line, textX, y + 20 + index * 9, { size: 8, color: [60, 60, 60] }));
+    urlLines.forEach((line, index) => text(line, textX, y + 40 + index * 7.5, { size: 7, color: grey }));
+    text(`Verification code: ${reportVerificationCode(approval.snapshotHash)}`, textX, y + 40 + urlLines.length * 7.5 + 2, { bold: true, size: 8, color: [30, 30, 30] });
     y += blockHeight + 10;
     ensure(28);
     text(issuedLine, margin, y, { size: 8, color: grey });

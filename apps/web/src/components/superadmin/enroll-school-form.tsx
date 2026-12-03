@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { SchoolSmsFields, emptySchoolSms } from "@/components/school/school-sms-fields";
 import { schoolHubtelConnectionSchema } from "@schoolhub/shared";
 import { useState } from "react";
@@ -190,7 +191,7 @@ export function EnrollSchoolForm() {
           </FieldGroup>
 
           <FieldGroup label="Ghana Region" error={errors.region}>
-            <select
+            <FormSelect
               value={form.region}
               onChange={(e) => set("region", e.target.value)}
               className={inputClass(false)}
@@ -199,7 +200,7 @@ export function EnrollSchoolForm() {
               {ghanaRegions.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
-            </select>
+            </FormSelect>
           </FieldGroup>
 
           <FieldGroup label="School Email" error={errors.schoolEmail}>

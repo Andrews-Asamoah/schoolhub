@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { evaluateSubscriptionAccess, SUBSCRIPTION_GRACE_DAYS, type SubscriptionStatusValue } from "@schoolhub/shared";
@@ -120,15 +121,15 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
           {school.subscription?.planName && <p className="mt-2 text-xs text-muted-foreground">Current plan: <span className="font-semibold text-foreground">{school.subscription.planName}</span>{school.subscription.amount !== null && school.subscription.amount !== undefined ? " · " + school.subscription.currency + " " + Number(school.subscription.amount).toFixed(2) + " / " + (school.subscription.billingCycle?.toLowerCase() ?? "cycle") : ""}</p>}
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_140px_auto]">
             <label className="text-xs font-semibold text-muted-foreground">Plan
-              <select value={planId} onChange={e => setPlanId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+              <FormSelect value={planId} onChange={e => setPlanId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
                 <option value="">Choose a plan…</option>
                 {(plans.data ?? []).filter(p => p.isActive).map(p => <option key={p.id} value={p.id}>{p.name} · {p.code}</option>)}
-              </select>
+              </FormSelect>
             </label>
             <label className="text-xs font-semibold text-muted-foreground">Billing cycle
-              <select value={billingCycle} onChange={e => setBillingCycle(e.target.value as "MONTHLY" | "YEARLY")} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+              <FormSelect value={billingCycle} onChange={e => setBillingCycle(e.target.value as "MONTHLY" | "YEARLY")} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
                 <option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option>
-              </select>
+              </FormSelect>
             </label>
             <button type="button" disabled={!planId || planMutation.isPending || plans.isPending} onClick={() => planMutation.mutate()} className="self-end rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{planMutation.isPending ? "Assigning…" : "Assign plan"}</button>
           </div>
@@ -138,9 +139,9 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
         </section>
         <div className="mt-5">
           <label htmlFor="sub-desktop-access" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Desktop app access</label>
-          <select id="sub-desktop-access" value={desktopAccess} onChange={event => setDesktopAccess(event.target.value)} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
+          <FormSelect id="sub-desktop-access" value={desktopAccess} onChange={event => setDesktopAccess(event.target.value)} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground">
             <option value="plan">Use assigned plan</option><option value="true">Enable for this school</option><option value="false">Disable for this school</option>
-          </select>
+          </FormSelect>
           <p className="mt-1 text-xs text-muted-foreground">An override takes precedence over the plan. An inactive subscription still blocks desktop access.</p>
         </div>
         <fieldset className="mt-5">

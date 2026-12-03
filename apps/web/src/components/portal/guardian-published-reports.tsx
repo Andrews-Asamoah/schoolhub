@@ -1,10 +1,11 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { formatPersonName } from "@schoolhub/shared";
 import {useGuardianWard} from "@/hooks/use-guardian-ward";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, LoaderCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { apiFetch, downloadAcademicReport } from "@/lib/api";
-import { ReportCardDocument, type ReportDocApproval, type ReportDocLayout, type ReportDocSubject, type ReportDocumentProps } from "@/components/reports/report-card-document";
+import { ReportCardDocument, type ReportDocApproval, type ReportDocGradeScale, type ReportDocLayout, type ReportDocSubject, type ReportDocumentProps } from "@/components/reports/report-card-document";
 import { accessibleAccentForeground } from "@/lib/accent-foreground";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -12,7 +13,7 @@ type Report = {
   id: string;
   pdfAvailable?: boolean;
   studentId: string;
-  data: { student?: { class?: { name?: string } | null }; subjects?: ReportDocSubject[]; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
+  data: { student?: { class?: { name?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
   approval?: ReportDocApproval | null;
   publishedAt: string | null;
   student: { admissionNumber: string | null; profile: { firstName: string; otherNames?: string | null; lastName: string; user?: { image: string | null } | null } };
@@ -48,9 +49,9 @@ function WardReports({ wardId, selectWard, wards, reports }: {
   const accentForeground = accessibleAccentForeground(accent);
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
     <div className="grid gap-3 sm:grid-cols-3 print:hidden">
-      {wards.length>0&&<label className="text-xs font-semibold">Child<select aria-label="Report child" value={wardId} onChange={event => selectWard(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background p-2">{wards.map(ward=><option key={ward.id} value={ward.id}>{formatPersonName(ward.profile)}</option>)}</select></label>}
-      <label className="text-xs font-semibold">Academic year<select aria-label="Report academic year" value={year} onChange={event=>{setYear(event.target.value);setTerm("");setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published years</option>{years.map(name=><option key={name}>{name}</option>)}</select></label>
-      <label className="text-xs font-semibold">Term<select aria-label="Report term" value={term} onChange={event=>{setTerm(event.target.value);setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published terms</option>{terms.map(name=><option key={name}>{name}</option>)}</select></label>
+      {wards.length>0&&<label className="text-xs font-semibold">Child<FormSelect aria-label="Report child" value={wardId} onChange={event => selectWard(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background p-2">{wards.map(ward=><option key={ward.id} value={ward.id}>{formatPersonName(ward.profile)}</option>)}</FormSelect></label>}
+      <label className="text-xs font-semibold">Academic year<FormSelect aria-label="Report academic year" value={year} onChange={event=>{setYear(event.target.value);setTerm("");setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published years</option>{years.map(name=><option key={name}>{name}</option>)}</FormSelect></label>
+      <label className="text-xs font-semibold">Term<FormSelect aria-label="Report term" value={term} onChange={event=>{setTerm(event.target.value);setSelectedId("");}} className="mt-1 block w-full rounded-lg border border-input bg-background p-2"><option value="">All published terms</option>{terms.map(name=><option key={name}>{name}</option>)}</FormSelect></label>
     </div>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between print:hidden"><div><div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary"><FileText className="size-4" />Family portal</div><h2 className="flex items-center gap-2 text-xl font-black tracking-tight">Published report cards</h2><p className="mt-1 text-sm text-muted-foreground">Reports released by your school for linked wards.</p></div>{rows.length > 0 && <div className="flex flex-col gap-2 sm:flex-row"><Select value={selected?.id ?? rows[0]?.id ?? "__none__"} onValueChange={setSelectedId}><SelectTrigger aria-label="Select ward report" className="h-10 min-w-0 sm:max-w-72"><SelectValue placeholder="Choose a report" /></SelectTrigger><SelectContent>{rows.map((row) => <SelectItem key={row.id} value={row.id}>{formatPersonName(row.student.profile)} · {row.set.term.name}</SelectItem>)}</SelectContent></Select><button type="button" onClick={() => {
   if (!selected) return;
@@ -74,6 +75,7 @@ function WardReports({ wardId, selectWard, wards, reports }: {
         summary={selected.data.summary}
         attendance={selected.data.attendance}
         subjects={subjects}
+        gradeScale={selected.data.gradeScale}
         legacyRemarks={selected.data.remarks}
         approval={selected.approval}
         published={{ publishedAt: selected.publishedAt }}

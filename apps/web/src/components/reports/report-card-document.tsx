@@ -1,4 +1,4 @@
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { commonWeight, ordinalParts } from "@schoolhub/shared";
 import { CheckCircle2, GraduationCap, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -21,6 +21,12 @@ export interface ReportDocSubject {
   components?: { name: string; marksObtained: number; maxMarks: number; percentage: number; weight: number }[];
   /** Student-portal feedback. Deliberately not rendered by the printable report. */
   learningAreas?: { id: string; name: string; score: number; contribution: number; weight: number }[];
+}
+
+export interface ReportDocGradeScale {
+  name: string;
+  method: string;
+  rows: { grade: string; description: string; min: number; max: number }[];
 }
 
 export interface ReportDocLayout {
@@ -50,6 +56,8 @@ export interface ReportDocumentProps {
   summary?: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number } | null;
   attendance?: { present: number; total: number; rate: number | null } | null;
   subjects: ReportDocSubject[];
+  /** Immutable scale captured when this report was generated. */
+  gradeScale?: ReportDocGradeScale | null;
   /** Free-text remarks recorded against the pupil; shown only when there is no approval to show instead. */
   legacyRemarks?: { type: string; content: string; teacher: string }[];
   approval?: ReportDocApproval | null;
@@ -71,6 +79,14 @@ function PupilPhoto({ src, name }: { src?: string | null; name: string }) {
 
 const REPORT_LABEL: Record<string, string> = { primary: "Primary terminal report", jhs: "JHS performance report", classic: "Classic academic report" };
 const fixed = (value: number | null | undefined, digits = 1) => (value == null ? "—" : Number(value.toFixed(digits)).toString());
+const gradeBoundary = (value: number) => Number(value.toFixed(2)).toString();
+
+export function bestSixAggregate(subjects: readonly ReportDocSubject[]): number | null {
+  const recordedGrades = subjects.flatMap(({ grade }) => grade?.trim() ? [grade.trim()] : []);
+  if (recordedGrades.length < 6 || recordedGrades.some((grade) => !/^\d+(?:\.\d+)?$/.test(grade))) return null;
+  const grades = recordedGrades.map(Number).filter(Number.isFinite);
+  return grades.length < 6 ? null : grades.sort((a, b) => a - b).slice(0, 6).reduce((sum, grade) => sum + grade, 0);
+}
 
 /** A raised ordinal, e.g. 3rd. Written as plain text for screen readers. */
 export function Ordinal({ value, className }: { value: number; className?: string }) {
@@ -101,6 +117,8 @@ export function ReportCardDocument(props: ReportDocumentProps) {
   const classWeight = commonWeight(subjects.map((row) => row.classWeight));
   const examWeight = commonWeight(subjects.map((row) => row.examWeight));
   const totalWeight = commonWeight(subjects.map((row) => row.totalWeight)) ?? 100;
+  const totalScore = subjects.reduce((sum, row) => sum + (Number.isFinite(row.totalScore) ? row.totalScore : 0), 0);
+  const aggregate = bestSixAggregate(subjects);
   const contact = [school.phone, school.email, school.website].filter(Boolean).join(" · ");
   const hasOverall = showPosition && summary?.overallPosition != null;
   const heading = "p-3 font-semibold";
@@ -215,12 +233,49 @@ export function ReportCardDocument(props: ReportDocumentProps) {
                     </TableRow>
                   ))}
                 </TableBody>
+                <TableFooter className="print:bg-muted print:text-foreground [&_th]:text-foreground [&_td]:text-foreground">
+                  <TableRow className="border-t-2 border-border hover:bg-transparent print:border-border">
+                    <TableHead scope="row" className="font-bold">Total</TableHead>
+                    <TableCell />
+                    {showExam && <TableCell />}
+                    <TableCell className="text-center font-bold tabular-nums">{fixed(totalScore)}</TableCell>
+                    <TableCell />
+                    {showPosition && <TableCell />}
+                    <TableCell />
+                  </TableRow>
+                  <TableRow className="hover:bg-transparent print:border-border">
+                    <TableHead scope="row" colSpan={showExam ? 4 : 3} className="font-bold">Aggregate (best 6 grades)</TableHead>
+                    <TableCell className="text-center font-bold tabular-nums">{aggregate ?? "—"}</TableCell>
+                    <TableCell colSpan={showPosition ? 2 : 1} className="text-xs text-muted-foreground print:text-muted-foreground">
+                      {aggregate == null ? "Requires at least six numeric grades" : "Sum of the six lowest grade numbers"}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
               </Table>
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No finalized subject results were included in this report.</div>
           )}
         </section>
+
+        {props.gradeScale?.rows.length || (!props.sample && props.gradeScale == null) ? (
+          <section aria-label="Grading scale used in this report">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>Grading scale used</p>
+            {props.gradeScale?.rows.length ? <>
+              <h2 className="mt-1 text-base font-black">{props.gradeScale.name}</h2>
+              {props.gradeScale.method === "CLASS_RANK" && <p className="mt-1 text-xs text-muted-foreground">Grades are assigned by class position.</p>}
+              <div className="mt-2 grid gap-x-4 gap-y-1 rounded-xl border border-border p-3 text-xs sm:grid-cols-2 print:grid-cols-2">
+                {props.gradeScale.rows.map((row) => (
+                  <p key={row.grade} className="break-inside-avoid">
+                    <span className="font-bold">{row.grade}</span>
+                    {props.gradeScale?.method === "SCORE_BANDS" && <> · {gradeBoundary(row.min)}–{gradeBoundary(row.max)}</>}
+                    {row.description && <> · {row.description}</>}
+                  </p>
+                ))}
+              </div>
+            </> : <p className="mt-1 text-xs text-muted-foreground">The grading scale used was not preserved in this archived report.</p>}
+          </section>
+        ) : null}
 
         {showBreakdown && (
           <section>

@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, KeyRound, LoaderCircle, MessageCircle, RefreshCw, Search, UserRoundSearch } from "lucide-react";
@@ -190,25 +191,25 @@ export function SchoolUserSupportDesk() {
         <label htmlFor="support-user-search">Find school user</label>
         <input id="support-user-search" type="search" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="Search name, login email, or phone" />
         <label htmlFor="support-requester" className="mt-2 block">Requester</label>
-        <select id="support-requester" required value={requesterUserId} onChange={(event) => setRequesterUserId(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm">
+        <FormSelect id="support-requester" required value={requesterUserId} onChange={(event) => setRequesterUserId(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm">
           <option value="">Choose a user</option>{availableUsers.map((user) => <option key={user.id} value={user.id}>{user.name} · {user.role}{user.phone ? ` · ${user.phone}` : ""}</option>)}
-        </select>
+        </FormSelect>
         {usersQuery.error && <span role="alert" className="mt-1 block text-xs text-destructive">Could not load school users: {messageOf(usersQuery.error)}</span>}
       </div>
       <label className="text-sm font-medium">How was the request received?
-        <select value={requestChannel} onChange={(event) => setRequestChannel(event.target.value as Channel)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option value="PHONE">Phone call</option><option value="VERBAL">Verbal request</option><option value="IN_PERSON">In person</option></select>
+        <FormSelect value={requestChannel} onChange={(event) => setRequestChannel(event.target.value as Channel)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option value="PHONE">Phone call</option><option value="VERBAL">Verbal request</option><option value="IN_PERSON">In person</option></FormSelect>
       </label>
       <label className="text-sm font-medium sm:col-span-2">Issue summary
         <input required minLength={5} maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="For example: Cannot access student portal" />
       </label>
       <label className="text-sm font-medium">Category
-        <select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option>General</option><option>Account access</option><option>Student records</option><option>Technical issue</option><option>Other</option></select>
+        <FormSelect value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option>General</option><option>Account access</option><option>Student records</option><option>Technical issue</option><option>Other</option></FormSelect>
       </label>
       <label className="text-sm font-medium sm:col-span-2">What help is needed?
         <textarea required minLength={10} maxLength={10000} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1 block min-h-24 w-full rounded-lg border border-input bg-background p-3 text-sm" placeholder="Describe the reported issue. Do not include passwords or unnecessary health, financial, or family details." />
       </label>
       <label className="text-sm font-medium">Identity check
-        <select value={identityCheck} onChange={(event) => setIdentityCheck(event.target.value as IdentityCheck)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm">{Object.entries(checkLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        <FormSelect value={identityCheck} onChange={(event) => setIdentityCheck(event.target.value as IdentityCheck)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm">{Object.entries(checkLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</FormSelect>
       </label>
       <label className="text-sm font-medium">Non-sensitive verification note
         <input required minLength={5} maxLength={300} value={identityCheckNotes} onChange={(event) => setIdentityCheckNotes(event.target.value)} className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" placeholder="For example: matched school ID photo" />
@@ -249,7 +250,7 @@ export function SchoolUserSupportDesk() {
             {activeCase.status === "OPEN" && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("IN_PROGRESS")} className="ml-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold">Start working</button>}
             {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("RESOLVED")} className="ml-2 rounded-lg border border-success/30 px-3 py-2 text-xs font-semibold text-success">Mark resolved</button>}
             {activeCase.status === "RESOLVED" && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate("CLOSED")} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">Close case</button>}
-            {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3"><label className="text-xs font-medium">SchoolHub access needed?<select value={requestedAccessLevel} onChange={(event) => setRequestedAccessLevel(event.target.value as "READ_ONLY" | "MANAGE" | "")} className="mt-1 block rounded-lg border border-input bg-background px-2 py-2"><option value="">No portal access requested</option><option value="READ_ONLY">Read-only access</option><option value="MANAGE">Manage access</option></select></label><button type="button" disabled={escalateMutation.isPending} onClick={() => escalateMutation.mutate()} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold">{escalateMutation.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ArrowUpRight className="size-3.5" />}Escalate to SchoolHub</button></div>}
+            {(activeCase.status === "OPEN" || activeCase.status === "IN_PROGRESS") && <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3"><label className="text-xs font-medium">SchoolHub access needed?<FormSelect value={requestedAccessLevel} onChange={(event) => setRequestedAccessLevel(event.target.value as "READ_ONLY" | "MANAGE" | "")} className="mt-1 block rounded-lg border border-input bg-background px-2 py-2"><option value="">No portal access requested</option><option value="READ_ONLY">Read-only access</option><option value="MANAGE">Manage access</option></FormSelect></label><button type="button" disabled={escalateMutation.isPending} onClick={() => escalateMutation.mutate()} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-semibold">{escalateMutation.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ArrowUpRight className="size-3.5" />}Escalate to SchoolHub</button></div>}
             {resetMutation.error && <p role="alert" className="text-xs text-destructive">Could not issue a temporary password: {messageOf(resetMutation.error)}</p>}
             {statusMutation.error && <p role="alert" className="text-xs text-destructive">Could not update the case: {messageOf(statusMutation.error)}</p>}
             {escalateMutation.error && <p role="alert" className="text-xs text-destructive">Could not escalate the case: {messageOf(escalateMutation.error)}</p>}

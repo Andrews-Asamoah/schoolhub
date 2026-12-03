@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -170,18 +171,18 @@ function PlatformTeamPage() {
           <h2 className="mb-3 font-semibold">School assignments for {employee.name}</h2>
           {schools.error && <ErrorPanel message="Schools could not be loaded." onRetry={() => void schools.refetch()} />}
           <form onSubmit={(event) => void saveAssignment(event)} className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm">School<select className={field} required value={schoolId} disabled={schools.isPending} onChange={(e) => {
+            <label className="grid gap-1 text-sm">School<FormSelect className={field} required value={schoolId} disabled={schools.isPending} onChange={(e) => {
               const selected = e.target.value;
               setSchoolId(selected);
               setRole(employee.platformSchoolGrants.find((grant) => grant.school.id === selected)?.role ?? "");
             }}>
               <option value="">{schools.isPending ? "Loading schools…" : "Choose a school"}</option>
               {schools.data?.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
-            </select></label>
-            <label className="grid gap-1 text-sm">Access role<select className={field} value={role} onChange={(e) => setRole(e.target.value as PlatformSchoolRole | "")}>
+            </FormSelect></label>
+            <label className="grid gap-1 text-sm">Access role<FormSelect className={field} value={role} onChange={(e) => setRole(e.target.value as PlatformSchoolRole | "")}>
               <option value="">No access</option>
               {PLATFORM_SCHOOL_ROLES.map((value) => <option key={value} value={value}>{platformSchoolRoleLabels[value]}</option>)}
-            </select></label>
+            </FormSelect></label>
             <Button disabled={!schoolId || updateRole.isPending}>Save assignment</Button>
             <Button type="button" variant="ghost" disabled={updateRole.isPending} onClick={() => setEditing(undefined)}>Cancel</Button>
           </form>

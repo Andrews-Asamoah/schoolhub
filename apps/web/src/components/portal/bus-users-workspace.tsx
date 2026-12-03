@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useState } from "react";
@@ -98,18 +99,18 @@ export function BusUsersWorkspace() {
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <LabeledField label="Term">
-            <select aria-label="Term" className={labeledInputClasses} value={termId} disabled={save.isPending}
+            <FormSelect aria-label="Term" className={labeledInputClasses} value={termId} disabled={save.isPending}
               onChange={event => { setSelectedTerm(event.target.value); setClassId(""); resetSelection(); }}>
               {!terms.length && <option value="">No academic terms</option>}
               {terms.map(term => <option key={term.id} value={term.id}>{term.label}</option>)}
-            </select>
+            </FormSelect>
           </LabeledField>
           <LabeledField label="Class">
-            <select aria-label="Class" className={labeledInputClasses} value={classId} disabled={!termId || save.isPending}
+            <FormSelect aria-label="Class" className={labeledInputClasses} value={classId} disabled={!termId || save.isPending}
               onChange={event => { setClassId(event.target.value); resetSelection(); }}>
               <option value="">Choose a class</option>
               {classOptions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+            </FormSelect>
           </LabeledField>
           <LabeledField label="Find student">
             <input className={labeledInputClasses} type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or admission number" />
@@ -143,12 +144,12 @@ export function BusUsersWorkspace() {
               </div>
               {canWrite && <div className="flex flex-wrap items-end gap-3">
                 <LabeledField label="Update selected students">
-                  <select aria-label="Update selected students" className={labeledInputClasses} value={action} onChange={event => setAction(event.target.value as typeof action)} disabled={save.isPending}>
+                  <FormSelect aria-label="Update selected students" className={labeledInputClasses} value={action} onChange={event => setAction(event.target.value as typeof action)} disabled={save.isPending}>
                     <option value="RIDING">Ride from this term</option>
                     <option value="PAUSED">Pause for this term</option>
                     <option value="STOPPED">Stop from this term</option>
                     <option value="INHERIT">Restore carried-forward status</option>
-                  </select>
+                  </FormSelect>
                 </LabeledField>
                 <Button type="button" disabled={!selection.length} loading={save.isPending} onClick={() => save.mutate()}>Apply to {selection.length} selected</Button>
               </div>}

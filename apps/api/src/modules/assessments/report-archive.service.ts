@@ -112,27 +112,15 @@ export class ReportArchiveService {
       db.reportCard.count({ where }),
       db.reportCard.findMany({
         where, orderBy: [{ publishedAt: "desc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize,
-        select: { id: true, setId: true, studentId: true, publishedAt: true, data: true,
+        select: { id: true, publishedAt: true, data: true,
           student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true } } } },
           set: { select: { name: true, academicYear: { select: { name: true } }, term: { select: { name: true } } } } },
       }),
     ]);
-    // A report issued before versioned PDFs has no signed PDF to open; the page shows that state.
-    const versions = rows.length
-      ? await db.reportCardVersion.findMany({
-          where: { schoolId, stage: "PUBLISHED", publishedAt: { not: null },
-            setId: { in: [...new Set(rows.map(r => r.setId))] }, studentId: { in: [...new Set(rows.map(r => r.studentId))] } },
-          select: { setId: true, studentId: true, version: true },
-          orderBy: { version: "desc" },
-        })
-      : [];
-    const versionOf = new Map<string, number>();
-    for (const v of versions) { const key = v.setId + ":" + v.studentId; if (!versionOf.has(key)) versionOf.set(key, v.version); }
     return {
       total, page, pageSize,
       items: rows.map(row => {
         const classRow = (row.data as StoredReport | null)?.student?.class;
-        const version = versionOf.get(row.setId + ":" + row.studentId) ?? null;
         return {
           id: row.id,
           pupilName: formatPersonName(row.student.profile),
@@ -142,8 +130,6 @@ export class ReportArchiveService {
           academicYear: row.set.academicYear.name,
           term: row.set.term.name,
           publishedAt: row.publishedAt,
-          version,
-          hasPdf: version !== null,
         };
       }),
     };
@@ -185,7 +171,7 @@ export class ReportArchiveService {
     student: { admissionNumber: string | null; profile: { firstName: string | null; otherNames: string | null; lastName: string | null; user: { image: string | null } | null } };
     set: { name: string; academicYear: { name: string }; term: { name: string }; template: { name: string; layout: unknown }; school: { name: string; code: string; logo: string | null; motto: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; primaryColor: string | null } };
   }) {
-    const data = report.data as { student?: { class?: { name?: string | null } | null }; summary?: unknown; attendance?: unknown; subjects?: unknown; remarks?: unknown } | null;
+    const data = report.data as { student?: { class?: { name?: string | null } | null }; summary?: unknown; attendance?: unknown; subjects?: unknown; gradeScale?: unknown; remarks?: unknown } | null;
     return {
       version: { id: "legacy", version: 0, stage: "PUBLISHED", publishedAt: report.publishedAt },
       school: report.set.school,
@@ -196,7 +182,7 @@ export class ReportArchiveService {
         className: data?.student?.class?.name ?? null,
         photo: report.student.profile.user?.image ?? null,
       },
-      report: { summary: data?.summary ?? null, attendance: data?.attendance ?? null, subjects: data?.subjects ?? [], remarks: data?.remarks ?? [] },
+      report: { summary: data?.summary ?? null, attendance: data?.attendance ?? null, subjects: data?.subjects ?? [], gradeScale: data?.gradeScale ?? null, remarks: data?.remarks ?? [] },
       approval: null,
     };
   }

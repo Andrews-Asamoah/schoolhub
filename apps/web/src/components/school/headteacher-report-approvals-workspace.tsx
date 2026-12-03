@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { toast } from "@/components/ui/toaster";
 import { formatPersonName } from "@schoolhub/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -190,16 +191,16 @@ export function HeadteacherReportApprovalsWorkspace() {
         <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by name or admission number" aria-label="Search pupils"
           className="h-9 w-64 rounded-lg border border-input bg-background px-3 text-sm" />
-        <select value={batch} onChange={(event) => setBatch(event.target.value)} aria-label="Report batch"
+        <FormSelect value={batch} onChange={(event) => setBatch(event.target.value)} aria-label="Report batch"
           className="h-9 rounded-lg border border-input bg-background px-2 text-sm">
           <option value="">All batches</option>
           {batches.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-        <select value={className} onChange={(event) => setClassName(event.target.value)} aria-label="Class"
+        </FormSelect>
+        <FormSelect value={className} onChange={(event) => setClassName(event.target.value)} aria-label="Class"
           className="h-9 rounded-lg border border-input bg-background px-2 text-sm">
           <option value="">All classes</option>
           {classes.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
+        </FormSelect>
         <div className="ml-auto flex items-center gap-3">
           <span className="text-xs text-muted-foreground">{readyIds.length} of {selected.size} selected ready to approve</span>
           <button type="button" onClick={() => void approveBulk()} disabled={bulkPending || readyIds.length === 0}

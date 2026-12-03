@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -128,14 +129,14 @@ export function MockAnalysisWorkspace() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs font-semibold text-muted-foreground">Academic year
-          <select className={`${field} mt-1 block`} value={yearId} onChange={(e) => setYearId(e.target.value)}>
+          <FormSelect className={`${field} mt-1 block`} value={yearId} onChange={(e) => setYearId(e.target.value)}>
             {options.data.years.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}
-          </select>
+          </FormSelect>
         </label>
         <label className="text-xs font-semibold text-muted-foreground">Class
-          <select className={`${field} mt-1 block`} value={classId} onChange={(e) => setClassId(e.target.value)}>
+          <FormSelect className={`${field} mt-1 block`} value={classId} onChange={(e) => setClassId(e.target.value)}>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </FormSelect>
         </label>
         <label className="flex items-center gap-2 pb-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={includeDrafts} onChange={(e) => setIncludeDrafts(e.target.checked)} />
@@ -182,10 +183,10 @@ export function MockAnalysisWorkspace() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Performance across mocks" note="Average percentage of pupils who sat each mock. Pupils who missed a mock are left out, never counted as zero.">
-              <select className={`${field} mb-3`} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} aria-label="Subject">
+              <FormSelect className={`${field} mb-3`} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} aria-label="Subject">
                 <option value="ALL">All subjects</option>
                 {data.subjects.map((s) => <option key={s.subjectId} value={s.subjectId}>{s.name}</option>)}
-              </select>
+              </FormSelect>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={trendData}>

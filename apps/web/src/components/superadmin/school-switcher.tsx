@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Building2 } from "lucide-react";
@@ -33,7 +34,7 @@ export function SchoolSwitcher() {
     <label className="flex min-w-0 max-w-36 items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground/80 shadow-sm sm:max-w-52">
       <Building2 className="size-4 shrink-0 text-primary" />
       <span className="sr-only">Switch school</span>
-      <select
+      <FormSelect
         aria-label="Switch school"
         defaultValue=""
         onChange={(event) => {
@@ -53,7 +54,7 @@ export function SchoolSwitcher() {
             {school.name} · {school.code}
           </option>
         ))}
-      </select>
+      </FormSelect>
     </label>
   );
 }

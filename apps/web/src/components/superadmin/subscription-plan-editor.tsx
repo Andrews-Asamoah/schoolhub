@@ -1,3 +1,4 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { DESKTOP_PLAN_FEATURE } from "@schoolhub/shared";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -161,7 +162,7 @@ export function SubscriptionPlanEditor({ plan, onClose, onSaved }: {
             <div className="sm:col-span-2">{field("Description", "description", <Textarea {...fieldProps("description")} value={draft.description} onChange={e => set("description", e.target.value)} maxLength={500} rows={2} placeholder="For growing basic and secondary schools" />, "Optional · up to 500 characters.")}</div>
           </Section>
           <Section title="Pricing" description="Enter the total charged for each billing cycle. Enter 0 for a free plan.">
-            {field("Currency *", "currency", <select {...fieldProps("currency")} value={draft.currency} onChange={e => set("currency", e.target.value)} className={inputClassName}><option value="GHS">GHS — Ghana cedi</option><option value="USD">USD — US dollar</option>{!["GHS", "USD"].includes(draft.currency) && <option value={draft.currency}>{draft.currency}</option>}</select>)}
+            {field("Currency *", "currency", <FormSelect {...fieldProps("currency")} value={draft.currency} onChange={e => set("currency", e.target.value)} className={inputClassName}><option value="GHS">GHS — Ghana cedi</option><option value="USD">USD — US dollar</option>{!["GHS", "USD"].includes(draft.currency) && <option value={draft.currency}>{draft.currency}</option>}</FormSelect>)}
             <div className="hidden sm:block" />
             {field(`Monthly price (${draft.currency}) *`, "monthlyPrice", <Input {...fieldProps("monthlyPrice")} type="number" inputMode="decimal" min="0" max="1000000" step="0.01" value={draft.monthlyPrice} onChange={e => set("monthlyPrice", e.target.value)} required placeholder="0.00" />, "Total per month.")}
             {field(`Annual price (${draft.currency}) *`, "yearlyPrice", <Input {...fieldProps("yearlyPrice")} type="number" inputMode="decimal" min="0" max="10000000" step="0.01" value={draft.yearlyPrice} onChange={e => set("yearlyPrice", e.target.value)} required placeholder="0.00" />, "Total for the full year.")}

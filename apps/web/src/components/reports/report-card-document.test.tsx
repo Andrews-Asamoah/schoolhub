@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildSampleReport } from "@/lib/report-card-sample";
-import { ReportCardDocument, type ReportDocLayout } from "./report-card-document";
+import { bestSixAggregate, ReportCardDocument, type ReportDocLayout } from "./report-card-document";
 
 function render(layout: ReportDocLayout = {}, overrides: Partial<Parameters<typeof ReportCardDocument>[0]> = {}) {
   const sample = buildSampleReport("jhs");
@@ -32,6 +32,23 @@ describe("ReportCardDocument", () => {
   });
   it("shows each subject's grade remark from the grading scale", () => {
     expect(render()).toContain("Highly proficient");
+  });
+  it("prints the complete captured grade scale and the totals and best-six aggregate rows", () => {
+    const subjects = buildSampleReport("jhs").subjects.map((row, index) => ({ ...row, grade: String(index + 1), totalScore: 50 }));
+    const html = render({}, {
+      subjects,
+      gradeScale: { name: "School 1–9 scale", method: "SCORE_BANDS", rows: [
+        { grade: "1", description: "Highest", min: 90, max: 100 },
+        { grade: "2", description: "Higher", min: 85, max: 89.99 },
+      ] },
+    });
+    expect(bestSixAggregate(subjects)).toBe(21);
+    expect(html).toContain("Total");
+    expect(html).toContain("450");
+    expect(html).toContain("Aggregate (best 6 grades)");
+    expect(html).toContain("Highest");
+    expect(html).toContain("90–100");
+    expect(html).toContain("85–89.99");
   });
   it("hides every position when the design turns positions off", () => {
     const html = render({ showPosition: false });

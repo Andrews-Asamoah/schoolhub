@@ -49,15 +49,16 @@ function setup(options: { taught?: string[]; reports?: unknown[]; versions?: unk
     findFirst: vi.fn().mockResolvedValue(options.reportFound === false ? null : { id: "r1", setId: "set1", studentId: "s1" }),
   };
   const auditLog = { create: vi.fn().mockResolvedValue({}) };
+  const reportCardVersion = { findMany: vi.fn().mockResolvedValue(options.versions ?? []) };
   const prisma = { client: { reportCard, auditLog,
-    reportCardVersion: { findMany: vi.fn().mockResolvedValue(options.versions ?? []) } } };
+    reportCardVersion } };
   const teacherScope = { getTaughtClassIds: vi.fn().mockResolvedValue(options.taught ?? ["c1"]) };
   const versions = {
     publishedPdf: options.pdfError
       ? vi.fn().mockRejectedValue(options.pdfError)
       : vi.fn().mockResolvedValue({ filename: "academic-report-v1.pdf", pdf: Buffer.from("pdf") }),
   };
-  return { svc: new ReportArchiveService(prisma as never, teacherScope as never, versions as never), reportCard, auditLog, teacherScope, versions };
+  return { svc: new ReportArchiveService(prisma as never, teacherScope as never, versions as never), reportCard, reportCardVersion, auditLog, teacherScope, versions };
 }
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -68,20 +69,15 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("ReportArchiveService.list", () => {
-  it("returns the page with class, year, term and whether a signed PDF exists", async () => {
-    const { svc } = setup({ reports: [row()], versions: [{ setId: "set1", studentId: "s1", version: 2 }] });
+  it("returns the paginated summary without querying PDF version metadata", async () => {
+    const { svc, reportCardVersion } = setup({ reports: [row()], versions: [{ setId: "set1", studentId: "s1", version: 2 }] });
     const result = await svc.list("school1", "u1", "owner", { page: 1, pageSize: 25 });
     expect(result.total).toBe(1);
     expect(result.items[0]).toEqual({
       id: "r1", pupilName: "Ama Mensah", admissionNumber: "A1", className: "JHS 1A", setName: "End of term",
-      academicYear: "2025/26", term: "Term 3", publishedAt: new Date("2026-07-01"), version: 2, hasPdf: true,
+      academicYear: "2025/26", term: "Term 3", publishedAt: new Date("2026-07-01"),
     });
-  });
-
-  it("marks a legacy report with no versioned PDF as having none", async () => {
-    const { svc } = setup({ reports: [row()], versions: [] });
-    const [first] = (await svc.list("school1", "u1", "admin", { page: 1, pageSize: 25 })).items;
-    expect(first).toMatchObject({ hasPdf: false, version: null });
+    expect(reportCardVersion.findMany).not.toHaveBeenCalled();
   });
 
   it("copes with a stored report that has no class", async () => {

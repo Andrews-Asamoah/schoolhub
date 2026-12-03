@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, LoaderCircle, Printer } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ArrowRight, Printer } from "lucide-react";
 import { PortalModal } from "@/components/portal/portal-modal";
-import { ReportCardDocument, type ReportDocApproval, type ReportDocLayout, type ReportDocSubject } from "@/components/reports/report-card-document";
-import { apiFetch, downloadAcademicReport } from "@/lib/api";
+import { ServerExportButton } from "@/components/portal/server-export-button";
+import { ReportCardDocument, type ReportDocApproval, type ReportDocGradeScale, type ReportDocLayout, type ReportDocSubject } from "@/components/reports/report-card-document";
+import { apiFetch } from "@/lib/api";
 
 interface ReportVersionPreview {
   version: { id: string; version: number; stage: string; publishedAt: string | null };
@@ -14,6 +14,7 @@ interface ReportVersionPreview {
     summary: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number } | null;
     attendance: { present: number; total: number; rate: number | null } | null;
     subjects: ReportDocSubject[];
+    gradeScale?: ReportDocGradeScale | null;
     remarks: { type: string; content: string; teacher: string }[];
   };
   approval: ReportDocApproval | null;
@@ -25,11 +26,9 @@ interface ReportVersionPreview {
  * approved yet still shows their uploaded signature, marked "Awaiting approval", so management
  * and the class teacher can check and print the report before it goes out.
  */
-export function ReportVersionViewer({ versionId, archiveReportId, onClose }: { versionId?: string; archiveReportId?: string; onClose: () => void }) {
+export function ReportVersionViewer({ versionId, archiveReportId, onClose, onPrevious, onNext, position }: { versionId?: string; archiveReportId?: string; onClose: () => void; onPrevious?: () => void; onNext?: () => void; position?: string }) {
   const targetId = archiveReportId ?? versionId!;
   const archiveMode = !!archiveReportId;
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [downloading, setDownloading] = useState(false);
   const query = useQuery({
     queryKey: ["assessments", "report-version-preview", archiveMode ? "archive" : "version", targetId],
     queryFn: () => apiFetch<ReportVersionPreview>(archiveMode
@@ -40,43 +39,32 @@ export function ReportVersionViewer({ versionId, archiveReportId, onClose }: { v
   const preview = query.data;
   const pending = !!preview && !!preview.approval && (!preview.approval.teacher.approved || !preview.approval.head.approved);
 
-  async function downloadPdf() {
-    setDownloadError(null);
-    setDownloading(true);
-    try {
-      const path = archiveMode
-        ? `/assessments/report-cards/archive/${encodeURIComponent(targetId)}/pdf`
-        : `/assessments/report-cards/versions/${encodeURIComponent(targetId)}/pdf`;
-      await downloadAcademicReport(path, `academic-report-${targetId}.pdf`);
-    } catch (error) {
-      setDownloadError(error instanceof Error ? error.message : "Download failed");
-    } finally {
-      setDownloading(false);
-    }
-  }
+  const pdfEndpoint = archiveMode
+    ? `/assessments/report-cards/archive/${encodeURIComponent(targetId)}/pdf`
+    : `/assessments/report-cards/versions/${encodeURIComponent(targetId)}/pdf`;
 
   return (
     <PortalModal
       isOpen
       onClose={onClose}
       title={preview ? `Report: ${preview.pupil.name}` : "Student report"}
-      description={pending ? "Not fully approved yet. Signatories who have not approved are shown as awaiting approval." : undefined}
+      description={pending ? "Not fully approved yet. Signatories who have not approved are shown as awaiting approval." : preview?.version.id === "legacy" ? "This older report has no signed PDF file. Use Print and choose Save as PDF if you need a PDF copy." : undefined}
       maxWidth="5xl"
       footer={
         <>
           <button type="button" onClick={onClose} className="h-9 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted">Close</button>
-          <button type="button" disabled={!preview || preview.version.id === "legacy" || downloading} onClick={() => void downloadPdf()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted disabled:opacity-50" title={preview?.version.id === "legacy" ? "Use Print, then choose Save as PDF for this older report." : undefined}>
-            {downloading ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />} Download PDF
-          </button>
+          {position && <span className="self-center text-xs tabular-nums text-muted-foreground">{position}</span>}
+          {onPrevious && <button type="button" onClick={onPrevious} className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"><ArrowLeft className="size-3.5" />Previous</button>}
+          {onNext && <button type="button" onClick={onNext} className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted">Next<ArrowRight className="size-3.5" /></button>}
+          {preview && preview.version.id !== "legacy" && <ServerExportButton endpoint={pdfEndpoint} label="Export PDF" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted disabled:opacity-50" icon={<Printer className="size-3.5" />} fileName={`academic-report-${targetId}.pdf`} />}
           <button type="button" disabled={!preview} onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-            <Printer className="size-3.5" /> Print
+            <Printer className="size-3.5" /> {preview?.version.id === "legacy" ? "Print / Save as PDF" : "Print"}
           </button>
         </>
       }
     >
       {query.isPending && <p className="py-10 text-center text-xs text-muted-foreground">Loading report…</p>}
       {query.error && <p role="alert" className="py-10 text-center text-xs text-destructive">{query.error.message}</p>}
-      {downloadError && <p role="alert" className="mb-3 text-xs text-destructive">{downloadError}</p>}
       {preview && (
         <div className="mx-auto max-w-[210mm]">
           <ReportCardDocument
@@ -91,6 +79,7 @@ export function ReportVersionViewer({ versionId, archiveReportId, onClose }: { v
             summary={preview.report.summary}
             attendance={preview.report.attendance}
             subjects={preview.report.subjects}
+            gradeScale={preview.report.gradeScale}
             approval={preview.approval}
             published={preview.version.publishedAt ? { publishedAt: preview.version.publishedAt } : null}
             legacyRemarks={preview.report.remarks}

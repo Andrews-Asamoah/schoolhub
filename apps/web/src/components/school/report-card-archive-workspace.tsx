@@ -1,15 +1,16 @@
+import { FormSelect } from "@/components/forms/form-controls";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Eye, FolderArchive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { apiFetch, downloadAcademicReport, errorText } from "@/lib/api";
+import { apiFetch, errorText } from "@/lib/api";
 import { ReportVersionViewer } from "@/components/school/report-version-viewer";
 
 type ArchiveItem = {
   id: string; pupilName: string; admissionNumber: string | null; className: string | null;
   setName: string; academicYear: string; term: string; publishedAt: string | null;
-  version: number | null; hasPdf: boolean;
+  version: number | null;
 };
 type ArchivePage = { items: ArchiveItem[]; total: number; page: number; pageSize: number };
 type ArchiveFilters = {
@@ -32,13 +33,10 @@ export function archiveQueryString(filters: { page: number; q: string; yearId: s
 }
 
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
-const safeFileName = (item: ArchiveItem) =>
-  `${item.pupilName}-${item.academicYear}-${item.term}-report`.replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").toLowerCase() + ".pdf";
-
 /**
  * Published report cards across every year and term, for staff. The server decides what each person may
  * see (a teacher only gets pupils in classes they teach) and records each PDF opened in the audit trail,
- * so this page only asks and displays. Reports issued before versioned PDFs exist show "No PDF available".
+ * so this page only asks and displays. Full report details and PDF data load only when a report is opened.
  */
 export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
   const [search, setSearch] = useState("");
@@ -48,8 +46,7 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
   const [departmentId, setDepartmentId] = useState("");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [opening, setOpening] = useState<Record<string, boolean>>({});
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [pendingNavigation, setPendingNavigation] = useState<-1 | 1 | null>(null);
   const q = useDebouncedValue(search, 300);
 
   // Any change to what is being looked for starts again from the first page.
@@ -76,19 +73,26 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
   const lastShown = data ? Math.min(data.total, data.page * data.pageSize) : 0;
   const filtering = !!(q.trim() || yearId || termId || classId || departmentId);
 
-  const open = async (item: ArchiveItem) => {
-    setOpening((prev) => ({ ...prev, [item.id]: true }));
-    setErrors((prev) => ({ ...prev, [item.id]: undefined }));
-    try {
-      await downloadAcademicReport(`${BASE}/${encodeURIComponent(item.id)}/pdf`, safeFileName(item));
-    } catch (error) {
-      setErrors((prev) => ({ ...prev, [item.id]: errorText(error, "The PDF could not be opened.") }));
-    } finally {
-      setOpening((prev) => ({ ...prev, [item.id]: false }));
-    }
-  };
+  const selectedIndex = data?.items.findIndex((item) => item.id === previewId) ?? -1;
+  const visibleClasses = (filters.data?.classes ?? []).filter((item) => !departmentId || item.departmentId === departmentId);
+  useEffect(() => {
+    if (!pendingNavigation || !data || data.page !== page || data.items.length === 0) return;
+    setPreviewId((pendingNavigation < 0 ? data.items[data.items.length - 1] : data.items[0])?.id ?? null);
+    setPendingNavigation(null);
+  }, [data, page, pendingNavigation]);
 
-  const select = "h-9 rounded-lg border border-input bg-background px-2 text-sm";
+  const navigate = (direction: -1 | 1) => {
+    if (!data || selectedIndex < 0 || archive.isFetching || pendingNavigation) return;
+    const adjacent = selectedIndex + direction;
+    if (adjacent >= 0 && adjacent < data.items.length) {
+      setPreviewId(data.items[adjacent]!.id);
+      return;
+    }
+    const targetPage = page + direction;
+    if (targetPage < 1 || targetPage > totalPages || archive.isFetching) return;
+    setPendingNavigation(direction);
+    setPage(targetPage);
+  };
   return <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
     <div>
       <h2 className="flex items-center gap-2 text-base font-bold"><FolderArchive className="size-5 text-primary" /> Report card archive</h2>
@@ -100,31 +104,32 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
       </p>
     </div>
 
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2 xl:grid-cols-6">
       <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
         placeholder="Search by name or admission number" aria-label="Search pupils"
-        className="h-9 w-64 rounded-lg border border-input bg-background px-3 text-sm" />
-      <select value={yearId} aria-label="Academic year" className={select}
+        className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm xl:col-span-2" />
+      <FormSelect value={yearId} aria-label="Academic year" className="h-10 min-w-0"
         onChange={(event) => { setYearId(event.target.value); setTermId(""); }}>
         <option value="">All years</option>
         {(filters.data?.years ?? []).map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
-      </select>
-      <select value={termId} aria-label="Term" className={select} onChange={(event) => setTermId(event.target.value)}>
+      </FormSelect>
+      <FormSelect value={termId} aria-label="Term" className="h-10 min-w-0" onChange={(event) => setTermId(event.target.value)}>
         <option value="">All terms</option>
-        {terms.map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
-      </select>
-      <select value={classId} aria-label="Class when the report was issued" className={select} onChange={(event) => { setClassId(event.target.value); if (event.target.value) setDepartmentId(""); }}>
-        <option value="">All classes</option>
-        {(filters.data?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>
-      <select value={departmentId} aria-label="Department" className={select} onChange={(event) => { setDepartmentId(event.target.value); if (event.target.value) setClassId(""); }}>
+        {terms.map((term) => <option key={term.id} value={term.id}>{term.name}{yearId ? "" : ` · ${(filters.data?.years ?? []).find((year) => year.terms.some((row) => row.id === term.id))?.name ?? ""}`}</option>)}
+      </FormSelect>
+      <FormSelect value={departmentId} aria-label="Department" className="h-10 min-w-0" onChange={(event) => { setDepartmentId(event.target.value); setClassId(""); }}>
         <option value="">All departments</option>
         {(filters.data?.departments ?? []).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-      </select>
-      {filtering && <button type="button" className="text-xs font-bold text-primary underline"
+      </FormSelect>
+      <FormSelect value={classId} aria-label="Class when the report was issued" className="h-10 min-w-0" onChange={(event) => setClassId(event.target.value)}>
+        <option value="">All classes</option>
+        {visibleClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </FormSelect>
+      {filtering && <button type="button" className="text-xs font-bold text-primary underline sm:justify-self-start"
         onClick={() => { setSearch(""); setYearId(""); setTermId(""); setClassId(""); setDepartmentId(""); }}>Clear filters</button>}
     </div>
 
+    {filters.isError && <p role="alert" className="text-xs text-destructive">Filter options could not be loaded: {errorText(filters.error, "Try again shortly.")}</p>}
     {archive.isPending && <p className="text-sm text-muted-foreground">Loading report cards…</p>}
     {archive.isError && <p role="alert" className="text-sm text-destructive">{errorText(archive.error, "The archive could not be loaded.")}</p>}
     {data && data.total === 0 && <p className="text-sm text-muted-foreground">
@@ -139,7 +144,7 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
             <TableHead>Class</TableHead>
             <TableHead>Report</TableHead>
             <TableHead>Published</TableHead>
-            <TableHead className="w-40"><span className="sr-only">Report card</span></TableHead>
+            <TableHead className="w-32"><span className="sr-only">Report card</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -159,11 +164,6 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <Eye className="size-3.5" /> View report
               </button>
-              {item.hasPdf && <button type="button" onClick={() => void open(item)} disabled={opening[item.id]}
-                className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-40">
-                {opening[item.id] ? "Preparing…" : "Download PDF"}
-              </button>}
-              {errors[item.id] && <p role="alert" className="mt-1 text-xs text-destructive">{errors[item.id]}</p>}
             </TableCell>
           </TableRow>)}
         </TableBody>
@@ -180,6 +180,12 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
         </div>
       </div>
     </>}
-    {previewId && <ReportVersionViewer archiveReportId={previewId} onClose={() => setPreviewId(null)} />}
+    {previewId && <ReportVersionViewer
+      archiveReportId={previewId}
+      onClose={() => { setPreviewId(null); setPendingNavigation(null); }}
+      onPrevious={!archive.isFetching && !pendingNavigation && (selectedIndex > 0 || page > 1) ? () => navigate(-1) : undefined}
+      onNext={!archive.isFetching && !pendingNavigation && selectedIndex >= 0 && (selectedIndex < (data?.items.length ?? 0) - 1 || page < totalPages) ? () => navigate(1) : undefined}
+      position={data && selectedIndex >= 0 ? `${(data.page - 1) * data.pageSize + selectedIndex + 1} of ${data.total}` : undefined}
+    />}
   </section>;
 }

@@ -326,7 +326,7 @@ export class ReportVersionService {
         className: snapshot.report.student?.class?.name ?? null,
         photo: version.student.profile?.user?.image ?? null,
       },
-      report: { summary: snapshot.report.summary ?? null, attendance: snapshot.report.attendance ?? null, subjects: snapshot.report.subjects ?? [], remarks: snapshot.report.remarks ?? [] },
+      report: { summary: snapshot.report.summary ?? null, attendance: snapshot.report.attendance ?? null, subjects: snapshot.report.subjects ?? [], gradeScale: snapshot.report.gradeScale ?? null, remarks: snapshot.report.remarks ?? [] },
       approval: {
         teacher: { name: teacher.name, remark: version.teacherRemark, signature: teacher.signature, approved: !!version.teacherApprovedAt },
         head: { name: head.name, remark: version.headRemark, signature: head.signature, approved: !!version.headApprovedAt },
@@ -352,7 +352,7 @@ export class ReportVersionService {
         className: snapshot.report.student?.class?.name ?? null,
         photo: version.student.profile?.user?.image ?? null,
       },
-      report: { summary: snapshot.report.summary ?? null, attendance: snapshot.report.attendance ?? null, subjects: snapshot.report.subjects ?? [], remarks: snapshot.report.remarks ?? [] },
+      report: { summary: snapshot.report.summary ?? null, attendance: snapshot.report.attendance ?? null, subjects: snapshot.report.subjects ?? [], gradeScale: snapshot.report.gradeScale ?? null, remarks: snapshot.report.remarks ?? [] },
       approval: {
         teacher: { name: teacher.name, remark: version.teacherRemark, signature: teacher.signature, approved: !!version.teacherApprovedAt },
         head: { name: head.name, remark: version.headRemark, signature: head.signature, approved: !!version.headApprovedAt },
