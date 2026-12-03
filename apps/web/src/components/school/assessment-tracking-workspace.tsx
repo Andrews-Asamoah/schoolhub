@@ -22,6 +22,7 @@ import {
   type TrackingStatus,
 } from "@/lib/assessment-tracking";
 import { cn } from "@/lib/utils";
+import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 
 const ALL = "__all__";
 const field = "h-9 min-w-40 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground/80 outline-none focus:border-primary/50";
@@ -39,6 +40,12 @@ type Tab = "sheets" | "teachers" | "corrections";
  */
 export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
   const queryClient = useQueryClient();
+  const school = useQuery({
+    queryKey: ["school", "current"],
+    queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   const canDecide = APPROVER_ROLES.includes(role ?? "");
   const [tab, setTab] = useState<Tab>("sheets");
   const [templateId, setTemplateId] = useState("");
@@ -88,6 +95,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
   const summary = data?.summary;
   return (
     <div className="space-y-5 print:space-y-3">
+      <div className="hidden print:block"><SchoolDocumentHeader school={school.data} title="Assessment tracking" detail={data?.template?.name ? `${data.template.name} · ${data.term?.name ?? "Current term"}` : "Current assessment"} /></div>
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border/80 bg-card p-4 print:hidden">
         <label className={label}>
           Assessment

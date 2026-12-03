@@ -1,4 +1,6 @@
 import { Alert, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api";
 import type { ReportApproval, ReportData } from "@/api/report-preview";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
@@ -19,6 +21,13 @@ export function ReportPreview({
   onShare?: () => void;
   printable?: boolean;
 }) {
+  const schoolQuery = useQuery({
+    queryKey: ["school", "current"],
+    queryFn: () => apiFetch<{ name: string; code?: string | null; motto?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null }>("/schools/current"),
+    enabled: Boolean(printable && data),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   return (
     <Card>
       <View style={{ gap: spacing.sm }}>
@@ -115,6 +124,7 @@ export function ReportPreview({
                 ["Subject", "Score", "Grade", "Remarks"],
                 rows,
                 "print",
+                schoolQuery.data,
               ).catch(() => Alert.alert("Could not print the report"));
             }}
           />

@@ -17,6 +17,8 @@ import { useFinanceAccess } from "@/components/portal/finance-access";
 import { useFinanceApproval } from "@/lib/finance-approval";
 import { useSession } from "@/lib/auth-client";
 import { LabeledField } from "@/components/forms/labeled-controls";
+import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { formatGhs as money } from "@/lib/format";
 type PayrollStatus = "DRAFT" | "APPROVED" | "PAID" | "CANCELLED";
@@ -112,6 +114,13 @@ export function PayrollManagementWorkspace() {
   const [paidConfirmation, setPaidConfirmation] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("BANK_TRANSFER");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const schoolQuery = useQuery({
+    queryKey: ["school", "current"],
+    queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
+    enabled: Boolean(selectedRunId),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   const [showSettings, setShowSettings] = useState(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -265,7 +274,7 @@ export function PayrollManagementWorkspace() {
     ]),
     totals: ["Total", "", "", null, null, null, null, null],
     confidential: true,
-    reportInfo: { period: "Selected payroll runs" },
+      reportInfo: { school: schoolQuery.data?.name, period: "Selected payroll runs" },
   });
 
   return <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
@@ -275,7 +284,8 @@ export function PayrollManagementWorkspace() {
       .payroll-slips-print { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 8px !important; border: 0 !important; box-shadow: none !important; background: white !important; color: black !important; overflow: visible !important; }
       .payroll-slips-print table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; font-size: 7pt !important; }
       .payroll-slips-print th, .payroll-slips-print td { color: black !important; padding: 3px !important; border-color: #bbb !important; overflow-wrap: anywhere !important; }
-      .payroll-slips-actions { display: none !important; }
+      .payroll-slips-actions, .payroll-slips-screen { display: none !important; }
+      .payroll-slips-full-print { display: block !important; }
       @page { size: A4 landscape; margin: 8mm; }
     }`}</style>
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-6">
@@ -400,7 +410,8 @@ export function PayrollManagementWorkspace() {
     {showSettings && <Modal title="Payroll settings" description="PAYE tax schedules and pension contribution schemes used to calculate payroll." onClose={() => setShowSettings(false)}><PayrollSettingsPanel /></Modal>}
     {selectedRunId && !selectedDetail && <Modal title="Payslips" description="Loading this payroll run…" onClose={() => setSelectedRunId(null)}>{detailQuery.error ? <ErrorState message={detailQuery.error.message} /> : <LoadingState />}</Modal>}
     {selectedDetail && <Modal title={`Payslips · ${monthName(selectedDetail.month, selectedDetail.year)}`} description="Review salary values and recorded deductions before approving payroll." onClose={() => setSelectedRunId(null)}>
-      <div className="payroll-slips-print overflow-x-auto"><div className="mb-3 grid gap-2 sm:grid-cols-3"><Summary label="Employees" value={String(selectedDetail.payslips.length)} /><Summary label="Gross" value={money(selectedDetail.totalGross)} /><Summary label="Net" value={money(selectedDetail.totalNet)} /></div><DataTable rows={selectedDetail.payslips} columns={[
+      <div className="payroll-slips-print overflow-x-auto">
+        <div className="payroll-slips-screen"><div className="mb-3 grid gap-2 sm:grid-cols-3"><Summary label="Employees" value={String(selectedDetail.payslips.length)} /><Summary label="Gross" value={money(selectedDetail.totalGross)} /><Summary label="Net" value={money(selectedDetail.totalNet)} /></div><DataTable rows={selectedDetail.payslips} columns={[
 { id: "employee", header: "Employee", cell: (slip) => <><p className="font-medium text-foreground">{personName(slip)}</p><p className="text-[10px] text-muted-foreground">{slip.staff?.staffId ?? slip.teacher?.teacherId ?? ""}</p></>, value: (slip) => personName(slip) },
 { id: "basic", header: "Basic", cell: (slip) => money(slip.basicSalary), value: (slip) => Number(slip.basicSalary), className: "text-right tabular-nums" },
 { id: "ssnit", header: "Employee SSNIT", cell: (slip) => money(slip.ssnitEmployee), value: (slip) => Number(slip.ssnitEmployee), className: "text-right tabular-nums" },
@@ -411,6 +422,21 @@ export function PayrollManagementWorkspace() {
 { id: "status", header: "Status", cell: (slip) => slip.paymentStatus, value: (slip) => slip.paymentStatus },
 ...(canExportPayroll ? [{ id: "pdf", header: "PDF", cell: (slip) => <ServerExportButton endpoint={"/finance/payslips/" + encodeURIComponent(slip.id) + ".pdf"} label="PDF" className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-semibold text-foreground" />, sortable: false }] satisfies DataTableColumn<(typeof selectedDetail.payslips)[number]>[] : [])
 ] satisfies DataTableColumn<(typeof selectedDetail.payslips)[number]>[]} getRowId={(slip) => slip.id} emptyTitle="No payslips" emptyDescription="This run has no payslips." exportTitle="Payslips" searchable={false} embedded /><p className="mt-4 text-xs leading-5 text-muted-foreground">Amounts are saved with this payroll run. Tier 2 amounts shown are part of the combined pension contribution.</p></div>
+        <div className="payroll-slips-full-print hidden space-y-4">
+          <SchoolDocumentHeader school={schoolQuery.data} title="Payroll payslip schedule" detail={`${monthName(selectedDetail.month, selectedDetail.year)} · ${selectedDetail.status}`} />
+          <div className="grid grid-cols-3 gap-3"><Summary label="Employees" value={String(selectedDetail.payslips.length)} /><Summary label="Gross" value={money(selectedDetail.totalGross)} /><Summary label="Net pay" value={money(selectedDetail.totalNet)} /></div>
+          <Table scroll={false} className="w-full text-xs">
+            <TableHeader><TableRow><TableHead>Employee</TableHead><TableHead>ID</TableHead><TableHead className="text-right">Basic</TableHead><TableHead className="text-right">Employee SSNIT</TableHead><TableHead className="text-right">Tier 2</TableHead><TableHead className="text-right">PAYE</TableHead><TableHead className="text-right">Employer SSNIT</TableHead><TableHead className="text-right">Net</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{selectedDetail.payslips.map((slip) => <TableRow key={slip.id}>
+              <TableCell>{personName(slip)}</TableCell><TableCell>{slip.staff?.staffId ?? slip.teacher?.teacherId ?? "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{money(slip.basicSalary)}</TableCell><TableCell className="text-right tabular-nums">{money(slip.ssnitEmployee)}</TableCell>
+              <TableCell className="text-right tabular-nums">{slip.tier2Contribution == null ? "—" : money(slip.tier2Contribution)}</TableCell><TableCell className="text-right tabular-nums">{money(slip.incomeTax)}</TableCell>
+              <TableCell className="text-right tabular-nums">{money(slip.ssnitEmployer)}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(slip.netSalary)}</TableCell><TableCell>{slip.paymentStatus}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table>
+          <p className="text-[10px] text-muted-foreground">Confidential payroll information. Tier 2 is included in the combined pension contribution.</p>
+        </div>
+      </div>
       <div className="payroll-slips-actions mt-4 flex flex-wrap justify-end gap-2">
         {canApproveDraft(selectedDetail) && <button type="button" className={primaryButton} onClick={() => requestApproval(selectedDetail)}>Approve payroll</button>}
         {canExportPayroll && <>
@@ -422,7 +448,7 @@ export function PayrollManagementWorkspace() {
           <ServerExportButton endpoint={`/finance/payroll/${encodeURIComponent(selectedDetail.id)}/statutory-return.xlsx?type=paye`} label="PAYE return" className={secondaryButton} />
           <ServerExportButton endpoint={`/finance/payroll/${encodeURIComponent(selectedDetail.id)}/statutory-return.xlsx?type=ssnit`} label="SSNIT schedule" className={secondaryButton} />
         </>}
-        <ServerExportButton endpoint={`/finance/payroll/${encodeURIComponent(selectedDetail.id)}/payslips.pdf`} label="Whole-run PDF" className={secondaryButton} /><TableExportMenu build={() => ({ title: "Payslips " + monthName(selectedDetail.month, selectedDetail.year), headers: ["Employee","Employee ID","Basic (GHS)","Employee SSNIT (GHS)","PAYE (GHS)","Employer SSNIT (GHS)","Net (GHS)","Payment status"], columnTypes: ["text","text","money","money","money","money","money","text"], rows: selectedDetail.payslips.map(slip => [personName(slip),slip.staff?.staffId ?? slip.teacher?.teacherId ?? "",Number(slip.basicSalary),Number(slip.ssnitEmployee),Number(slip.incomeTax),Number(slip.ssnitEmployer),Number(slip.netSalary),slip.paymentStatus]), totals: ["Total","","",null,null,null,null,""], confidential: true, reportInfo: { period: monthName(selectedDetail.month, selectedDetail.year) } })} note="Confidential payslip data." /><button type="button" className={primaryButton} onClick={() => window.print()}><Printer className="size-4" /> Print slips</button></>}</div>
+        <ServerExportButton endpoint={`/finance/payroll/${encodeURIComponent(selectedDetail.id)}/payslips.pdf`} label="Whole-run PDF" className={secondaryButton} /><TableExportMenu build={() => ({ title: "Payslips " + monthName(selectedDetail.month, selectedDetail.year), headers: ["Employee","Employee ID","Basic (GHS)","Employee SSNIT (GHS)","PAYE (GHS)","Employer SSNIT (GHS)","Net (GHS)","Payment status"], columnTypes: ["text","text","money","money","money","money","money","text"], rows: selectedDetail.payslips.map(slip => [personName(slip),slip.staff?.staffId ?? slip.teacher?.teacherId ?? "",Number(slip.basicSalary),Number(slip.ssnitEmployee),Number(slip.incomeTax),Number(slip.ssnitEmployer),Number(slip.netSalary),slip.paymentStatus]), totals: ["Total","","",null,null,null,null,""], confidential: true, reportInfo: { school: schoolQuery.data?.name, period: monthName(selectedDetail.month, selectedDetail.year) } })} note="Confidential payslip data." /><button type="button" className={primaryButton} onClick={() => window.print()}><Printer className="size-4" /> Print all slips</button></>}</div>
     </Modal>}
   </div>;
 }

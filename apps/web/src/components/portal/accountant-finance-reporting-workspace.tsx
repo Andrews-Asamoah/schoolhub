@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { downloadXlsx } from "@/lib/download";
 
 import { formatGhs as money } from "@/lib/format";
+import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 interface AcademicTerm { id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string; }
 interface AcademicYear { id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string; terms: AcademicTerm[]; }
 interface FinanceSummary {
@@ -95,6 +96,12 @@ const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 
 
 export function AccountantFinanceReportingWorkspace() {
   const schoolScope = getClientSubdomain();
+  const schoolQuery = useQuery({
+    queryKey: ["school", "current", schoolScope],
+    queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   const [yearId, setYearId] = useState("");
   const [termId, setTermId] = useState("");
   const [scope, setScope] = useState<"term" | "year" | "all">("term");
@@ -168,13 +175,29 @@ export function AccountantFinanceReportingWorkspace() {
       import("jspdf-autotable"),
     ]);
     const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    pdf.setFontSize(16);
-    pdf.text("School finance report", 14, 16);
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const schoolName = schoolQuery.data?.name ?? "School";
+    const contacts = [schoolQuery.data?.code, schoolQuery.data?.address, schoolQuery.data?.phone, schoolQuery.data?.email, schoolQuery.data?.website].filter(Boolean).join(" · ");
+    pdf.setFillColor(24, 45, 70);
+    pdf.roundedRect(9, 8, pageWidth - 18, 19, 2, 2, "F");
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.text(schoolName, 14, 16, { maxWidth: pageWidth - 28 });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(7);
+    if (contacts) pdf.text(contacts, 14, 22, { maxWidth: pageWidth - 28 });
+    pdf.setTextColor(25, 35, 50);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.text("School finance report", 14, 35);
+    pdf.setFont("helvetica", "normal");
     pdf.setFontSize(9);
-    pdf.text(`Scope: ${scope === "all" ? "All available academic years" : `${selectedYear?.name ?? "Academic year"}${scope === "term" ? ` · ${selectedYear?.terms.find((term) => term.id === selectedTermId)?.name ?? "Term"}` : ""}`}`, 14, 23);
-    pdf.text(`Activity: ${summary.period.from ?? "All time"} to ${summary.period.to}; balances: ${summary.balanceAsOf}`, 14, 29);
+    pdf.text(`Scope: ${scope === "all" ? "All available academic years" : `${selectedYear?.name ?? "Academic year"}${scope === "term" ? ` · ${selectedYear?.terms.find((term) => term.id === selectedTermId)?.name ?? "Term"}` : ""}`}`, 14, 42);
+    pdf.text(`Activity: ${summary.period.from ?? "All time"} to ${summary.period.to}; balances: ${summary.balanceAsOf}`, 14, 48);
     autoTable(pdf, {
-      startY: 35,
+      startY: 53,
       head: [["Measure", "Amount / rate", "Count"]],
       body: [
         ["Billed", summary.billed, String(summary.billedCount)],
@@ -187,17 +210,21 @@ export function AccountantFinanceReportingWorkspace() {
     });
     autoTable(pdf, {
       startY: (pdf as JsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY
-        ? ((pdf as JsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 35) + 7
+        ? ((pdf as JsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 53) + 7
         : 70,
       head: [["Class", "Billed", "Collected", "Outstanding", "Bills"]],
       body: summary.byClass.map((row) => [row.className, row.billed, row.collected, row.outstanding, String(row.billCount)]),
       styles: { fontSize: 8 },
-      didDrawPage: () => {
-        pdf.setFontSize(8);
-        pdf.text("Confidential · SchoolHub", 14, 200);
-        pdf.text(`Page ${pdf.getNumberOfPages()}`, 280, 200, { align: "right" });
-      },
     });
+    const pageCount = pdf.getNumberOfPages();
+    for (let page = 1; page <= pageCount; page += 1) {
+      pdf.setPage(page);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7);
+      pdf.setTextColor(90, 100, 110);
+      pdf.text(`${schoolName} · Confidential finance report`, 14, pageHeight - 6, { maxWidth: pageWidth - 55 });
+      pdf.text(`Page ${page} of ${pageCount}`, pageWidth - 14, pageHeight - 6, { align: "right" });
+    }
     pdf.save("school-finance-report.pdf");
   };
 
@@ -389,6 +416,7 @@ export function AccountantFinanceReportingWorkspace() {
     {(summaryQuery.isFetching || (scope !== "all" && yearsQuery.isFetching)) ? <div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Calculating report from saved records…</div> : null}
     {summaryPeriodReady && summaryQuery.isError ? <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive">The finance report could not be loaded. {summaryQuery.error.message}<button type="button" className="ml-2 font-semibold underline" onClick={() => { void summaryQuery.refetch(); }}>Retry</button></div> : null}
     {summary && <div className="finance-report-print space-y-5">
+      <SchoolDocumentHeader school={schoolQuery.data} title="School finance report" detail={[selectedYear?.name, scope === "term" ? selectedYear?.terms.find((term) => term.id === selectedTermId)?.name : null].filter(Boolean).join(" · ") || "All available academic years"} />
       <section className="rounded-2xl border border-border bg-card p-4 text-sm">
         <p className="font-semibold text-foreground">Reporting basis</p>
         <p className="mt-1 text-muted-foreground">Invoices and receipts: {summary.period.from ?? "All time"} to {summary.period.to}, using issue dates and receipt dates respectively. Outstanding balances and ageing: current open receivables as of {summary.balanceAsOf}, including unpaid invoices from earlier terms. These are not reconstructed historical closing balances.</p>

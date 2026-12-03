@@ -424,6 +424,19 @@ export function TableExportMenu({ build, note, officialPdf, onPrint, triggerClas
     }
   }
 
+  async function print() {
+    setPending(true);
+    setError(undefined);
+    try {
+      if (onPrint) await onPrint();
+      else await printTable(build());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not prepare the print view. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="flex flex-col items-end gap-1">
       <DropdownMenu label={pending ? "Preparing…" : "Export"}
@@ -432,7 +445,7 @@ export function TableExportMenu({ build, note, officialPdf, onPrint, triggerClas
         <DropdownMenuItem icon={<FileText className="size-3.5" />} onClick={() => void download(officialPdf ?? (() => exportPdf(build())))}>
           {officialPdf ? "Download official PDF" : "Export PDF"}
         </DropdownMenuItem>
-        <DropdownMenuItem icon={<Printer className="size-3.5" />} onClick={onPrint ?? (() => printTable(build()))}>
+        <DropdownMenuItem icon={<Printer className="size-3.5" />} onClick={() => void print()}>
           {onPrint ? "Print / Save PDF" : "Print"}
         </DropdownMenuItem>
         <DropdownMenuItem icon={<FileSpreadsheet className="size-3.5" />} onClick={() => void download(() => exportXlsx(build()))}>Export Excel</DropdownMenuItem>

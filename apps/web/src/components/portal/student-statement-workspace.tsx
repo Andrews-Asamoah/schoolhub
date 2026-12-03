@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { downloadXlsx } from "@/lib/download";
 
 import { formatGhs as money } from "@/lib/format";
+import { SchoolDocumentHeader } from "@/components/portal/school-document-header";
 interface StudentOption {
   id: string;
   studentId?: string;
@@ -104,15 +105,30 @@ export function StudentStatementWorkspace() {
         import("jspdf-autotable"),
       ]);
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      pdf.setFontSize(16);
-      pdf.text("Student Statement of Account", 14, 18);
-      pdf.setFontSize(10);
-      pdf.text(statement.student.name, 14, 26);
-      pdf.text(`Admission number: ${statement.student.admissionNumber ?? "—"}`, 14, 32);
-      pdf.text(`Period: ${statement.period.academicYear ?? "All years"} ${statement.period.term ? "· " + statement.period.term : ""}`, 14, 38);
-      pdf.text(`Opening balance: GHS ${statement.openingBalance}`, 14, 44);
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const schoolName = statement.school?.name ?? "School";
+      const contacts = [statement.school?.code, statement.school?.address, statement.school?.phone, statement.school?.email, statement.school?.website].filter(Boolean).join(" · ");
+      pdf.setFillColor(24, 45, 70);
+      pdf.roundedRect(12, 10, pageWidth - 24, 25, 2, 2, "F");
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(13);
+      pdf.text(schoolName, 17, 19, { maxWidth: pageWidth - 34 });
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7);
+      if (contacts) pdf.text(contacts, 17, 25, { maxWidth: pageWidth - 34 });
+      if (statement.school?.motto) pdf.text(statement.school.motto, 17, 31, { maxWidth: pageWidth - 34 });
+      pdf.setTextColor(20, 30, 42);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(12);
+      pdf.text("Student statement of account", 14, 44);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.text(`${statement.student.name} · Admission no. ${statement.student.admissionNumber ?? "—"}`, 14, 50, { maxWidth: pageWidth - 28 });
+      pdf.text(`${statement.period.academicYear ?? "All academic years"}${statement.period.term ? " · " + statement.period.term : ""} · ${statement.period.from ?? "Earliest record"} to ${statement.period.to ?? "Today"}`, 14, 55, { maxWidth: pageWidth - 28 });
+      pdf.text(`Opening balance: GHS ${money(statement.openingBalance)}`, 14, 60);
       autoTable(pdf, {
-        startY: 50,
+        startY: 65,
         head: [["Date", "Type", "Reference", "Description", "Amount (GHS)", "Balance (GHS)"]],
         body: statementRows.map((row) => [
           row.date,
@@ -124,16 +140,23 @@ export function StudentStatementWorkspace() {
         ]),
         styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
         columnStyles: { 3: { cellWidth: 48 }, 4: { halign: "right" }, 5: { halign: "right" } },
-        didDrawPage: () => {
-          const pageNumber = pdf.getNumberOfPages();
-          pdf.setFontSize(8);
-          pdf.text("Confidential · SchoolHub statement", 14, 287);
-          pdf.text(`Page ${pageNumber}`, 194, 287, { align: "right" });
-        },
+        margin: { top: 12, bottom: 17, left: 14, right: 14 },
       });
       const finalY = (pdf as JsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 55;
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      if (finalY + 12 > pageHeight - 16) pdf.addPage();
       pdf.setFontSize(10);
-      pdf.text(`Closing balance: GHS ${statement.closingBalance}`, 14, Math.min(280, finalY + 8));
+      pdf.setTextColor(20, 30, 42);
+      pdf.text(`Closing balance: GHS ${money(statement.closingBalance)}`, 14, finalY + 8 > pageHeight - 16 ? 18 : finalY + 8);
+      const pageCount = pdf.getNumberOfPages();
+      for (let page = 1; page <= pageCount; page += 1) {
+        pdf.setPage(page);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(7);
+        pdf.setTextColor(90, 100, 110);
+        pdf.text(`${schoolName} · Confidential student account statement`, 14, pageHeight - 7, { maxWidth: pageWidth - 60 });
+        pdf.text(`Page ${page} of ${pageCount}`, pageWidth - 14, pageHeight - 7, { align: "right" });
+      }
       pdf.save(`student-statement-${filenamePart}.pdf`);
     } finally {
       setExporting(null);
@@ -263,6 +286,7 @@ export function StudentStatementWorkspace() {
         <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive">The statement could not be loaded. {statementQuery.error.message}</div>
       ) : statement ? (
         <div className="student-statement-print space-y-5">
+          <SchoolDocumentHeader school={statement.school} title="Student statement of account" detail={[statement.period.academicYear, statement.period.term].filter(Boolean).join(" · ") || "All academic years"} />
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               ["Opening balance", statement.openingBalance],

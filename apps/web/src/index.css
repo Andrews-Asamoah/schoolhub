@@ -1102,11 +1102,21 @@
 
 /* Print only the one-time credentials dialog, never the dashboard behind it. */
 @media print {
+  .school-document-header {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    color: #111827 !important;
+  }
+
+  .school-document-header p {
+    color: #111827 !important;
+  }
+
   @page {
     margin: 12mm;
   }
 
-  body * {
+  body:has(#credentials-print-root) * {
     visibility: hidden !important;
   }
 

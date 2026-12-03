@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Users, WalletCards } from "lucide-react";
 
 import { formatGhs as money } from "@/lib/format";
+import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 interface Student {
   id: string;
   admissionNumber: string;
@@ -259,7 +260,7 @@ export function AccountantFinanceDetailedReportingWorkspace({ classes }: Props) 
   const schoolScope = getClientSubdomain();
   const reportSchoolQuery = useQuery({
     queryKey: ["finance", "report-school", schoolScope],
-    queryFn: () => apiFetch<{ id: string }>("/schools/current"),
+    queryFn: () => apiFetch<SchoolDocumentIdentity & { id: string }>("/schools/current"),
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: "always",
@@ -444,6 +445,7 @@ export function AccountantFinanceDetailedReportingWorkspace({ classes }: Props) 
 
   const buildExportTable = (): ExportTable => {
     const reportInfo = {
+      school: reportSchoolQuery.data?.name,
       period: from + " to " + to,
       filters: {
         reportType,
@@ -796,6 +798,7 @@ export function AccountantFinanceDetailedReportingWorkspace({ classes }: Props) 
       </section>
 
       <div className="finance-report-print rounded-xl border border-border p-4 sm:p-5">
+        <SchoolDocumentHeader school={reportSchoolQuery.data} title="Finance report" detail={`${from || "All dates"} to ${to || "All dates"}`} />
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">

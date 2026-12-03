@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { Text } from "@/components/Typography";
 import { spacing, type, useTheme } from "@/theme/theme";
 import { outputTable } from "./exports";
+import { apiFetch } from "@/lib/api";
 
 export type Lesson = {
   type: string;
@@ -60,6 +62,12 @@ export function TimetableActions({
   showExcel?: boolean;
 }) {
   const { colors } = useTheme();
+  const schoolQuery = useQuery({
+    queryKey: ["school", "current"],
+    queryFn: () => apiFetch<{ name: string; code?: string | null; motto?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null }>("/schools/current"),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   const [now, setNow] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -93,6 +101,7 @@ export function TimetableActions({
         entry.classroom?.name ?? "",
       ]),
       format,
+      schoolQuery.data,
     )
       .catch(() => Alert.alert("Could not export the timetable"))
       .finally(() => setBusy(false));

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FinanceReadOnlyNotice, useFinanceAccess } from "@/components/portal/finance-access";
 import { LabeledField } from "@/components/forms/labeled-controls";
+import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 
 import { formatGhs as currency } from "@/lib/format";
 interface ExpenseCategory {
@@ -91,6 +92,12 @@ export function ExpenseManagementWorkspace() {
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<ExpenseRecord | null>(null);
+  const schoolQuery = useQuery({
+    queryKey: ["school", "current"],
+    queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
   const [draft, setDraft] = useState<ExpenseDraft>(freshDraft);
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
@@ -219,7 +226,7 @@ export function ExpenseManagementWorkspace() {
       expense.paymentMethod, expense.checkNumber ?? "", expense.referenceNumber ?? "", Number(expense.amount), expense.recordedBy?.name ?? "",
     ]),
     totals: ["Total", "", "", "", "", "", "", "", "", null, ""],
-    reportInfo: { period: (fromDate || "Any date") + " to " + (toDate || "Any date"), filters: { from: fromDate, to: toDate } },
+    reportInfo: { school: schoolQuery.data?.name, period: (fromDate || "Any date") + " to " + (toDate || "Any date"), filters: { from: fromDate, to: toDate } },
   });
 
   return (
@@ -289,12 +296,13 @@ export function ExpenseManagementWorkspace() {
       </Modal>}
 
       {selectedExpense && <Modal title="Expense voucher" description="Saved expense details and accounting references." onClose={() => setSelectedExpense(null)}>
-        <section className="expense-voucher-print rounded-xl border border-border p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">SchoolHub · Payment voucher</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedExpense.voucherNumber || `Expense ${selectedExpense.id.slice(-8).toUpperCase()}`}</h2><p className="mt-1 text-sm text-muted-foreground">{formatDate(selectedExpense.date)}</p></div><div className="text-right"><p className="text-xs text-muted-foreground">Amount paid</p><p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{currency(Number(selectedExpense.amount))}</p></div></div>
+        <section className="expense-voucher-print space-y-4 rounded-xl border border-border p-5">
+          <SchoolDocumentHeader school={schoolQuery.data} title="Payment voucher" detail={`${selectedExpense.voucherNumber || `Expense ${selectedExpense.id.slice(-8).toUpperCase()}`} · ${formatDate(selectedExpense.date)}`} />
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Expense voucher</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedExpense.voucherNumber || `Expense ${selectedExpense.id.slice(-8).toUpperCase()}`}</h2><p className="mt-1 text-sm text-muted-foreground">{formatDate(selectedExpense.date)}</p></div><div className="text-right"><p className="text-xs text-muted-foreground">Amount paid</p><p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{currency(Number(selectedExpense.amount))}</p></div></div>
           <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2"><Detail label="Description" value={selectedExpense.description} /><Detail label="Payee / beneficiary" value={selectedExpense.payee} /><Detail label="Expense category" value={selectedExpense.registryCategory?.name ?? selectedExpense.customCategory?.name ?? label(selectedExpense.category)} /><Detail label="Accounting group" value={label(selectedExpense.category)} /><Detail label="Payment method" value={label(selectedExpense.paymentMethod)} /><Detail label="Cheque number" value={selectedExpense.checkNumber} /><Detail label="Reference" value={selectedExpense.referenceNumber} /><Detail label="Recorded by" value={selectedExpense.recordedBy?.name} /></div>
           <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This voucher reflects the saved expense record. It is not proof of a bank transfer unless supported by the reference shown above.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Prepared by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
         </section>
-        <div className="expense-voucher-actions mt-4 flex flex-wrap justify-end gap-2"><TableExportMenu build={() => ({ title: "Expense voucher " + (selectedExpense.voucherNumber || selectedExpense.id), headers: ["Field", "Value"], rows: [["Voucher", selectedExpense.voucherNumber || selectedExpense.id], ["Date", formatDate(selectedExpense.date)], ["Description", selectedExpense.description], ["Payee", selectedExpense.payee ?? ""], ["Category", selectedExpense.registryCategory?.name ?? selectedExpense.customCategory?.name ?? ""], ["Amount (GHS)", Number(selectedExpense.amount)], ["Method", selectedExpense.paymentMethod], ["Reference", selectedExpense.referenceNumber ?? ""]], columnTypes: ["text", "text"], reportInfo: { period: formatDate(selectedExpense.date) } })} /><button type="button" className={primaryButton} onClick={() => window.print()}><Printer className="size-4" /> Print / Save PDF</button></div>
+        <div className="expense-voucher-actions mt-4 flex flex-wrap justify-end gap-2"><TableExportMenu build={() => ({ title: "Expense voucher " + (selectedExpense.voucherNumber || selectedExpense.id), headers: ["Field", "Value"], rows: [["Voucher", selectedExpense.voucherNumber || selectedExpense.id], ["Date", formatDate(selectedExpense.date)], ["Description", selectedExpense.description], ["Payee", selectedExpense.payee ?? ""], ["Category", selectedExpense.registryCategory?.name ?? selectedExpense.customCategory?.name ?? ""], ["Amount (GHS)", Number(selectedExpense.amount)], ["Method", selectedExpense.paymentMethod], ["Reference", selectedExpense.referenceNumber ?? ""]], columnTypes: ["text", "text"], reportInfo: { school: schoolQuery.data?.name, period: formatDate(selectedExpense.date) } })} /><button type="button" className={primaryButton} onClick={() => window.print()} disabled={schoolQuery.isPending}><Printer className="size-4" /> {schoolQuery.isPending ? "Preparing…" : "Print / Save PDF"}</button></div>
       </Modal>}
     </div>
   );

@@ -62,6 +62,7 @@ export default function GuardianFeesScreen() {
         ["", "", "", "Closing balance", "", Number(closingBalance)],
       ],
       format,
+      query.data.school,
     )
       .catch(() =>
         show({

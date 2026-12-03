@@ -184,12 +184,17 @@ export function StudentImportWizard({
     }
   }
 
-  const saveLogins = (how: "excel" | "print" | "pdf") => {
+  const saveLogins = async (how: "excel" | "print" | "pdf") => {
     const table = credentialsTable(results);
-    setCredentialsSaved(true);
-    if (how === "excel") void exportXlsx(table);
-    else if (how === "print") printTable(table);
-    else void exportPdf(table);
+    setError(null);
+    try {
+      if (how === "excel") await exportXlsx(table);
+      else if (how === "print") await printTable(table);
+      else await exportPdf(table);
+      setCredentialsSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not prepare the login details export.");
+    }
   };
 
   const shown = useMemo(() => {
@@ -389,9 +394,9 @@ export function StudentImportWizard({
                   Each student signs in with their username and a temporary password, and must change it the first time. For safety these are shown only on this screen and can&rsquo;t be looked up again once you close it.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => saveLogins("excel")} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"><FileSpreadsheet className="size-3.5" /> Excel</button>
-                  <button type="button" onClick={() => saveLogins("pdf")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><FileText className="size-3.5" /> PDF</button>
-                  <button type="button" onClick={() => saveLogins("print")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><Printer className="size-3.5" /> Print</button>
+                  <button type="button" onClick={() => void saveLogins("excel")} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"><FileSpreadsheet className="size-3.5" /> Excel</button>
+                  <button type="button" onClick={() => void saveLogins("pdf")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><FileText className="size-3.5" /> PDF</button>
+                  <button type="button" onClick={() => void saveLogins("print")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"><Printer className="size-3.5" /> Print</button>
                 </div>
               </section>
             )}

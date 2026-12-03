@@ -850,6 +850,16 @@ export interface StudentStatementEntry {
 }
 
 export interface StudentStatementResponse {
+  school?: {
+    name: string;
+    code?: string | null;
+    logo?: string | null;
+    motto?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    website?: string | null;
+  };
   student: {
     id: string;
     admissionNumber: string | null;

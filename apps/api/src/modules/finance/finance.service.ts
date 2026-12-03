@@ -3165,14 +3165,20 @@ export class FinanceService {
     const scope = query.scope ?? "term";
     if (!["term", "year", "all"].includes(scope)) throw new BadRequestException("Choose term, year or all-time statement scope.");
 
-    const student = await this.prisma.client.student.findFirst({
-      where: { id: studentId, schoolId, deletedAt: null },
-      select: {
-        id: true,
-        admissionNumber: true,
-        profile: { select: { firstName: true, otherNames: true, lastName: true } },
-      },
-    });
+    const [student, school] = await Promise.all([
+      this.prisma.client.student.findFirst({
+        where: { id: studentId, schoolId, deletedAt: null },
+        select: {
+          id: true,
+          admissionNumber: true,
+          profile: { select: { firstName: true, otherNames: true, lastName: true } },
+        },
+      }),
+      this.prisma.client.school.findFirst({
+        where: { id: schoolId },
+        select: { name: true, code: true, logo: true, motto: true, address: true, phone: true, email: true, website: true },
+      }),
+    ]);
     if (!student) throw new NotFoundException("Student not found.");
 
     const currentYear = await this.prisma.client.academicYear.findFirst({
@@ -3468,6 +3474,7 @@ export class FinanceService {
 
     const studentName = formatPersonName(student.profile);
     return {
+      ...(school ? { school } : {}),
       student: { id: student.id, admissionNumber: student.admissionNumber, name: studentName || student.admissionNumber || "Student" },
       scope,
       period: {

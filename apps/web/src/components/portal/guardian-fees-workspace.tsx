@@ -10,13 +10,14 @@ import { apiFetch } from "@/lib/api";
 import { downloadXlsx } from "@/lib/download";
 
 import { formatGhs as money } from "@/lib/format";
+import { SchoolDocumentHeader } from "@/components/portal/school-document-header";
 function fullName(ward: StudentProfileData) {
   return [ward.profile.firstName, ward.profile.otherNames, ward.profile.lastName].filter(Boolean).join(" ") || ward.admissionNumber || "Student";
 }
 const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50";
 
 export function GuardianFeesWorkspace() {
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const wardsQuery = useQuery({
     queryKey: ["students", "my-wards"],
     queryFn: () => apiFetch<StudentProfileData[]>("/students/my-wards"),
@@ -37,30 +38,64 @@ export function GuardianFeesWorkspace() {
 
   const exportPdf = async () => {
     if (!statement) return;
-    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-      import("jspdf"),
-      import("jspdf-autotable"),
-    ]);
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    pdf.setFontSize(16); pdf.text("Student statement of account", 14, 18);
-    pdf.setFontSize(10);
-    pdf.text(statement.student.name, 14, 26);
-    pdf.text(`Admission number: ${statement.student.admissionNumber ?? "—"}`, 14, 32);
-    pdf.text(`Opening balance: GHS ${statement.openingBalance}`, 14, 38);
-    autoTable(pdf, {
-      startY: 44,
-      head: [["Date", "Type", "Reference", "Description", "Amount (GHS)", "Balance (GHS)"]],
-      body: rows.map((row) => [row.date, row.type, row.reference, row.description, row.amount, row.runningBalance]),
-      styles: { fontSize: 7, cellPadding: 2 },
-      columnStyles: { 3: { cellWidth: 48 }, 4: { halign: "right" }, 5: { halign: "right" } },
-      didDrawPage: () => { pdf.setFontSize(8); pdf.text("Confidential · Guardian copy", 14, 287); pdf.text(`Page ${pdf.getNumberOfPages()}`, 194, 287, { align: "right" }); },
-    });
-    pdf.save(`ward-statement-${filename}.pdf`);
+    setExporting("pdf");
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const schoolName = statement.school?.name ?? "School";
+      const contacts = [statement.school?.code, statement.school?.address, statement.school?.phone, statement.school?.email, statement.school?.website].filter(Boolean).join(" · ");
+      pdf.setFillColor(24, 45, 70);
+      pdf.roundedRect(12, 10, pageWidth - 24, 25, 2, 2, "F");
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(13);
+      pdf.text(schoolName, 17, 19, { maxWidth: pageWidth - 34 });
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7);
+      if (contacts) pdf.text(contacts, 17, 25, { maxWidth: pageWidth - 34 });
+      if (statement.school?.motto) pdf.text(statement.school.motto, 17, 31, { maxWidth: pageWidth - 34 });
+      pdf.setTextColor(20, 30, 42);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(12);
+      pdf.text("Ward statement of account", 14, 44);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.text(`${statement.student.name} · Admission no. ${statement.student.admissionNumber ?? "—"}`, 14, 50, { maxWidth: pageWidth - 28 });
+      pdf.text("All academic years", 14, 55);
+      pdf.text(`Opening balance: GHS ${money(statement.openingBalance)}`, 14, 60);
+      autoTable(pdf, {
+        startY: 65,
+        head: [["Date", "Type", "Reference", "Description", "Amount (GHS)", "Balance (GHS)"]],
+        body: rows.map((row) => [row.date, row.type, row.reference, row.description, row.amount, row.runningBalance]),
+        styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
+        columnStyles: { 3: { cellWidth: 48 }, 4: { halign: "right" }, 5: { halign: "right" } },
+        margin: { top: 12, bottom: 17, left: 14, right: 14 },
+      });
+      const finalY = (pdf as typeof pdf & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 65;
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      if (finalY + 12 > pageHeight - 16) pdf.addPage();
+      pdf.setFontSize(10);
+      pdf.setTextColor(20, 30, 42);
+      pdf.text(`Closing balance: GHS ${money(statement.closingBalance)}`, 14, finalY + 12 > pageHeight - 16 ? 18 : finalY + 8);
+      const pageCount = pdf.getNumberOfPages();
+      for (let page = 1; page <= pageCount; page += 1) {
+        pdf.setPage(page);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(7);
+        pdf.setTextColor(90, 100, 110);
+        pdf.text(`${schoolName} · Confidential guardian copy`, 14, pageHeight - 7, { maxWidth: pageWidth - 60 });
+        pdf.text(`Page ${page} of ${pageCount}`, pageWidth - 14, pageHeight - 7, { align: "right" });
+      }
+      pdf.save(`ward-statement-${filename}.pdf`);
+    } finally {
+      setExporting(null);
+    }
   };
 
   const exportExcel = async () => {
     if (!statement) return;
-    setExporting(true);
+    setExporting("excel");
     try {
       const { default: ExcelJS } = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
@@ -69,6 +104,8 @@ export function GuardianFeesWorkspace() {
       const info = workbook.addWorksheet("Report info");
       info.addRows([
         ["Report", "Ward statement of account"],
+        ["School", statement.school?.name ?? "—"],
+        ["School code", statement.school?.code ?? "—"],
         ["Student", statement.student.name],
         ["Admission number", statement.student.admissionNumber ?? "—"],
         ["Scope", "All time"],
@@ -94,7 +131,7 @@ export function GuardianFeesWorkspace() {
       const bytes = await workbook.xlsx.writeBuffer();
       downloadXlsx(bytes, `ward-statement-${filename}.xlsx`);
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -113,12 +150,13 @@ export function GuardianFeesWorkspace() {
       statementQuery.isPending ? <div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Loading ward statement…</div> :
       statementQuery.isError ? <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive">The fee statement could not be loaded. {statementQuery.error.message}</div> :
       statement ? <div className="ward-statement-print space-y-5">
+        <SchoolDocumentHeader school={statement.school} title="Ward fee statement" detail="All academic years" />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[["Closing balance",statement.closingBalance],["Overdue 90+ days",statement.ageing.days90Plus],["Unallocated credit",statement.unallocatedCredit]].map(([label,value])=><div key={label} className="rounded-2xl border border-border bg-card p-4"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-2 text-xl font-bold tabular-nums text-foreground">{money(value ?? "0.00")}</p></div>)}
           <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs font-medium text-muted-foreground">Fee statement</p><p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-foreground"><ShieldCheck className="size-4 text-primary" /> Verified ward access</p></div>
         </div>
         <section className="rounded-2xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-semibold text-foreground">{statement.student.name}</h3><p className="mt-1 text-sm text-muted-foreground">Admission no. {statement.student.admissionNumber ?? "—"} · All academic years</p><p className="mt-1 text-xs text-muted-foreground">Opening balance: {money(statement.openingBalance)}</p></div><div className="ward-statement-actions flex flex-wrap gap-2"><button type="button" className={secondaryButton} onClick={() => window.print()}><Printer className="size-4" /> Print</button><button type="button" className={secondaryButton} onClick={exportPdf}><FileText className="size-4" /> PDF</button><button type="button" className={secondaryButton} onClick={() => void exportExcel()} disabled={exporting}><FileSpreadsheet className="size-4" /> {exporting ? "Preparing…" : "Excel"}</button></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-semibold text-foreground">{statement.student.name}</h3><p className="mt-1 text-sm text-muted-foreground">Admission no. {statement.student.admissionNumber ?? "—"} · All academic years</p><p className="mt-1 text-xs text-muted-foreground">Opening balance: {money(statement.openingBalance)}</p></div><div className="ward-statement-actions flex flex-wrap gap-2"><button type="button" className={secondaryButton} onClick={() => window.print()} disabled={exporting !== null}><Printer className="size-4" /> Print</button><button type="button" className={secondaryButton} onClick={exportPdf} disabled={exporting !== null}><FileText className="size-4" /> {exporting === "pdf" ? "Preparing PDF…" : "PDF"}</button><button type="button" className={secondaryButton} onClick={() => void exportExcel()} disabled={exporting !== null}><FileSpreadsheet className="size-4" /> {exporting === "excel" ? "Preparing Excel…" : "Excel"}</button></div></div>
           <div className="mt-4 overflow-x-auto"><Table scroll={false} className="w-full min-w-[820px] text-left text-sm"><TableHeader><TableRow className="border-b border-border text-xs text-muted-foreground"><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Reference</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead><TableHead className="text-right">Running balance</TableHead></TableRow></TableHeader><TableBody>{rows.map((row)=><TableRow key={row.id} className="border-b border-border/70"><TableCell className="whitespace-nowrap">{row.date}</TableCell><TableCell>{row.type}</TableCell><TableCell>{row.reference}</TableCell><TableCell>{row.description}</TableCell><TableCell className="text-right tabular-nums">{money(row.amount)}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(row.runningBalance)}</TableCell></TableRow>)}{!rows.length&&<TableRow><TableCell colSpan={6} className="h-24 text-center text-muted-foreground">No statement activity found.</TableCell></TableRow>}</TableBody><TableFooter><TableRow className="border-t-2 border-border font-bold"><TableCell colSpan={5}>Closing balance</TableCell><TableCell className="text-right tabular-nums">{money(statement.closingBalance)}</TableCell></TableRow></TableFooter></Table></div>
           <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{[["0–30 days",statement.ageing.days0To30],["31–60 days",statement.ageing.days31To60],["61–90 days",statement.ageing.days61To90],["90+ days",statement.ageing.days90Plus],["Not due / no due date",statement.ageing.notDue]].map(([label,value])=><div key={label} className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold tabular-nums">{money(value ?? "0.00")}</p></div>)}</div>
           <p className="mt-4 text-xs leading-5 text-muted-foreground">This statement is currently reconstructed from saved bills and receipt allocations. A dedicated receivables ledger will become the accounting source of truth in a later phase.</p>
