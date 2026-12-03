@@ -62,7 +62,6 @@ interface SubjectRow {
   name: string;
   isActive: boolean;
   classes: { classId: string; className: string }[];
-  strands?: { id: string; name: string; code: string | null; isActive: boolean }[];
 }
 
 const cellKey = (studentId: string, componentId: string, slot: number) => `${studentId}|${componentId}|${slot}`;
@@ -95,7 +94,7 @@ export function AssessmentEntryWorkspace({
 
   // class -> subjects the person can enter marks for
   const catalogue = useMemo(() => {
-    const classes = new Map<string, { id: string; name: string; subjects: { id: string; name: string; areaNames?: string[] }[] }>();
+    const classes = new Map<string, { id: string; name: string; subjects: { id: string; name: string }[] }>();
     if (mode === "teacher") {
       for (const klass of teaching.data?.classes ?? []) {
         if (klass.subjects.length) classes.set(klass.id, { id: klass.id, name: klass.name, subjects: klass.subjects });
@@ -104,11 +103,7 @@ export function AssessmentEntryWorkspace({
       for (const subject of subjects.data ?? []) {
         for (const link of subject.classes) {
           const entry = classes.get(link.classId) ?? { id: link.classId, name: link.className, subjects: [] };
-          entry.subjects.push({
-            id: subject.id,
-            name: subject.name,
-            areaNames: subject.strands?.filter((strand) => strand.isActive).map((strand) => strand.code ?? strand.name),
-          });
+          entry.subjects.push({ id: subject.id, name: subject.name });
           classes.set(link.classId, entry);
         }
       }
@@ -350,11 +345,7 @@ export function AssessmentEntryWorkspace({
             <SelectTrigger aria-label="Subject" className={`${field} min-w-44`}><SelectValue placeholder="No subjects" /></SelectTrigger>
             <SelectContent>
               {!activeClass?.subjects.length && <SelectItem value="__none__" disabled>No subjects</SelectItem>}
-              {activeClass?.subjects.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  {entry.areaNames?.length ? `${entry.name} · ${entry.areaNames.join(", ")}` : entry.name}
-                </SelectItem>
-              ))}
+              {activeClass?.subjects.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>
@@ -388,7 +379,7 @@ export function AssessmentEntryWorkspace({
       {sheet && !sheet.template && (
         <p className="rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-xs text-warning">
           {sheet.readOnlyReason}
-          {onOpenSetup && sheet.templates.length === 0 && (
+          {onOpenSetup && sheet.templates.length === 0 && (sheet.areaOptions.length === 0 || !!sheet.area) && (
             <button type="button" onClick={onOpenSetup} className="ml-2 font-semibold underline">
               Set up an assessment
             </button>

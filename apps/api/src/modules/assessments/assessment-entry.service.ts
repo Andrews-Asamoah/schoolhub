@@ -82,7 +82,10 @@ export class AssessmentEntryService {
         template: null,
         students: [],
         canEdit: false,
-        readOnlyReason: "No assessment applies to this class and subject yet. Ask an administrator to set one up.",
+        area: query.subjectStrandId ? areaOptions.find((area) => area.id === query.subjectStrandId) ?? null : null,
+        readOnlyReason: ctx.subject.strands.length
+          ? "No assessment configured for this subject’s teaching areas yet. Set up one assessment with components assigned to every teaching area."
+          : "No assessment applies to this class and subject yet. Ask an administrator to set one up.",
       };
     }
 
