@@ -25,8 +25,8 @@ const iconButton =
 
 /**
  * Where administrators set up how marks are collected and graded: grading
- * scales, and the assessments teachers enter marks against. Until at least one
- * assessment covers a class and subject, teachers cannot enter marks there.
+ * scales, and the termly assessments teachers enter marks against. Mock exams
+ * are separate and intentionally cover only their selected classes.
  */
 export function AssessmentSetupWorkspace() {
   const queryClient = useQueryClient();
@@ -81,6 +81,7 @@ export function AssessmentSetupWorkspace() {
 
   const setup = query.data;
   const classNames = new Map(setup.classes.map((klass) => [klass.id, klass.name]));
+  const hasTermlyAssessment = setup.templates.some((template) => template.category === "TERMLY");
   const ownScales = setup.gradingSystems.filter((system) => !system.shared);
   const subjectName = (code: string | null) => (code ? setup.subjects.find((subject) => subject.code.toLowerCase() === code.toLowerCase())?.name ?? code : "All subjects");
   // Stanine (class-ranked) scales have no fixed marks, so their assessments get a boundaries screen.
@@ -203,15 +204,15 @@ export function AssessmentSetupWorkspace() {
         </p>
       )}
 
-      {setup.templates.length === 0 && (
+      {!hasTermlyAssessment && (
         <section aria-labelledby="quick-start-heading" className="rounded-2xl border-2 border-dashed border-primary/20 bg-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-xl">
               <h2 id="quick-start-heading" className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <Rocket className="size-4 text-primary" /> Get teachers entering marks in one click
+                <Rocket className="size-4 text-primary" /> Set up termly marks
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                No assessment is set up yet, which is why teachers see &ldquo;No assessment applies&rdquo;. This creates {setup.gradingSystems.length === 0 ? "the standard A to F grading scale and " : ""}a <strong>Termly assessment</strong> for every class and subject: class assessment out of 30 plus an end-of-term exam out of 70. You can change anything afterwards.
+                No termly assessment is set up for the current term. Mock exams are separate and only apply to the classes selected for each mock. This creates {setup.gradingSystems.length === 0 ? "the standard A to F grading scale and " : ""}a <strong>Termly assessment</strong> for every class and subject: class assessment out of 30 plus an end-of-term exam out of 70. You can change anything afterwards.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -225,18 +226,18 @@ export function AssessmentSetupWorkspace() {
                 Set up for all classes
               </button>
               <button type="button" onClick={() => setEditing("new")} className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
-                Customise first
+                Customise assessment
               </button>
             </div>
           </div>
         </section>
       )}
 
-      {setup.templates.length > 0 && setup.uncovered.length > 0 && (
-        <section aria-label="Classes without an assessment" className="rounded-2xl border border-warning/20 bg-warning/10 p-4">
+      {hasTermlyAssessment && setup.uncovered.length > 0 && (
+        <section aria-label="Classes without a termly assessment" className="rounded-2xl border border-warning/20 bg-warning/10 p-4">
           <p className="flex items-start gap-2 text-sm font-semibold text-warning">
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            {setup.uncovered.length} class and subject combination{setup.uncovered.length === 1 ? " has" : "s have"} no assessment, so teachers can&rsquo;t enter marks there.
+            {setup.uncovered.length} class and subject combination{setup.uncovered.length === 1 ? " has" : "s have"} no active termly assessment, so teachers can&rsquo;t enter termly marks there.
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {shownUncovered.map((item) => (
