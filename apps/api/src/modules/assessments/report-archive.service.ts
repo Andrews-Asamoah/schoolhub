@@ -147,6 +147,7 @@ export class ReportArchiveService {
         student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } },
         set: { select: {
           name: true, academicYear: { select: { name: true } }, term: { select: { name: true } },
+          assessmentTemplate: { select: { category: true } },
           template: { select: { name: true, layout: true } },
           school: { select: { name: true, code: true, logo: true, motto: true, address: true, phone: true, email: true, website: true, primaryColor: true } },
         } },
@@ -169,20 +170,20 @@ export class ReportArchiveService {
   private legacyPreview(report: {
     publishedAt: Date | null; data: unknown;
     student: { admissionNumber: string | null; profile: { firstName: string | null; otherNames: string | null; lastName: string | null; user: { image: string | null } | null } };
-    set: { name: string; academicYear: { name: string }; term: { name: string }; template: { name: string; layout: unknown }; school: { name: string; code: string; logo: string | null; motto: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; primaryColor: string | null } };
+    set: { name: string; academicYear: { name: string }; term: { name: string }; assessmentTemplate: { category: "TERMLY" | "MOCK" } | null; template: { name: string; layout: unknown }; school: { name: string; code: string; logo: string | null; motto: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; primaryColor: string | null } };
   }) {
-    const data = report.data as { student?: { class?: { name?: string | null } | null }; summary?: unknown; attendance?: unknown; subjects?: unknown; gradeScale?: unknown; remarks?: unknown } | null;
+    const data = report.data as { assessmentCategory?: "TERMLY" | "MOCK"; student?: { class?: { name?: string | null } | null }; summary?: unknown; attendance?: unknown; subjects?: unknown; gradeScale?: unknown; remarks?: unknown } | null;
     return {
       version: { id: "legacy", version: 0, stage: "PUBLISHED", publishedAt: report.publishedAt },
       school: report.set.school,
-      set: { name: report.set.name, academicYear: report.set.academicYear.name, term: report.set.term.name, template: report.set.template },
+      set: { name: report.set.name, academicYear: report.set.academicYear.name, term: report.set.term.name, category: data?.assessmentCategory ?? report.set.assessmentTemplate?.category ?? "TERMLY", template: report.set.template },
       pupil: {
         name: formatPersonName(report.student.profile),
         admissionNumber: report.student.admissionNumber,
         className: data?.student?.class?.name ?? null,
         photo: report.student.profile.user?.image ?? null,
       },
-      report: { summary: data?.summary ?? null, attendance: data?.attendance ?? null, subjects: data?.subjects ?? [], gradeScale: data?.gradeScale ?? null, remarks: data?.remarks ?? [] },
+      report: { assessmentCategory: data?.assessmentCategory ?? report.set.assessmentTemplate?.category ?? "TERMLY", summary: data?.summary ?? null, attendance: data?.attendance ?? null, subjects: data?.subjects ?? [], gradeScale: data?.gradeScale ?? null, remarks: data?.remarks ?? [] },
       approval: null,
     };
   }

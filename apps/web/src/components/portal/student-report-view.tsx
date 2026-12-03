@@ -10,7 +10,7 @@ import { accessibleAccentForeground } from "@/lib/accent-foreground";
 interface PublishedReport {
   id: string;
   pdfAvailable?: boolean;
-  data: { student?: { class?: { name?: string; level?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
+  data: { assessmentCategory?: "TERMLY" | "MOCK"; student?: { class?: { name?: string; level?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
   approval?: ReportDocApproval | null;
   student: { admissionNumber: string | null; profile: { firstName: string; otherNames?: string | null; lastName: string; user?: { image: string | null } | null } };
   publishedAt: string | null;
@@ -58,6 +58,7 @@ export function StudentReportView() {
       academicYear={active.set.academicYear.name}
       term={active.set.term.name}
       designName={active.set.template.name}
+      assessmentCategory={active.data.assessmentCategory}
       summary={active.data.summary}
       attendance={active.data.attendance}
       subjects={subjects}

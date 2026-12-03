@@ -8,7 +8,7 @@ import { apiFetch } from "@/lib/api";
 interface ReportVersionPreview {
   version: { id: string; version: number; stage: string; publishedAt: string | null };
   school: { name: string; code: string; logo: string | null; motto: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; primaryColor: string | null } | null;
-  set: { name: string; academicYear: string; term: string; template: { name: string; layout?: ReportDocLayout | null } };
+  set: { name: string; academicYear: string; term: string; category?: "TERMLY" | "MOCK"; template: { name: string; layout?: ReportDocLayout | null } };
   pupil: { name: string; admissionNumber: string | null; className: string | null; photo: string | null };
   report: {
     summary: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number } | null;
@@ -76,6 +76,7 @@ export function ReportVersionViewer({ versionId, archiveReportId, onClose, onPre
             academicYear={preview.set.academicYear}
             term={preview.set.term}
             designName={preview.set.template.name}
+            assessmentCategory={preview.set.category}
             summary={preview.report.summary}
             attendance={preview.report.attendance}
             subjects={preview.report.subjects}

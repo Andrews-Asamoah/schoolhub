@@ -13,7 +13,7 @@ type Report = {
   id: string;
   pdfAvailable?: boolean;
   studentId: string;
-  data: { student?: { class?: { name?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
+  data: { assessmentCategory?: "TERMLY" | "MOCK"; student?: { class?: { name?: string } | null }; subjects?: ReportDocSubject[]; gradeScale?: ReportDocGradeScale | null; remarks?: { type: string; content: string; teacher: string }[]; summary?: ReportDocumentProps["summary"]; attendance?: ReportDocumentProps["attendance"] };
   approval?: ReportDocApproval | null;
   publishedAt: string | null;
   student: { admissionNumber: string | null; profile: { firstName: string; otherNames?: string | null; lastName: string; user?: { image: string | null } | null } };
@@ -72,6 +72,7 @@ function WardReports({ wardId, selectWard, wards, reports }: {
         academicYear={selected.set.academicYear.name}
         term={selected.set.term.name}
         designName={selected.set.template.name}
+        assessmentCategory={selected.data.assessmentCategory}
         summary={selected.data.summary}
         attendance={selected.data.attendance}
         subjects={subjects}

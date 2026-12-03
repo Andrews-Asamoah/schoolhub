@@ -279,7 +279,7 @@ export class ReportVersionService {
     const version = await db.reportCardVersion.findFirst({
       where: { id: versionId, schoolId },
       include: {
-        set: { select: { name: true } },
+        set: { select: { name: true, assessmentTemplate: { select: { category: true } } } },
         student: { select: { admissionNumber: true, profile: { select: { user: { select: { image: true } } } } } },
       },
     });
@@ -301,9 +301,17 @@ export class ReportVersionService {
       headActorId: version.headActorId ?? designated?.head?.userId ?? null,
       headSignature: version.headSignature,
     });
+    const storedSnapshot = version.snapshot as unknown as AcademicSnapshot;
+    const snapshot: AcademicSnapshot = {
+      ...storedSnapshot,
+      report: {
+        ...storedSnapshot.report,
+        assessmentCategory: storedSnapshot.report.assessmentCategory ?? version.set.assessmentTemplate?.category ?? "TERMLY",
+      },
+    };
     return {
       version,
-      snapshot: version.snapshot as unknown as AcademicSnapshot,
+      snapshot,
       teacher: { name: version.teacherName ?? designated?.teacher?.name ?? null, signature: signatures.teacher },
       head: { name: version.headName ?? designated?.head?.name ?? null, signature: signatures.head },
     };
@@ -319,7 +327,7 @@ export class ReportVersionService {
     return {
       version: { id: version.id, version: version.version, stage: version.stage, publishedAt: version.publishedAt },
       school,
-      set: { name: snapshot.set, academicYear: snapshot.year, term: snapshot.term, template: snapshot.template },
+      set: { name: snapshot.set, academicYear: snapshot.year, term: snapshot.term, category: snapshot.report.assessmentCategory, template: snapshot.template },
       pupil: {
         name: snapshot.student.name,
         admissionNumber: snapshot.student.admissionNumber,
@@ -345,7 +353,7 @@ export class ReportVersionService {
     return {
       version: { id: version.id, version: version.version, stage: version.stage, publishedAt: version.publishedAt },
       school,
-      set: { name: snapshot.set, academicYear: snapshot.year, term: snapshot.term, template: snapshot.template },
+      set: { name: snapshot.set, academicYear: snapshot.year, term: snapshot.term, category: snapshot.report.assessmentCategory, template: snapshot.template },
       pupil: {
         name: snapshot.student.name,
         admissionNumber: snapshot.student.admissionNumber,
@@ -412,6 +420,7 @@ export class ReportVersionService {
       where: { schoolId, setId: report.setId, studentId: report.studentId,
         stage: "PUBLISHED", publishedAt: { not: null } },
       orderBy: { version: "desc" },
+      include: { set: { select: { assessmentTemplate: { select: { category: true } } } } },
     });
     if (!version) throw new ConflictException(
       "This historical report predates versioned PDFs. Ask the school to issue a verified PDF copy.",
@@ -429,9 +438,17 @@ export class ReportVersionService {
       this.assets.studentPhoto(schoolId, report.studentId),
       this.assets.letterhead(schoolId),
     ]);
+    const storedSnapshot = version.snapshot as unknown as AcademicSnapshot;
+    const snapshot: AcademicSnapshot = {
+      ...storedSnapshot,
+      report: {
+        ...storedSnapshot.report,
+        assessmentCategory: storedSnapshot.report.assessmentCategory ?? version.set.assessmentTemplate?.category ?? "TERMLY",
+      },
+    };
     return {
       filename: "academic-report-v" + version.version + ".pdf",
-      pdf: academicReportPdf(version.snapshot as unknown as AcademicSnapshot, {
+      pdf: academicReportPdf(snapshot, {
         version: version.version, snapshotHash: version.snapshotHash,
         teacherName: version.teacherName, teacherRemark: version.teacherRemark,
         teacherApprovedAt: version.teacherApprovedAt,

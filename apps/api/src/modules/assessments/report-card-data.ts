@@ -7,7 +7,7 @@ import { rankByPercentage } from "./assessment-entry.js";
  */
 
 /** Component types that make up the exam. Everything else the school sets counts as class score. */
-export const EXAM_COMPONENT_TYPES: readonly string[] = ["FINAL_EXAM"];
+export const EXAM_COMPONENT_TYPES: readonly string[] = ["FINAL_EXAM", "MOCK_EXAM"];
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 

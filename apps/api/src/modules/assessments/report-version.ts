@@ -72,6 +72,7 @@ export type SnapshotSubject = {
 export type AcademicSnapshot = {
   schemaVersion: number;
   report: {
+    assessmentCategory?: "TERMLY" | "MOCK";
     student?: { id?: string; class?: { id: string; name: string; level: string } | null };
     summary?: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number };
     attendance?: { present: number; total: number; rate: number | null } | null;
@@ -162,7 +163,8 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
   const layout = (snapshot.template.layout ?? {}) as Layout;
   const accent = hexToRgb(layout.accentColor, [31, 41, 55]);
   const showPosition = layout.showPosition !== false;
-  const showExam = layout.showExamScore === true;
+  const showClassScore = snapshot.report.assessmentCategory !== "MOCK";
+  const showExam = showClassScore && layout.showExamScore === true;
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 40;
@@ -258,7 +260,7 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
   type Column = { title: string; weight: number; align: "left" | "center" | "right"; cell: (row: SnapshotSubject) => string };
   const columns: Column[] = [
     { title: "Subject", weight: 27, align: "left", cell: (row) => row.subject.name },
-    { title: sharedClassWeight ? `Class Score (${sharedClassWeight}%)` : "Class Score", weight: 14, align: "center", cell: (row) => row.classScore == null ? "—" : sharedClassWeight ? num(row.classScore) : `${num(row.classScore)} / ${num(row.classWeight)}` },
+    ...(showClassScore ? [{ title: sharedClassWeight ? `Class Score (${sharedClassWeight}%)` : "Class Score", weight: 14, align: "center" as const, cell: (row: SnapshotSubject) => row.classScore == null ? "—" : sharedClassWeight ? num(row.classScore) : `${num(row.classScore)} / ${num(row.classWeight)}` }] : []),
     ...(showExam ? [{ title: sharedExamWeight ? `Exam Score (${sharedExamWeight}%)` : "Exam Score", weight: 14, align: "center" as const, cell: (row: SnapshotSubject) => row.examScore == null ? "—" : sharedExamWeight ? num(row.examScore) : `${num(row.examScore)} / ${num(row.examWeight)}` }] : []),
     { title: `Total Score (${num(sharedTotalWeight, 0)}%)`, weight: 14, align: "center", cell: (row) => num(row.totalScore) },
     { title: "Grade", weight: 8, align: "center", cell: (row) => row.grade ?? "—" },
@@ -305,7 +307,7 @@ export function academicReportPdf(snapshot: AcademicSnapshot, approval: ReportAp
   doc.rect(margin, y, width, totalsHeight, "F");
   doc.setDrawColor(175, 180, 188);
   doc.line(margin, y, margin + width, y);
-  const totalScoreIndex = showExam ? 3 : 2;
+  const totalScoreIndex = 1 + Number(showClassScore) + Number(showExam);
   const gradeIndex = totalScoreIndex + 1;
   text("TOTAL", spans[0]!.x + pad, y + 12, { bold: true, size: 8.5 });
   text(num(totalScore), spans[totalScoreIndex]!.x + spans[totalScoreIndex]!.w / 2, y + 12, { bold: true, size: 8.5, align: "center" });

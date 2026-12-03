@@ -53,6 +53,7 @@ export interface ReportDocumentProps {
   academicYear: string;
   term: string;
   designName: string;
+  assessmentCategory?: "TERMLY" | "MOCK";
   summary?: { average: number | null; subjectsGraded: number; overallPosition: number | null; classSize: number } | null;
   attendance?: { present: number; total: number; rate: number | null } | null;
   subjects: ReportDocSubject[];
@@ -102,7 +103,8 @@ export function Ordinal({ value, className }: { value: number; className?: strin
 /**
  * The report card as pupils and guardians see it, and as the admin previews it.
  * One component for all three so a design can't look different in each place.
- * Columns: Subject, Class Score, Total Score, Grade, Position, Remarks.
+ * Termly reports include class score; mock reports show only their overall score.
+ * Both share the same grading, position, remarks and printable layout.
  * The pupil's overall position, class size and attendance sit at the top, and
  * the class teacher's and headteacher's remarks end the page with their signatures.
  */
@@ -113,7 +115,8 @@ export function ReportCardDocument(props: ReportDocumentProps) {
   const onAccent = accessibleAccentForeground(accent);
   const showPosition = layout?.showPosition !== false;
   const showBreakdown = layout?.showAssessmentBreakdown !== false && subjects.some((row) => (row.components?.length ?? 0) > 0);
-  const showExam = layout?.showExamScore === true;
+  const showClassScore = props.assessmentCategory !== "MOCK";
+  const showExam = showClassScore && layout?.showExamScore === true;
   const classWeight = commonWeight(subjects.map((row) => row.classWeight));
   const examWeight = commonWeight(subjects.map((row) => row.examWeight));
   const totalWeight = commonWeight(subjects.map((row) => row.totalWeight)) ?? 100;
@@ -212,7 +215,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
                 <TableHeader>
                   <TableRow style={{ backgroundColor: accent, color: onAccent }}>
                     <TableHead scope="col" className={heading}>Subject</TableHead>
-                    <TableHead scope="col" className={`${heading} text-center`}>Class Score{classWeight ? ` (${fixed(classWeight, 0)}%)` : ""}</TableHead>
+                    {showClassScore && <TableHead scope="col" className={`${heading} text-center`}>Class Score{classWeight ? ` (${fixed(classWeight, 0)}%)` : ""}</TableHead>}
                     {showExam && <TableHead scope="col" className={`${heading} text-center`}>Exam Score{examWeight ? ` (${fixed(examWeight, 0)}%)` : ""}</TableHead>}
                     <TableHead scope="col" className={`${heading} text-center`}>Total Score ({fixed(totalWeight, 0)}%)</TableHead>
                     <TableHead scope="col" className={`${heading} text-center`}>Grade</TableHead>
@@ -224,7 +227,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
                   {subjects.map((row, index) => (
                     <TableRow key={row.subject.id} className={index % 2 ? "border-t border-border bg-muted/20" : "border-t border-border"}>
                       <TableHead scope="row" className="p-3 text-left font-semibold">{row.subject.name}</TableHead>
-                      <TableCell className="p-3 text-center tabular-nums">{scoreCell(row.classScore, row.classWeight, classWeight)}</TableCell>
+                      {showClassScore && <TableCell className="p-3 text-center tabular-nums">{scoreCell(row.classScore, row.classWeight, classWeight)}</TableCell>}
                       {showExam && <TableCell className="p-3 text-center tabular-nums">{scoreCell(row.examScore, row.examWeight, examWeight)}</TableCell>}
                       <TableCell className="p-3 text-center font-semibold tabular-nums">{fixed(row.totalScore)}</TableCell>
                       <TableCell className="p-3 text-center"><span className="inline-flex min-w-9 justify-center rounded-lg px-2 py-1 text-xs font-black" style={{ color: accent, backgroundColor: `${accent}14` }}>{row.grade ?? "—"}</span></TableCell>
@@ -236,7 +239,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
                 <TableFooter className="print:bg-muted print:text-foreground [&_th]:text-foreground [&_td]:text-foreground">
                   <TableRow className="border-t-2 border-border hover:bg-transparent print:border-border">
                     <TableHead scope="row" className="font-bold">Total</TableHead>
-                    <TableCell />
+                    {showClassScore && <TableCell />}
                     {showExam && <TableCell />}
                     <TableCell className="text-center font-bold tabular-nums">{fixed(totalScore)}</TableCell>
                     <TableCell />
@@ -244,7 +247,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
                     <TableCell />
                   </TableRow>
                   <TableRow className="hover:bg-transparent print:border-border">
-                    <TableHead scope="row" colSpan={showExam ? 4 : 3} className="font-bold">Aggregate (best 6 grades)</TableHead>
+                    <TableHead scope="row" colSpan={1 + Number(showClassScore) + Number(showExam)} className="font-bold">Aggregate (best 6 grades)</TableHead>
                     <TableCell className="text-center font-bold tabular-nums">{aggregate ?? "—"}</TableCell>
                     <TableCell colSpan={showPosition ? 2 : 1} className="text-xs text-muted-foreground print:text-muted-foreground">
                       {aggregate == null ? "Requires at least six numeric grades" : "Sum of the six lowest grade numbers"}

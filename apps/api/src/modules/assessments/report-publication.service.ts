@@ -38,6 +38,13 @@ function guardianReportData(value: unknown): unknown {
   }) };
 }
 
+/** Old report data may predate the category field; use the linked assessment as a fallback. */
+function reportDataWithCategory(value: unknown, fallback: "TERMLY" | "MOCK"): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const data = value as Record<string, unknown>;
+  return { ...data, assessmentCategory: data.assessmentCategory ?? fallback };
+}
+
 @Injectable()
 export class ReportPublicationService {
   constructor(private readonly prisma: PrismaService, private readonly assets: ReportAssetsService) {}
@@ -97,7 +104,7 @@ export class ReportPublicationService {
     const reports = await this.prisma.client.reportCard.findMany({
       where: { studentId: student.id, publishedAt: { not: null }, set: { schoolId, status: "PUBLISHED" } },
       orderBy: { publishedAt: "desc" },
-      select: { id: true, setId: true, studentId: true, data: true, publishedAt: true, student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } }, set: { select: { name: true, academicYear: { select: { name: true } }, term: { select: { name: true, termNumber: true } }, template: { select: { name: true, layout: true } }, school: { select: { name: true, code: true, email: true, phone: true, address: true, logo: true, motto: true, website: true, primaryColor: true, secondaryColor: true } } } } },
+      select: { id: true, setId: true, studentId: true, data: true, publishedAt: true, student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } }, set: { select: { name: true, academicYear: { select: { name: true } }, term: { select: { name: true, termNumber: true } }, assessmentTemplate: { select: { category: true } }, template: { select: { name: true, layout: true } }, school: { select: { name: true, code: true, email: true, phone: true, address: true, logo: true, motto: true, website: true, primaryColor: true, secondaryColor: true } } } } },
     });
     const published = await this.prisma.client.reportCardVersion.findMany({
       where: { schoolId, studentId: student.id, stage: "PUBLISHED", publishedAt: { not: null } },
@@ -110,7 +117,7 @@ export class ReportPublicationService {
     return Promise.all(reports.map(async report => {
       const version = bySet.get(report.setId);
       const signatures = version ? await this.assets.approvalSignatures(schoolId, version, signatureCache) : undefined;
-      return { ...report, pdfAvailable: !!version, approval: approvalOf(version, signatures) };
+      return { ...report, data: reportDataWithCategory(report.data, report.set.assessmentTemplate?.category ?? "TERMLY"), pdfAvailable: !!version, approval: approvalOf(version, signatures) };
     }));
   }
 
@@ -125,7 +132,7 @@ export class ReportPublicationService {
     const reports = await this.prisma.client.reportCard.findMany({
       where: { studentId: { in: studentIds }, publishedAt: { not: null }, set: { schoolId, status: "PUBLISHED" } },
       orderBy: { publishedAt: "desc" },
-      select: { id: true, setId: true, studentId: true, data: true, publishedAt: true, student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } }, set: { select: { name: true, academicYear: { select: { name: true } }, term: { select: { name: true, termNumber: true } }, template: { select: { name: true, layout: true } }, school: { select: { name: true, code: true, email: true, phone: true, address: true, logo: true, motto: true, website: true, primaryColor: true, secondaryColor: true } } } } },
+      select: { id: true, setId: true, studentId: true, data: true, publishedAt: true, student: { select: { admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true, user: { select: { image: true } } } } } }, set: { select: { name: true, academicYear: { select: { name: true } }, term: { select: { name: true, termNumber: true } }, assessmentTemplate: { select: { category: true } }, template: { select: { name: true, layout: true } }, school: { select: { name: true, code: true, email: true, phone: true, address: true, logo: true, motto: true, website: true, primaryColor: true, secondaryColor: true } } } } },
     });
     const published = await this.prisma.client.reportCardVersion.findMany({
       where: { schoolId, studentId: { in: studentIds }, stage: "PUBLISHED",
@@ -138,7 +145,8 @@ export class ReportPublicationService {
     return Promise.all(reports.map(async report => {
       const version = byReport.get(report.setId + ":" + report.studentId);
       const signatures = version ? await this.assets.approvalSignatures(schoolId, version, signatureCache) : undefined;
-      return { ...report, data: guardianReportData(report.data), pdfAvailable: !!version, approval: approvalOf(version, signatures) };
+      const data = reportDataWithCategory(report.data, report.set.assessmentTemplate?.category ?? "TERMLY");
+      return { ...report, data: guardianReportData(data), pdfAvailable: !!version, approval: approvalOf(version, signatures) };
     }));
   }
 
@@ -185,6 +193,7 @@ export class ReportPublicationService {
       include: { targetClasses: { select: { classId: true } },
         school: { select: { name: true, code: true, motto: true } },
         template: { select: { name: true, layout: true } },
+        assessmentTemplate: { select: { category: true } },
         academicYear: { select: { name: true } }, term: { select: { name: true, startDate: true, endDate: true } } } });
     if (!set) throw new NotFoundException("Report batch not found.");
     if (set.status === "PUBLISHED" || set.status === "ARCHIVED") throw new ConflictException("Published or archived reports cannot be regenerated.");
@@ -260,7 +269,8 @@ export class ReportPublicationService {
           const subjects = subjectsByStudent.get(student.id)!;
           const classRow = student.enrollments[0]?.class ?? null;
           const data = {
-            schemaVersion: 2,
+            schemaVersion: 3,
+            assessmentCategory: set.assessmentTemplate?.category ?? "TERMLY",
             student: { id: student.id, class: classRow },
             academicYearId: set.academicYearId,
             termId: set.termId,
