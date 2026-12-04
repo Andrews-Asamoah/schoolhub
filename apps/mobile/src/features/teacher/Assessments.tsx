@@ -135,23 +135,40 @@ export function TeacherScoreEntry() {
     subjectId: string;
   }>();
   const [templateId, setTemplate] = useState("");
+  const [areaId, setArea] = useState("");
   const q = useTeacherQuery(
-    ["assessment", classId, subjectId, templateId],
+    ["assessment", classId, subjectId, templateId, areaId],
     (signal) =>
       getTeacherAssessment({
         signal,
-        query: { classId, subjectId, templateId: templateId || undefined },
+        query: {
+          classId,
+          subjectId,
+          templateId: templateId || undefined,
+          subjectStrandId: areaId || undefined,
+        },
       }),
     !!classId && !!subjectId,
   );
+  // A subject with teaching areas is entered one area at a time. Adjusting state while
+  // rendering (rather than in an effect) avoids a flash of the wrong sheet: pick the
+  // teacher's only area, and drop a choice the current template does not offer.
+  const areaOptions = q.data?.areaOptions;
+  if (areaOptions) {
+    const only = areaOptions.length === 1 ? areaOptions[0]!.id : "";
+    const stillOffered = areaOptions.some((area) => area.id === areaId);
+    const next = !areaId ? only : areaOptions.length && !stillOffered ? "" : areaId;
+    if (next !== areaId) setArea(next);
+  }
   return (
     <TeacherPage title="Score entry" query={q} back>
       <QueryState query={q}>
         {q.data ? (
           <AssessmentEditor
-            key={`${classId}:${subjectId}:${q.data.term.id}:${q.data.template?.id}`}
+            key={`${classId}:${subjectId}:${q.data.term.id}:${q.data.template?.id}:${q.data.area?.id}`}
             sheet={q.data}
             onTemplate={setTemplate}
+            onArea={setArea}
           />
         ) : null}
       </QueryState>
@@ -161,9 +178,11 @@ export function TeacherScoreEntry() {
 function AssessmentEditor({
   sheet,
   onTemplate,
+  onArea,
 }: {
   sheet: AssessmentSheet;
   onTemplate: (id: string) => void;
+  onArea: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<
     Record<string, { text: string; expectedMarks: number | null }>
@@ -202,6 +221,7 @@ function AssessmentEditor({
     classId: sheet.class.id,
     subjectId: sheet.subject.id,
     templateId: sheet.template?.id ?? "",
+    ...(sheet.area ? { subjectStrandId: sheet.area.id } : {}),
   };
   function entries() {
     return Object.entries(draft).map(([key, { text, expectedMarks }]) => {
@@ -347,13 +367,25 @@ function AssessmentEditor({
           disabled={dirty || absenceChanged || correcting || pending}
           onChange={onTemplate}
         />
+        {sheet.areaOptions.length > 0 ? (
+          <SelectField
+            label="Teaching area"
+            value={sheet.area?.id ?? ""}
+            options={sheet.areaOptions.map((area) => ({
+              value: area.id,
+              label: `${area.code || area.name} · ${area.contributionPercent}%`,
+            }))}
+            disabled={dirty || absenceChanged || correcting || pending}
+            onChange={onArea}
+          />
+        ) : null}
         <Copy>
           {sheet.readOnlyReason ??
             "Blank clears a mark; zero is a recorded score."}
         </Copy>
         {dirty ? (
           <Copy alert>
-            Unsaved marks: save or discard before changing templates or
+            Unsaved marks: save or discard before changing template, teaching area or
             refreshing.
           </Copy>
         ) : null}
@@ -430,7 +462,9 @@ function AssessmentEditor({
               onPress={() =>
                 Alert.alert(
                   "Submit marks?",
-                  "This sends the sheet for reporting and locks further mark entry.",
+                  sheet.area
+                    ? `This submits your marks for ${sheet.area.name} and locks further entry for that teaching area.`
+                    : "This sends the sheet for reporting and locks further mark entry.",
                   [
                     { text: "Cancel", style: "cancel" },
                     { text: "Submit marks", onPress: () => void submit() },

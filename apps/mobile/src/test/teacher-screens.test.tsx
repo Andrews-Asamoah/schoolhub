@@ -112,7 +112,11 @@ jest.mock("@shopify/flash-list", () => ({
     );
   },
 }));
-jest.mock("@/components/Dialogs", () => ({ ConfirmDialog: () => null }));
+jest.mock("@/components/Dialogs", () => ({
+  ConfirmDialog: () => null,
+  // Renders an open picker's options inline so tests can choose one.
+  Dialog: ({ children }: { children: ReactNode }) => children,
+}));
 jest.mock("expo-crypto", () => ({
   randomUUID:
     jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID,
@@ -318,6 +322,7 @@ const fixture: Record<string, unknown> = {
     subject: { id: "math", name: "Mathematics" },
     term: { id: "term", name: "Term 1" },
     templates: [{ id: "template", name: "Term scores" }],
+    areaOptions: [],
     template: {
       id: "template",
       name: "Term scores",
@@ -720,6 +725,77 @@ test("submits an assessment with its selected excused pupil after confirmation",
   } finally {
     alert.mockRestore();
   }
+});
+
+describe("assessment teaching areas", () => {
+  const areas = [
+    { id: "area-a", name: "Algebra", code: "ALG", contributionPercent: 60 },
+    { id: "area-b", name: "Geometry", code: "GEO", contributionPercent: 40 },
+  ];
+  const withAreas = (extra: object) => {
+    const sheet = teacherApi.assessmentSheetSchema.parse(fixture.assessment);
+    mockQuery.mockImplementation((parts: string[]) => ({
+      ...baseQuery,
+      data:
+        parts[0] === "assessment" ? { ...sheet, areaOptions: areas, ...extra } : fixture[parts[0]!],
+    }));
+    return sheet;
+  };
+
+  test("older servers without teaching areas still parse and show no picker", async () => {
+    const sheet = teacherApi.assessmentSheetSchema.parse(fixture.assessment);
+    expect(sheet.areaOptions).toEqual([]);
+    await render(<TeacherScoreEntry />);
+    expect(screen.queryByRole("button", { name: "Teaching area" })).toBeNull();
+  });
+
+  test("asks which teaching area to enter and requests it by id", async () => {
+    withAreas({ area: null, template: null, readOnlyReason: "Choose your teaching area." });
+    await render(<TeacherScoreEntry />);
+    expect(screen.getByRole("button", { name: "Teaching area" })).toBeTruthy();
+    expect(screen.getByText("Choose your teaching area.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Teaching area" }));
+    await fireEvent.press(screen.getByText("GEO · 40%"));
+    expect(mockQuery).toHaveBeenLastCalledWith(["assessment", "c", "math", "", "area-b"]);
+  });
+
+  test("automatically selects a teacher's only teaching area", async () => {
+    mockQuery.mockReset();
+    withAreas({ areaOptions: [areas[0]], area: null, template: null });
+    await render(<TeacherScoreEntry />);
+    await waitFor(() =>
+      expect(mockQuery).toHaveBeenLastCalledWith(["assessment", "c", "math", "", "area-a"]),
+    );
+  });
+
+  test("submits marks for the chosen teaching area only", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    try {
+      const sheet = withAreas({
+        area: areas[0],
+        canSubmit: true,
+        students: [{ studentId: "p", name: "Pupil Fixture", marks: [], percentage: null, grade: null, complete: false }],
+      });
+      await render(<TeacherScoreEntry />);
+      await fireEvent.press(screen.getByRole("button", { name: "Mark absent / excused" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Submit marks" }));
+      const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.text === "Submit marks");
+      await act(async () => {
+        confirm?.onPress?.();
+      });
+      expect(mockMutate).toHaveBeenCalledWith({
+        request: {
+          classId: "c",
+          subjectId: "math",
+          templateId: sheet.template?.id,
+          subjectStrandId: "area-a",
+          excusedStudentIds: ["p"],
+        },
+      });
+    } finally {
+      alert.mockRestore();
+    }
+  });
 });
 
 test("marking a pupil absent clears saved marks only after confirmation", async () => {

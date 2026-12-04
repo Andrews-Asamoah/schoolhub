@@ -237,11 +237,19 @@ export const saveRegister = defineEndpoint({
     replayed: z.boolean().optional(),
   }),
 });
+/** A teaching area (strand) of a subject; each is entered and signed off separately. */
+const teachingArea = named.extend({
+  code: z.string().nullish(),
+  contributionPercent: z.number(),
+});
 export const assessmentSheetSchema = z.object({
   class: named,
   subject: named,
   term: named,
   templates: z.array(named),
+  // Empty for subjects without teaching areas (and for servers that predate them).
+  areaOptions: z.array(teachingArea).default([]),
+  area: teachingArea.nullish(),
   template: named
     .extend({
       components: z.array(

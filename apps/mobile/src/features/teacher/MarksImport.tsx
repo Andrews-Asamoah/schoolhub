@@ -39,6 +39,7 @@ export function MarksImport({
     classId: sheet.class.id,
     subjectId: sheet.subject.id,
     templateId: template.id,
+    ...(sheet.area ? { subjectStrandId: sheet.area.id } : {}),
   };
   const columns = marksImportColumns(
     template.components.filter((component) => component.canEdit === true),

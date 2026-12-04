@@ -1,0 +1,8 @@
+# New SQL is committed with LF line endings.
+*.sql text eol=lf
+
+# Prisma checksums migration files byte for byte, so migrations that were already
+# committed (and possibly applied) with CRLF are pinned exactly as they are.
+apps/api/prisma/migrations/20261102220000_backfill_inventory_categories/migration.sql -text
+apps/api/prisma/migrations/20261130170000_support_notifications/migration.sql -text
+apps/api/prisma/migrations/20261203120000_assessment_strand_submissions/migration.sql -text
