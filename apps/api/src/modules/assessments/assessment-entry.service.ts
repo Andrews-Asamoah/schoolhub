@@ -23,6 +23,7 @@ import {
   type RankBand,
 } from "./assessment-entry.js";
 import { applyMarkChanges } from "./assessment-marks-writer.js";
+import { assertAreaScope, scopeKeyOf, scopeTemplate, scopedComponents as scopeComponents, subjectFullySigned } from "./assessment-scope.js";
 import {
   LOCK_MESSAGES,
   classStats,
@@ -90,7 +91,7 @@ export class AssessmentEntryService {
     }
 
     const sheetWhere = { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: selected.id };
-    const scopeKey = query.subjectStrandId ?? "ALL";
+    const scopeKey = scopeKeyOf(query.subjectStrandId);
     const [roster, scores, pending] = await Promise.all([
       this.loadRoster(ctx.klass.id, ctx.term.id),
       this.prisma.client.assessmentScore.findMany({
@@ -107,9 +108,7 @@ export class AssessmentEntryService {
     ]);
     const byStudent = new Map(scores.map((row) => [row.studentId, row]));
     const submission = selected.submissions.find((item) => item.scopeKey === scopeKey) ?? null;
-    const scopedComponents = query.subjectStrandId
-      ? selected.components.filter((component) => component.subjectStrandId === query.subjectStrandId)
-      : selected.components;
+    const scopedComponents = scopeComponents(selected.components, query.subjectStrandId);
     const scopedIds = new Set(scopedComponents.map((component) => component.id));
     const excused = new Set(submission?.excusedStudentIds ?? []);
 
@@ -236,10 +235,10 @@ export class AssessmentEntryService {
     if (input.termId && input.termId !== ctx.term.id) throw new ConflictException("The academic term changed. Your draft was preserved; return to its original term before saving.");
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
-    this.assertAreaScope(template, ctx.areas, input.subjectStrandId);
-    const scopedComponents = input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components;
-    const scopeKey = input.subjectStrandId ?? "ALL";
-    this.assertEditable({ ...template, submission: template.submissions.find((item) => item.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
+    assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const sheet = scopeTemplate(template, input.subjectStrandId);
+    const scopedComponents = sheet.components;
+    this.assertEditable(sheet, ctx.assignments.teacherId);
 
     const roster = await this.loadRoster(ctx.klass.id, ctx.term.id);
     const rosterIds = new Set(roster.map((student) => student.id));
@@ -288,14 +287,15 @@ export class AssessmentEntryService {
     const ctx = await this.loadContext(schoolId, userId, role, input.classId, input.subjectId);
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
-    this.assertAreaScope(template, ctx.areas, input.subjectStrandId);
-    const scopedComponents = input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components;
-    const scopeKey = input.subjectStrandId ?? "ALL";
+    assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const sheet = scopeTemplate(template, input.subjectStrandId);
+    const { scopeKey } = sheet;
+    const scopedComponents = sheet.components;
     const canEnter = scopedComponents.some((component) =>
       canEnterComponentMarks(role, ctx.assignments, input.classId, input.subjectId, component.subjectStrandId),
     );
     if (!canEnter) throw new ForbiddenException("Only a teacher assigned to this subject can submit these marks.");
-    this.assertEditable({ ...template, submission: template.submissions.find((item) => item.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
+    this.assertEditable(sheet, ctx.assignments.teacherId);
 
     const roster = await this.loadRoster(ctx.klass.id, ctx.term.id);
     const rosterIds = roster.map((student) => student.id);
@@ -338,8 +338,16 @@ export class AssessmentEntryService {
             excusedStudentIds: excused,
           },
         });
-        const areaIds = [...new Set(template.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []))];
-        if (!areaIds.length || areaIds.every((areaId) => areaId === input.subjectStrandId || template.submissions.some((row) => row.scopeKey === areaId))) {
+        // Decide inside the transaction, after our own sign-off is written, so two teachers
+        // signing off the last two areas at the same moment cannot both see the other as missing.
+        const areaIds = [...new Set(template.components.flatMap((component) => (component.subjectStrandId ? [component.subjectStrandId] : [])))];
+        const signed = areaIds.length
+          ? await tx.assessmentEntrySubmission.findMany({
+              where: { schoolId, templateId: template.id, classId: ctx.klass.id, subjectId: ctx.subject.id, termId: ctx.term.id, scopeKey: { in: areaIds } },
+              select: { scopeKey: true },
+            })
+          : [];
+        if (subjectFullySigned(areaIds, signed.map((row) => row.scopeKey))) {
           await tx.assessmentScore.updateMany({
             where: { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: template.id, studentId: { in: rosterIds } },
             data: { status: "SUBMITTED" },
@@ -378,19 +386,6 @@ export class AssessmentEntryService {
       canEnterAnyComponent: true,
     });
     if (lock) throw new ForbiddenException(LOCK_MESSAGES[lock]);
-  }
-
-  assertAreaScope(
-    template: { components: EntryComponent[] },
-    areas: { id: string }[],
-    subjectStrandId?: string,
-  ) {
-    if (areas.length && !subjectStrandId) {
-      throw new BadRequestException("Choose a teaching area. Parent-subject marks cannot be entered for a subject with teaching areas.");
-    }
-    if (subjectStrandId && (!areas.some((area) => area.id === subjectStrandId) || !template.components.some((component) => component.subjectStrandId === subjectStrandId))) {
-      throw new ForbiddenException("You are not assigned to that teaching area for this assessment.");
-    }
   }
 
   // ---------------------------------------------------------------- helpers

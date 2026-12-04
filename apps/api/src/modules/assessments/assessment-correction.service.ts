@@ -6,6 +6,7 @@ import { canEnterComponentMarks, isSchoolManager } from "../../common/scope/teac
 import { validateMarks } from "./assessment-entry.js";
 import { AssessmentEntryService } from "./assessment-entry.service.js";
 import { applyMarkChanges } from "./assessment-marks-writer.js";
+import { assertAreaScope, scopeTemplate } from "./assessment-scope.js";
 import {
   CORRECTION_APPROVER_ROLES,
   LOCK_MESSAGES,
@@ -46,13 +47,12 @@ export class AssessmentCorrectionService {
     const ctx = await this.entry.loadContext(school.id, userId, role, input.classId, input.subjectId);
     const template = ctx.templates.find((item) => item.id === input.templateId);
     if (!template) throw new BadRequestException("That assessment does not apply to this class and subject.");
-    this.entry.assertAreaScope(template, ctx.areas, input.subjectStrandId);
-    const scopeKey = input.subjectStrandId ?? "ALL";
-    const scopedTemplate = { ...template, components: input.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === input.subjectStrandId) : template.components };
+    assertAreaScope(template, ctx.areas, input.subjectStrandId);
+    const { scopeKey, submission, components: scopedComponents } = scopeTemplate(template, input.subjectStrandId);
 
     const lock = sheetLock({
       templateLocked: template.isLocked,
-      submitted: template.submissions.some((submission) => submission.scopeKey === scopeKey),
+      submitted: submission !== null,
       deadline: effectiveDeadline(template.deadline, template.extensions, ctx.assignments.teacherId),
       now: new Date(),
       canEnterAnyComponent: true,
@@ -61,13 +61,13 @@ export class AssessmentCorrectionService {
       throw new BadRequestException("This sheet is still open, so change the marks directly instead of requesting a correction.");
     }
 
-    const componentById = new Map(scopedTemplate.components.map((component) => [component.id, component]));
+    const componentById = new Map(scopedComponents.map((component) => [component.id, component]));
     const forbidden = input.items.find((item) => {
       const component = componentById.get(item.componentId);
       return !component || !canEnterComponentMarks(role, ctx.assignments, input.classId, input.subjectId, component.subjectStrandId);
     });
     if (forbidden) throw new ForbiddenException("You can only correct marks for the teaching areas assigned to you in this class.");
-    const problems = validateMarks(input.items, scopedTemplate.components);
+    const problems = validateMarks(input.items, scopedComponents);
     if (problems.length) throw new BadRequestException(problems.slice(0, 3).map((problem) => problem.message).join(" "));
 
     const roster = await this.entry.loadRoster(ctx.klass.id, ctx.term.id);

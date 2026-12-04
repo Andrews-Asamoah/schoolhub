@@ -15,6 +15,7 @@ import {
   trackingStatus,
   type TrackingStatus,
 } from "./assessment-workflow.js";
+import { scopeKeyOf } from "./assessment-scope.js";
 
 export interface TrackingQuery {
   templateId?: string;
@@ -177,7 +178,7 @@ export class AssessmentTrackingService {
     const sheets = applicable.flatMap((link) => {
       const key = `${link.classId}|${link.subjectId}`;
       const buildSheet = (area?: { id: string; name: string; code: string | null }) => {
-        const scopeKey = area?.id ?? "ALL";
+        const scopeKey = scopeKeyOf(area?.id);
         const scopedKey = `${key}|${scopeKey}`;
         const submission = submissionBySheet.get(scopedKey) ?? null;
         const assignment = area ? link.strandAssignments.find((row) => row.subjectStrandId === area.id) : null;
@@ -319,7 +320,7 @@ export class AssessmentTrackingService {
     const db = this.prisma.client;
     const term = await this.currentTerm(schoolId);
     const submission = await db.assessmentEntrySubmission.findFirst({
-      where: { schoolId, templateId: input.templateId, classId: input.classId, subjectId: input.subjectId, termId: term.id, scopeKey: input.subjectStrandId ?? "ALL" },
+      where: { schoolId, templateId: input.templateId, classId: input.classId, subjectId: input.subjectId, termId: term.id, scopeKey: scopeKeyOf(input.subjectStrandId) },
       select: { id: true },
     });
     if (!submission) throw new BadRequestException("These marks have not been submitted.");
@@ -336,7 +337,7 @@ export class AssessmentTrackingService {
       await tx.auditLog.create({
         data: {
           schoolId, userId: actorId, action: "UPDATE", entityType: "AssessmentSubmission",
-          entityId: `${input.templateId}:${input.classId}:${input.subjectId}:${term.id}:${input.subjectStrandId ?? "ALL"}`,
+          entityId: `${input.templateId}:${input.classId}:${input.subjectId}:${term.id}:${scopeKeyOf(input.subjectStrandId)}`,
           newValues: { reopened: true, reason: input.reason },
         },
       });

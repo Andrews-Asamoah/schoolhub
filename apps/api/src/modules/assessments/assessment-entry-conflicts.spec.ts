@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import { AssessmentEntryService } from "./assessment-entry.service.js";
 
-const open = { isLocked: false, deadline: null, extensions: [], submission: null };
+const open = { isLocked: false, deadline: null, extensions: [], submissions: [] };
 
 function fixture(template: Record<string, unknown> = {}) {
   const tx = {
@@ -21,7 +21,7 @@ function fixture(template: Record<string, unknown> = {}) {
   const service = new AssessmentEntryService({ client: { $transaction: async (fn: (tx: unknown) => unknown) => fn(tx) } } as never, {} as never);
   Object.assign(service, {
     loadContext: async () => ({
-      klass: { id: "class" }, subject: { id: "subject" }, term: { id: "term" }, assignments: { teacherId: null },
+      klass: { id: "class" }, subject: { id: "subject" }, term: { id: "term" }, assignments: { teacherId: null }, areas: [],
       templates: [{ id: "template", ...open, ...template, method: "SCORE_BANDS", bands: [], components: [{ id: "component", maxMarks: 100, weight: 100, slots: 1, isRepeatable: false, expectedCount: 1, isRequired: true, subjectStrandId: null }] }],
     }),
     loadRoster: async () => [{ id: "student" }],
@@ -59,7 +59,7 @@ describe("assessment entry locks", () => {
     expect(tx.componentScore.update).toHaveBeenCalledTimes(1);
   });
   it("refuses direct edits once the sheet is submitted or locked", async () => {
-    const submitted = fixture({ submission: { submittedAt: new Date(), excusedStudentIds: [] } });
+    const submitted = fixture({ submissions: [{ scopeKey: "ALL", submittedAt: new Date(), excusedStudentIds: [] }] });
     await expect(submitted.service.saveEntries("school", "actor", "admin", edit(submitted.input) as never)).rejects.toBeInstanceOf(ForbiddenException);
     const locked = fixture({ isLocked: true });
     await expect(locked.service.saveEntries("school", "actor", "admin", edit(locked.input) as never)).rejects.toBeInstanceOf(ForbiddenException);

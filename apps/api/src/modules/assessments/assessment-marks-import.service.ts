@@ -17,6 +17,7 @@ import {
   lookupColumns,
   parseMarkCell,
 } from "./assessment-marks-import.js";
+import { assertAreaScope, scopeTemplate } from "./assessment-scope.js";
 import { cellId } from "./assessment-workflow.js";
 
 export type MarksPreviewStatus = "ready" | "update" | "unchanged" | "duplicate" | "error";
@@ -76,14 +77,13 @@ export class AssessmentMarksImportService {
     const ctx = await this.entry.loadContext(schoolId, userId, role, query.classId, query.subjectId);
     const template = ctx.templates.find((item) => item.id === query.templateId);
     if (!template) throw new NotFoundException("That assessment does not apply to this class and subject.");
-    this.entry.assertAreaScope(template, ctx.areas, query.subjectStrandId);
-    const scopeKey = query.subjectStrandId ?? "ALL";
-    const scopedTemplate = { ...template, components: query.subjectStrandId ? template.components.filter((component) => component.subjectStrandId === query.subjectStrandId) : template.components };
+    assertAreaScope(template, ctx.areas, query.subjectStrandId);
+    const scoped = scopeTemplate(template, query.subjectStrandId);
     // Fails with the reason (locked, submitted, past its deadline) before any file work.
-    this.entry.assertEditable({ ...template, submission: template.submissions.find((submission) => submission.scopeKey === scopeKey) ?? null }, ctx.assignments.teacherId);
+    this.entry.assertEditable(scoped, ctx.assignments.teacherId);
 
     const editableIds = new Set(
-      scopedTemplate.components
+      scoped.components
         .filter((component) =>
           canEnterComponentMarks(role, ctx.assignments, query.classId, query.subjectId, component.subjectStrandId),
         )
@@ -97,7 +97,7 @@ export class AssessmentMarksImportService {
 
     // ---- headings -----------------------------------------------------------
     const columns = marksImportColumns(
-      scopedTemplate.components.map((component) => ({
+      scoped.components.map((component) => ({
         id: component.id,
         name: component.name,
         maxMarks: component.maxMarks,
