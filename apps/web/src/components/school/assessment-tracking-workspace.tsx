@@ -22,6 +22,7 @@ import {
   type TrackingStatus,
 } from "@/lib/assessment-tracking";
 import { cn } from "@/lib/utils";
+import { nextTabIndex } from "@/lib/tabs";
 import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 
 const ALL = "__all__";
@@ -31,6 +32,7 @@ const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: "P
 const APPROVER_ROLES = ["owner", "admin", "headteacher"];
 
 type Tab = "sheets" | "teachers" | "corrections";
+const TRACKING_TABS = [["sheets", "Class sheets"], ["teachers", "By teacher"], ["corrections", "Corrections"]] as const satisfies readonly (readonly [Tab, string])[];
 
 /**
  * Admin view of marks entry. For one assessment it shows how much of each
@@ -73,12 +75,15 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
   const activeTemplateId = data?.template?.id ?? "";
 
   // Class and teacher choices come from the unfiltered sheet set, so a filter never empties its own dropdown.
-  const options = useQuery({
+  const filtered = classId !== ALL || teacherId !== ALL || status !== ALL;
+  const unfiltered = useQuery({
     queryKey: ["assessments", "tracking", activeTemplateId, ALL, ALL, ALL],
     queryFn: () => apiFetch<TrackingOverview>(`/assessments/tracking?templateId=${activeTemplateId}`),
-    enabled: !!activeTemplateId,
+    // With no filter the screen's own overview already is the unfiltered set, so asking again would repeat the request.
+    enabled: !!activeTemplateId && filtered,
     retry: false,
   });
+  const options = { data: filtered ? unfiltered.data : data };
   const classChoices = useMemo(
     () => [...new Map((options.data?.sheets ?? []).map((sheet) => [sheet.classId, sheet.className])).entries()],
     [options.data],
@@ -87,6 +92,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["assessments"] });
   const remind = useMutation({
+    meta: { silent: true },
     mutationFn: () => post<{ sent: number; skipped: number }>("/assessments/tracking/remind", { templateId: activeTemplateId }),
     onSuccess: (result) =>
       toast.success(result.sent ? `Reminded ${result.sent} teacher${result.sent === 1 ? "" : "s"}${result.skipped ? ` (${result.skipped} reminded recently)` : ""}.` : "No reminders sent. Everyone is either up to date or was reminded in the last 12 hours."),
@@ -168,9 +174,20 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
 
       {data?.template && (
         <>
-          <div role="tablist" aria-label="Marks tracking" className="flex w-fit gap-1 rounded-2xl border border-border/80 bg-card p-1.5 print:hidden">
-            {([["sheets", "Class sheets"], ["teachers", "By teacher"], ["corrections", "Corrections"]] as const).map(([id, text]) => (
-              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+          <div
+            role="tablist"
+            aria-label="Marks tracking"
+            className="flex w-fit gap-1 rounded-2xl border border-border/80 bg-card p-1.5 print:hidden"
+            onKeyDown={(event) => {
+              const next = nextTabIndex(event.key, TRACKING_TABS.findIndex(([id]) => id === tab), TRACKING_TABS.length);
+              if (next === null) return;
+              event.preventDefault();
+              setTab(TRACKING_TABS[next]![0]);
+              document.getElementById(`tracking-tab-${TRACKING_TABS[next]![0]}`)?.focus();
+            }}
+          >
+            {TRACKING_TABS.map(([id, text]) => (
+              <button key={id} id={`tracking-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="tracking-panel" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}
                 className={cn("flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition", tab === id ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted")}>
                 {text}
                 {id === "corrections" && data.pendingCorrections > 0 && <span className="rounded-full bg-destructive px-1.5 text-[10px] text-destructive-foreground">{data.pendingCorrections}</span>}
@@ -178,6 +195,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
             ))}
           </div>
 
+          <div id="tracking-panel" role="tabpanel" aria-labelledby={`tracking-tab-${tab}`} className="space-y-5 print:space-y-3">
           {tab === "sheets" && <SheetsTable sheets={data.sheets} onExtend={setExtending} onReopen={setReopening} />}
           {tab === "teachers" && (
             <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
@@ -203,6 +221,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
             </section>
           )}
           {tab === "corrections" && <Corrections canDecide={canDecide} onDecided={(text) => { toast.success(text); void refresh(); }} />}
+          </div>
         </>
       )}
 
@@ -277,6 +296,7 @@ function ExtendModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSh
   const [teacherId, setTeacherId] = useState(sheet.subjectStrandId ? sheet.teachers[0]?.id ?? ALL : ALL);
   const [reason, setReason] = useState("");
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () => post("/assessments/tracking/extend", { templateId, classId: sheet.classId, teacherId: teacherId === ALL ? null : teacherId, deadline, reason: reason || undefined }),
     onSuccess: onDone,
   });
@@ -284,7 +304,7 @@ function ExtendModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSh
     <FormModal title="Extend deadline" description={`${sheet.subjectName}${sheet.subjectStrandCode || sheet.subjectStrandName ? ` (${sheet.subjectStrandCode || sheet.subjectStrandName})` : ""} · ${sheet.className}. The current deadline is ${formatDate(sheet.deadline)}.`} onClose={onClose}
       onSubmit={() => save.mutate()} submitLabel="Extend" submitting={save.isPending} submitDisabled={!deadline} error={save.error?.message ?? null} size="md">
       <div className="grid gap-4">
-        <FormField label="New deadline" htmlFor="ext-date"><DatePicker buttonClassName="w-full" value={deadline} onChange={setDeadline} /></FormField>
+        <FormField label="New deadline" htmlFor="ext-date"><DatePicker id="ext-date" buttonClassName="w-full" value={deadline} onChange={setDeadline} /></FormField>
         <label className={label}>
           Applies to
           <Select value={teacherId} onValueChange={setTeacherId}>
@@ -304,6 +324,7 @@ function ExtendModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSh
 function ReopenModal({ sheet, templateId, onClose, onDone }: { sheet: TrackingSheet; templateId: string; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () => post("/assessments/tracking/reopen", { templateId, classId: sheet.classId, subjectId: sheet.subjectId, subjectStrandId: sheet.subjectStrandId ?? undefined, reason }),
     onSuccess: onDone,
   });
@@ -330,6 +351,7 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
     retry: false,
   });
   const decide = useMutation({
+    meta: { silent: true },
     mutationFn: (args: { id: string; decision: "APPROVE" | "REJECT"; reason?: string }) =>
       post<{ status: string; publishedReports: { id: string; name: string }[] }>(`/assessments/corrections/${args.id}/review`, { decision: args.decision, reason: args.reason }),
     onSuccess: (result) => {

@@ -4,7 +4,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { useMarkDraft } from "@/hooks/use-mark-draft";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Lock, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { BulkImportButton } from "@/components/bulk-import/bulk-import-button";
 import { AssessmentMarksBulkImport } from "@/components/school/assessment-marks-bulk-import";
@@ -12,33 +12,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTeachingOverview } from "@/lib/teaching";
 import { bandRangeLabel, type GradingMethod } from "@/lib/assessment-setup";
+import { MarkRow } from "@/components/school/assessment-mark-row";
+import { cellKey, draftChanges, excusedStudentIds, excuseSummary, gradeDescriptions, groupDraftByStudent, noDraftCells, type DraftCell, type EntryComponent, type EntryStudent } from "@/lib/assessment-entry";
 
-interface Component {
-  id: string;
-  name: string;
-  maxMarks: number;
-  weight: number;
-  isRequired: boolean;
-  slots: number;
-  subjectStrandId: string | null;
-  subjectStrandName: string | null;
-  canEdit: boolean;
-  canCorrect: boolean;
-}
-interface SheetStudent {
-  studentId: string;
-  admissionNumber: string | null;
-  name: string;
-  marks: { componentId: string; occurrenceIndex: number; marks: number }[];
-  totalScore: number;
-  percentage: number;
-  aggregatePercentage: number;
-  aggregateComplete: boolean;
-  grade: string | null;
-  complete: boolean;
-  excused: boolean;
-  position: number | null;
-}
+type Component = EntryComponent;
+type SheetStudent = EntryStudent;
 interface Sheet {
   class: { id: string; name: string };
   subject: { id: string; name: string; code: string };
@@ -64,7 +42,10 @@ interface SubjectRow {
   classes: { classId: string; className: string }[];
 }
 
-const cellKey = (studentId: string, componentId: string, slot: number) => `${studentId}|${componentId}|${slot}`;
+const isDraftCell = (value: unknown): value is DraftCell => {
+  const row = value as { value?: unknown; expectedMarks?: unknown } | null;
+  return !!row && typeof row.value === "string" && (row.expectedMarks === null || typeof row.expectedMarks === "number");
+};
 const field =
   "h-9 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground/80 outline-none focus:border-primary/50";
 
@@ -153,7 +134,7 @@ export function AssessmentEntryWorkspace({
     if (!subjectStrandId && sheet?.areaOptions.length === 1) setSubjectStrandId(sheet.areaOptions[0]!.id);
     else if (subjectStrandId && sheet?.areaOptions.length && !sheet.areaOptions.some((area) => area.id === subjectStrandId)) setSubjectStrandId("");
   }, [sheet?.areaOptions, subjectStrandId]);
-  const [draft, setDraft] = useMarkDraft<{value:string;expectedMarks:number|null}>(JSON.stringify(["sba", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id, sheet?.area?.id]), (value): value is {value:string;expectedMarks:number|null} => { const row=value as {value?:unknown;expectedMarks?:unknown}|null; return !!row && typeof row.value === "string" && (row.expectedMarks === null || typeof row.expectedMarks === "number"); });
+  const [draft, setDraft] = useMarkDraft<DraftCell>(JSON.stringify(["sba", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id, sheet?.area?.id]), isDraftCell);
 
   // Keep absence choices in the same principal/role/term/sheet-scoped tab storage as marks.
   // Uploads and background refetches must not discard an unsubmitted choice.
@@ -161,12 +142,11 @@ export function AssessmentEntryWorkspace({
     JSON.stringify(["sba-excuses", effectiveClassId, effectiveSubjectId, sheet?.term.id, sheet?.template?.id, sheet?.area?.id]),
     (value): value is boolean => typeof value === "boolean",
   );
-  const excusedIds = new Set((sheet?.students ?? [])
-    .filter((student) => excuseDraft[student.studentId] ?? student.excused)
-    .map((student) => student.studentId));
-  const excuseConflicts = (sheet?.students ?? []).filter((student) => excusedIds.has(student.studentId) && student.marks.length > 0 && !student.excused).length;
-  const hasExcuseChanges = (sheet?.students ?? []).some((student) =>
-    excuseDraft[student.studentId] !== undefined && excuseDraft[student.studentId] !== student.excused,
+  const students = sheet?.students;
+  const excusedIds = useMemo(() => excusedStudentIds(students ?? [], excuseDraft), [students, excuseDraft]);
+  const { conflicts: excuseConflicts, hasChanges: hasExcuseChanges } = useMemo(
+    () => excuseSummary(students ?? [], excusedIds, excuseDraft),
+    [students, excusedIds, excuseDraft],
   );
 
   // Server values by cell, used to tell which cells the teacher has changed.
@@ -189,28 +169,36 @@ export function AssessmentEntryWorkspace({
     [sheet],
   );
 
-  const changes = useMemo(() => {
-    const result: { studentId: string; componentId: string; occurrenceIndex: number; marks: number | null; expectedMarks: number|null; valid: boolean }[] = [];
-    for (const [key, raw] of Object.entries(draft)) {
-      const [studentId = "", componentId = "", slot = "0"] = key.split("|");
-      const before = saved.get(key) ?? "";
-      const value = raw.value.trim();
-      if (value === before) continue;
-      const marks = value === "" ? null : Number(value);
-      const max = maxByComponent.get(componentId) ?? 0;
-      const valid = marks === null || (Number.isFinite(marks) && marks >= 0 && marks <= max);
-      result.push({ studentId, componentId, occurrenceIndex: Number(slot), marks, expectedMarks: raw.expectedMarks, valid });
-    }
-    return result;
-  }, [draft, saved, maxByComponent]);
+  const changes = useMemo(() => draftChanges(draft, saved, maxByComponent), [draft, saved, maxByComponent]);
   const invalid = changes.filter((change) => !change.valid).length;
   const unsaved = changes.length > 0;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+
+  // Everything below is stable between keystrokes, so a pupil's row re-renders only when its own cells change.
+  const templateComponents = sheet?.template?.components;
+  const editableComponentIds = useMemo(() => new Set((templateComponents ?? []).filter((component) => component.canEdit).map((component) => component.id)), [templateComponents]);
+  const descriptions = useMemo(() => gradeDescriptions(sheet?.template?.grades ?? []), [sheet?.template?.grades]);
+  const previousRowDrafts = useRef(new Map<string, Readonly<Record<string, DraftCell>>>());
+  const rowDrafts = useMemo(() => {
+    const next = groupDraftByStudent(draft, previousRowDrafts.current);
+    previousRowDrafts.current = next;
+    return next;
+  }, [draft]);
+  const onCellChange = useCallback((key: string, value: string) => {
+    setDraft((current) => ({ ...current, [key]: { value, expectedMarks: current[key] ? current[key].expectedMarks : saved.has(key) ? Number(saved.get(key)) : null } }));
+  }, [saved, setDraft]);
+  const onClearMarks = useCallback((student: SheetStudent) => setConfirming({ kind: "absent", student }), []);
+  const onExcuseChange = useCallback((student: SheetStudent, checked: boolean) => {
+    if (checked && student.marks.length > 0) {
+      onClearMarks(student);
+      return;
+    }
+    setExcuseDraft((current) => {
+      const next = { ...current };
+      if (checked === student.excused) delete next[student.studentId];
+      else next[student.studentId] = checked;
+      return next;
+    });
+  }, [onClearMarks, setExcuseDraft]);
 
   const save = useMutation({
     mutationFn: (body: unknown) => apiFetch<Sheet>("/assessments/entry", { method: "PUT", body: JSON.stringify(body) }),
@@ -247,10 +235,6 @@ export function AssessmentEntryWorkspace({
       toast.success(`Recorded marks cleared for ${student.name}. Submit marks to save the absent / excused selection.`);
     },
   });
-
-  function clearMarksForAbsence(student: SheetStudent) {
-    setConfirming({ kind: "absent", student });
-  }
 
   const submit = useMutation({
     mutationFn: () =>
@@ -327,7 +311,6 @@ export function AssessmentEntryWorkspace({
   const components = sheet?.template?.components ?? [];
   const teachingAreas = sheet?.area ? [[sheet.area.id, sheet.area.name] as const] : [];
   const editable = !!sheet?.canEdit;
-  const editableComponentIds = new Set(components.filter((component) => component.canEdit).map((component) => component.id));
 
   return (
     <div className="space-y-4">
@@ -438,8 +421,8 @@ export function AssessmentEntryWorkspace({
                         {!component.canEdit && mode === "teacher" && <span className="block font-normal normal-case tracking-normal">Read only</span>}
                       </TableHead>
                     ))}
-                    <TableHead scope="col" className="text-center">Area score (%)</TableHead>
-                    <TableHead scope="col" className="text-center">Parent total (%)</TableHead>
+                    <TableHead scope="col" className="text-center">{sheet.area ? "Area score (%)" : "Total (%)"}</TableHead>
+                    {sheet.area && <TableHead scope="col" className="text-center">Subject total (%)</TableHead>}
                     <TableHead scope="col" className="text-center">Grade</TableHead>
                     <TableHead scope="col">Description</TableHead>
                     <TableHead scope="col" className="text-center">Pos.</TableHead>
@@ -447,102 +430,29 @@ export function AssessmentEntryWorkspace({
                   </TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-border/60">
-                  {sheet.students.map((student, rowIndex) => {
-                    const hasRestrictedMarks = student.marks.some((mark) => !editableComponentIds.has(mark.componentId));
-                    return (
-                    <TableRow key={student.studentId}>
-                      <TableHead scope="row" className="text-left text-foreground">
-                        {student.name}
-                        <span className="block text-[10px] font-normal text-muted-foreground/70">{student.admissionNumber ?? ""}</span>
-                      </TableHead>
-                      {components.flatMap((component) =>
-                        Array.from({ length: component.slots }, (_, slot) => {
-                          const key = cellKey(student.studentId, component.id, slot);
-                          const value = draft[key]?.value ?? saved.get(key) ?? "";
-                          const number = value.trim() === "" ? null : Number(value);
-                          const bad = number !== null && (!Number.isFinite(number) || number < 0 || number > component.maxMarks);
-                          return (
-                            <TableCell key={key} className="text-center">
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                max={component.maxMarks}
-                                step="any"
-                                value={value}
-                                disabled={clearForExcuse.isPending || (correcting ? !component.canCorrect : !editable || !component.canEdit)}
-                                data-col={`${component.id}|${slot}`}
-                                data-row={rowIndex}
-                                onKeyDown={(event) => {
-                                  // Enter moves down the column like a spreadsheet.
-                                  if (event.key !== "Enter") return;
-                                  event.preventDefault();
-                                  const next = document.querySelector<HTMLInputElement>(`input[data-col="${component.id}|${slot}"][data-row="${rowIndex + (event.shiftKey ? -1 : 1)}"]:not(:disabled)`);
-                                  next?.focus();
-                                  next?.select();
-                                }}
-                                aria-invalid={bad || undefined}
-                                aria-label={`${student.name}, ${component.name}${component.slots > 1 ? ` ${slot + 1}` : ""}, out of ${component.maxMarks}`}
-                                onChange={(event) => {  setDraft((current) => ({ ...current, [key]: {value:event.target.value, expectedMarks:current[key]?.expectedMarks !== undefined ? current[key]!.expectedMarks : saved.has(key) ? Number(saved.get(key)) : null} })); }}
-                                className={`h-9 w-16 rounded-lg border px-2 text-center text-xs tabular-nums outline-none focus:ring-2 disabled:bg-muted/50 disabled:text-muted-foreground ${
-                                  bad
-                                    ? "border-destructive/50 bg-destructive/10 text-destructive focus:ring-destructive/20"
-                                    : "border-border bg-card text-foreground focus:border-primary/50 focus:ring-primary/20"
-                                }`}
-                              />
-                            </TableCell>
-                          );
-                        }),
-                      )}
-                      <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.marks.length ? `${student.percentage}%` : "—"}</TableCell>
-                      <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.aggregateComplete ? `${student.aggregatePercentage}%` : "In progress"}</TableCell>
-                      <TableCell className="text-center">
-                        {student.grade ? (
-                          <span className="rounded-md bg-primary/10 px-2 py-0.5 font-bold text-primary">{student.grade}</span>
-                        ) : (
-                          <span className="text-muted-foreground/70" title={student.marks.length ? "Waiting for the remaining marks" : undefined}>{student.marks.length ? "Incomplete" : "—"}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {student.grade ? sheet.template?.grades.find((band) => band.grade === student.grade)?.description || "—" : "—"}
-                      </TableCell>
-                      <TableCell className="text-center tabular-nums text-muted-foreground">{student.position ?? "—"}</TableCell>
-                      <TableCell className="text-center">
-                        <input
-                          type="checkbox"
-                          aria-label={`${student.name} is absent or excused`}
-                          aria-describedby="assessment-excuse-help"
-                          disabled={!sheet.canSubmit || correcting || unsaved || submit.isPending || save.isPending || clearForExcuse.isPending || (!excusedIds.has(student.studentId) && hasRestrictedMarks)}
-                          title={!sheet.canSubmit ? "This sheet is read only." : unsaved ? "Save or discard your typed marks first." : hasRestrictedMarks && !excusedIds.has(student.studentId) ? "Only a teacher who can edit all recorded components, or a school manager, can clear these marks for an absence." : student.marks.length ? "Selecting absent / excused asks before clearing this pupil’s recorded marks." : undefined}
-                          checked={student.excused || excusedIds.has(student.studentId)}
-                          onChange={(event) => {
-                            const checked = event.target.checked;
-                            if (checked && student.marks.length > 0) {
-                              clearMarksForAbsence(student);
-                              return;
-                            }
-                            setExcuseDraft((current) => {
-                              const next = { ...current };
-                              if (checked === student.excused) delete next[student.studentId];
-                              else next[student.studentId] = checked;
-                              return next;
-                            });
-                          }}
-                          className="size-4 accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        />
-                        {sheet.canSubmit && excusedIds.has(student.studentId) && student.marks.length > 0 && (
-                          <button type="button"
-                            aria-label={`Clear recorded marks for absent pupil ${student.name}`}
-                            disabled={unsaved || submit.isPending || save.isPending || clearForExcuse.isPending || hasRestrictedMarks}
-                            onClick={() => clearMarksForAbsence(student)}
-                            className="mt-1 block text-[11px] font-semibold text-warning underline disabled:opacity-50">
-                            Clear recorded marks
-                          </button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                    );
-                  })}
+                  {sheet.students.map((student, rowIndex) => (
+                    <MarkRow
+                      key={student.studentId}
+                      student={student}
+                      rowIndex={rowIndex}
+                      components={components}
+                      draft={rowDrafts.get(student.studentId) ?? noDraftCells}
+                      saved={saved}
+                      editableComponentIds={editableComponentIds}
+                      gradeDescriptions={descriptions}
+                      excused={excusedIds.has(student.studentId)}
+                      correcting={correcting}
+                      editable={editable}
+                      canSubmit={sheet.canSubmit}
+                      absenceLocked={unsaved || submit.isPending || save.isPending || clearForExcuse.isPending}
+                      cellsLocked={clearForExcuse.isPending}
+                      unsaved={unsaved}
+                      hasArea={!!sheet.area}
+                      onCellChange={onCellChange}
+                      onExcuseChange={onExcuseChange}
+                      onClearMarks={onClearMarks}
+                    />
+                  ))}
                 </TableBody>
               </Table>
             </div>

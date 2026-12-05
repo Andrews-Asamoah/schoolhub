@@ -54,6 +54,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
   };
 
   const quickStart = useMutation({
+    meta: { silent: true },
     mutationFn: async (setup: AssessmentSetup) => {
       const scaleId = setup.gradingSystems[0]?.id ?? (await createStandardScale());
       const base = { gradingSystemId: scaleId, classIds: [], category: "TERMLY", isActive: true, isLocked: false };
@@ -61,25 +62,15 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
         method: "POST",
         body: JSON.stringify({ ...base, name: "Termly assessment", components: STANDARD_COMPONENTS }),
       });
-      await Promise.all(setup.subjects.filter((subject) => subject.strands.length > 0).map((subject) =>
-        apiFetch("/assessments/setup/templates", {
-          method: "POST",
-          body: JSON.stringify({
-            ...base,
-            name: `${subject.name} (${subject.code}) termly assessment`,
-            subjectCode: subject.code,
-            components: STANDARD_COMPONENTS.flatMap((component) => subject.strands.map((strand) => ({ ...component, subjectStrandId: strand.id }))),
-          }),
-        }),
-      ));
     },
     onSuccess: async () => {
       await refresh();
-      toast.success("Termly assessments are ready. Teaching-area subjects now have separate components for every area, with the same class assessment and exam weighting.");
+      toast.success("Termly assessment is ready. It covers every subject, and teachers mark subjects with teaching areas one area at a time.");
     },
   });
 
   const change = useMutation({
+    meta: { silent: true },
     mutationFn: ({ path, method, body }: { path: string; method: "PUT" | "POST" | "DELETE"; body?: unknown; message: string }) =>
       apiFetch(`/assessments/setup/${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) }),
     onSuccess: async (_result, variables) => {

@@ -108,11 +108,13 @@ export function AssessmentTemplateDialog({
 
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // Closing while a save is running would hide its result, so Escape waits, as the backdrop already does.
+  const savingRef = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     panel.current?.querySelector<HTMLElement>("input")?.focus();
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && closeRef.current();
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !savingRef.current && closeRef.current();
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
@@ -165,6 +167,7 @@ export function AssessmentTemplateDialog({
   if (!allClasses && classIds.length === 0) problems.push("Choose at least one class, or switch to all classes.");
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (body: unknown) =>
       apiFetch<{ id: string }>(template ? `/assessments/setup/templates/${template.id}` : "/assessments/setup/templates", {
         method: template ? "PUT" : "POST",
@@ -175,6 +178,8 @@ export function AssessmentTemplateDialog({
       onSaved(template ? `Saved “${name}”.` : `“${name}” is ready. Teachers can now enter marks for the classes it covers.`);
     },
   });
+
+  savingRef.current = save.isPending;
 
   function update(key: number, patch: Partial<Row>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
