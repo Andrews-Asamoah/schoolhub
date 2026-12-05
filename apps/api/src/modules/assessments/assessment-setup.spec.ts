@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaWeightProblem,
   gradeScaleProblems,
   lockedStructureProblem,
   saveAssessmentTemplateSchema,
@@ -104,5 +105,36 @@ describe("helpers", () => {
     const out = findUncoveredPairs([{ classId: "c1", subjectId: "m" }, { classId: "c2", subjectId: "m" }], classes, subjects, [jhs1Only], 1);
     expect(out).toEqual([{ classId: "c2", className: "JHS 2A", subjectId: "m", subjectName: "Maths" }]);
     expect(findUncoveredPairs([{ classId: "c2", subjectId: "m" }], classes, subjects, [], 1)).toHaveLength(1);
+  });
+});
+
+describe("assessments and teaching areas", () => {
+  const parse = (components: Record<string, unknown>[]) =>
+    saveAssessmentTemplateSchema.safeParse({ name: "End of Term Examination", gradingSystemId: "g", classIds: [], isActive: true, isLocked: false, components });
+  const test = { name: "Test", componentType: "CLASS_TEST", maxMarks: 30, weight: 30 };
+  const exam = { name: "Exam", componentType: "FINAL_EXAM", maxMarks: 100, weight: 70 };
+
+  it("accepts components that name no teaching area, totalling 100%", () => {
+    expect(parse([test, exam]).success).toBe(true);
+  });
+  it("still requires the total to be 100%", () => {
+    expect(parse([test, { ...exam, weight: 60 }]).success).toBe(false);
+  });
+  it("accepts one set of components per area, as older assessments have", () => {
+    expect(parse([{ ...test, name: "Test A", subjectStrandId: "a" }, { ...exam, name: "Exam A", subjectStrandId: "a" }, { ...test, name: "Test B", subjectStrandId: "b" }, { ...exam, name: "Exam B", subjectStrandId: "b" }]).success).toBe(true);
+  });
+  it("rejects an area whose components do not total 100%", () => {
+    expect(parse([{ ...test, name: "Test A", subjectStrandId: "a" }, { ...exam, name: "Exam A", subjectStrandId: "a" }, { ...test, name: "Test B", subjectStrandId: "b" }]).success).toBe(false);
+  });
+
+  describe("areaWeightProblem", () => {
+    it("counts shared components towards every area", () => {
+      expect(areaWeightProblem([test, exam], ["a", "b"])).toBeNull();
+      expect(areaWeightProblem([test, { ...exam, subjectStrandId: "a" }], ["a", "b"])).toMatch(/add up to 100%/);
+    });
+    it("asks for the same class-score and exam split in every area", () => {
+      const parts = [{ ...test, weight: 20 }, { ...exam, weight: 60 }, { ...test, name: "Practical", weight: 20 }];
+      expect(areaWeightProblem([parts[0]!, parts[1]!, { ...parts[2]!, subjectStrandId: "a" }, { ...exam, name: "Exam B", weight: 20, subjectStrandId: "b" }], ["a", "b"])).toMatch(/consistent/);
+    });
   });
 });

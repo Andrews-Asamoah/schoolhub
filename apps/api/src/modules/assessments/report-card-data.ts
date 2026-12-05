@@ -1,4 +1,4 @@
-import { rankByPercentage } from "./assessment-entry.js";
+import { appliesToArea, markInArea, rankByPercentage } from "./assessment-entry.js";
 
 /**
  * Builds the numbers a report card shows. Pure functions, so every rule (what
@@ -24,21 +24,57 @@ export interface ReportComponent {
 export interface ReportCell {
   componentId: string;
   marksObtained: number;
+  /** The teaching area the mark was entered for; absent for a subject marked as a whole. */
+  scopeKey?: string;
 }
 
-export function learningAreaBreakdown(components: readonly ReportComponent[], cells: readonly ReportCell[]) {
-  return [...new Map(components.filter((component) => component.subjectStrandId).map((component) => [component.subjectStrandId!, component])).values()].map((area) => {
-    const areaComponents = components.filter((component) => component.subjectStrandId === area.subjectStrandId);
+/** A teaching area as a report shows it: its name and its share of the subject's result. */
+export interface ReportArea {
+  id: string;
+  name: string;
+  weight: number;
+}
+
+/**
+ * The areas a subject's report splits into: its active areas, plus any that already hold marks
+ * (an area switched off mid-year still counts for the marks entered). Empty for a whole subject.
+ */
+export function reportAreas(
+  strands: readonly { id: string; name: string; isActive: boolean; contributionPercent: number }[],
+  cells: readonly { scopeKey?: string }[],
+): ReportArea[] {
+  return strands
+    .filter((strand) => strand.isActive || cells.some((cell) => cell.scopeKey === strand.id))
+    .map((strand) => ({ id: strand.id, name: strand.name, weight: strand.contributionPercent }));
+}
+
+/**
+ * The areas to report on: the subject's own when known, otherwise those that components are
+ * pinned to (assessments saved before components could apply to every area).
+ */
+function resolveReportAreas(components: readonly ReportComponent[], areas?: readonly ReportArea[]): ReportArea[] {
+  if (areas?.length) return [...areas];
+  const pinned = new Map<string, ReportArea>();
+  for (const component of components) {
+    if (component.subjectStrandId && !pinned.has(component.subjectStrandId)) {
+      pinned.set(component.subjectStrandId, { id: component.subjectStrandId, name: component.subjectStrandName ?? "Teaching area", weight: component.subjectStrandWeight ?? 0 });
+    }
+  }
+  return [...pinned.values()];
+}
+
+export function learningAreaBreakdown(components: readonly ReportComponent[], cells: readonly ReportCell[], areas?: readonly ReportArea[]) {
+  return resolveReportAreas(components, areas).map((area) => {
+    const areaComponents = components.filter((component) => appliesToArea(component, area.id));
     const areaWeight = areaComponents.reduce((sum, component) => sum + component.weight, 0) || 100;
     const score = areaComponents.reduce((sum, component) => {
       if (component.maxMarks <= 0) return sum;
-      const own = cells.filter((cell) => cell.componentId === component.id);
+      const own = cells.filter((cell) => cell.componentId === component.id && markInArea(cell, area.id));
       if (!own.length) return sum;
       const average = own.reduce((markSum, cell) => markSum + cell.marksObtained / component.maxMarks, 0) / own.length;
       return sum + average * component.weight / areaWeight * 100;
     }, 0);
-    const contributionPercent = area.subjectStrandWeight ?? 0;
-    return { id: area.subjectStrandId!, name: area.subjectStrandName ?? "Teaching area", score: round2(score), contribution: round2(score * contributionPercent / 100), weight: contributionPercent };
+    return { id: area.id, name: area.name, score: round2(score), contribution: round2(score * area.weight / 100), weight: area.weight };
   });
 }
 
@@ -60,22 +96,21 @@ export interface ScoreSplit {
  * marks entry does. The class score adds up every non-exam component; the
  * total is the class score plus the exam score.
  */
-export function splitScore(components: readonly ReportComponent[], cells: readonly ReportCell[]): ScoreSplit {
+export function splitScore(components: readonly ReportComponent[], cells: readonly ReportCell[], areas?: readonly ReportArea[]): ScoreSplit {
   let classScore = 0;
   let classWeight = 0;
   let examScore = 0;
   let examWeight = 0;
-  const areas = new Map<string, ReportComponent[]>();
-  for (const component of components) if (component.subjectStrandId) areas.set(component.subjectStrandId, [...(areas.get(component.subjectStrandId) ?? []), component]);
-  if (areas.size) {
-    for (const areaComponents of areas.values()) {
-      const areaShare = areaComponents[0]?.subjectStrandWeight ?? 0;
+  const reportAreaList = resolveReportAreas(components, areas);
+  if (reportAreaList.length) {
+    for (const area of reportAreaList) {
+      const areaComponents = components.filter((component) => appliesToArea(component, area.id));
       const areaWeight = areaComponents.reduce((sum, component) => sum + component.weight, 0) || 100;
       for (const component of areaComponents) {
         const isExam = EXAM_COMPONENT_TYPES.includes(component.componentType);
-        const weight = component.weight / areaWeight * areaShare;
+        const weight = component.weight / areaWeight * area.weight;
         if (isExam) examWeight += weight; else classWeight += weight;
-        const own = cells.filter((cell) => cell.componentId === component.id);
+        const own = cells.filter((cell) => cell.componentId === component.id && markInArea(cell, area.id));
         if (!own.length || component.maxMarks <= 0) continue;
         const contribution = (own.reduce((sum, cell) => sum + cell.marksObtained / component.maxMarks, 0) / own.length) * weight;
         if (isExam) examScore += contribution; else classScore += contribution;
@@ -152,12 +187,15 @@ export interface ScoreRow {
   position: number | null;
   remarks: string | null;
   template: { components: ReportComponent[]; gradeScales: { grade: string; description: string }[] };
-  cells: { componentId: string; componentName: string; weight: number; marksObtained: number; maxMarks: number; percentage: number }[];
+  cells: { componentId: string; componentName: string; weight: number; marksObtained: number; maxMarks: number; percentage: number; scopeKey?: string }[];
+  /** The subject's teaching areas, when it has any. */
+  areas?: ReportArea[];
 }
 
 /** One subject line of a report: the stored result plus the class/exam split and the grade's remark. */
 export function buildSubjectRow(row: ScoreRow) {
-  const split = splitScore(row.template.components, row.cells);
+  const split = splitScore(row.template.components, row.cells, row.areas);
+  const learningAreas = learningAreaBreakdown(row.template.components, row.cells, row.areas);
   return {
     subject: row.subject,
     totalScore: row.totalScore,
@@ -171,14 +209,14 @@ export function buildSubjectRow(row: ScoreRow) {
     examWeight: split.examWeight,
     totalWeight: split.totalWeight,
     gradeRemark: gradeRemark(row.grade, row.template.gradeScales),
-    components: row.template.components.some((component) => component.subjectStrandId) ? [] : row.cells.map((cell) => ({
+    components: learningAreas.length ? [] : row.cells.map((cell) => ({
       name: cell.componentName,
       marksObtained: cell.marksObtained,
       maxMarks: cell.maxMarks,
       percentage: cell.percentage,
       weight: cell.weight,
     })),
-    learningAreas: learningAreaBreakdown(row.template.components, row.cells),
+    learningAreas,
   };
 }
 

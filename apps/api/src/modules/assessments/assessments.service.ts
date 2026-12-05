@@ -8,7 +8,7 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import {
   canManageAcademicContext,
 } from "../../common/academic-context.js";
-import { learningAreaBreakdown } from "./report-card-data.js";
+import { learningAreaBreakdown, reportAreas } from "./report-card-data.js";
 
 @Injectable()
 export class AssessmentsService {
@@ -81,7 +81,7 @@ export class AssessmentsService {
       // Mock exams have their own results and reports; they never appear on the termly report card.
       where: { studentId, termId, template: { category: "TERMLY" } },
       include: {
-        subject: true,
+        subject: { include: { strands: { select: { id: true, name: true, isActive: true, contributionPercent: true } } } },
         template: { include: { components: { include: { subjectStrand: { select: { name: true, contributionPercent: true } } } } } },
         componentScores: { include: { component: true } },
       },
@@ -99,8 +99,9 @@ export class AssessmentsService {
       termId,
       academicYear: term.academicYear,
       class: enrollment.class,
-      scores: scores.map((score) => ({
+      scores: scores.map(({ subject: { strands, ...subject }, ...score }) => ({
         ...score,
+        subject,
         learningAreas: learningAreaBreakdown(
           score.template.components.map((component) => ({
             id: component.id,
@@ -111,7 +112,8 @@ export class AssessmentsService {
             subjectStrandName: component.subjectStrand?.name ?? null,
             subjectStrandWeight: component.subjectStrand ? Number(component.subjectStrand.contributionPercent) : null,
           })),
-          score.componentScores.map((cell) => ({ componentId: cell.componentId, marksObtained: Number(cell.marksObtained) })),
+          score.componentScores.map((cell) => ({ componentId: cell.componentId, marksObtained: Number(cell.marksObtained), scopeKey: cell.scopeKey })),
+          reportAreas(strands.map((strand) => ({ ...strand, contributionPercent: Number(strand.contributionPercent) })), score.componentScores),
         ),
       })),
       remarks,

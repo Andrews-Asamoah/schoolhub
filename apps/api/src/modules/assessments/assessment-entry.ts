@@ -97,7 +97,41 @@ export interface MarkCell {
   componentId: string;
   occurrenceIndex: number;
   marks: number;
+  /** The teaching area the mark was entered for. Absent for a mark on a subject without areas. */
+  scopeKey?: string;
 }
+
+/** A teaching area as marks are totalled: its id and its share of the subject's result. */
+export interface ResultArea {
+  id: string;
+  weight: number;
+}
+
+/** A component with no teaching area of its own applies to every area; a pinned one only to its own. */
+export const appliesToArea = (component: { subjectStrandId?: string | null }, areaId: string): boolean =>
+  !component.subjectStrandId || component.subjectStrandId === areaId;
+
+/**
+ * The areas a result is split over: the subject's own, when the caller knows them, otherwise
+ * the areas that components are pinned to (assessments saved before components could apply to
+ * every area). No areas means the subject is marked as a whole.
+ */
+export function resolveAreas(
+  components: readonly { subjectStrandId?: string | null; subjectStrandWeight?: number | null }[],
+  areas?: readonly ResultArea[],
+): ResultArea[] {
+  if (areas?.length) return [...areas];
+  const pinned = new Map<string, ResultArea>();
+  for (const component of components) {
+    if (component.subjectStrandId && !pinned.has(component.subjectStrandId)) {
+      pinned.set(component.subjectStrandId, { id: component.subjectStrandId, weight: component.subjectStrandWeight ?? 0 });
+    }
+  }
+  return [...pinned.values()];
+}
+
+/** A mark counts towards an area when it was entered for it, or carries no area at all. */
+export const markInArea = (cell: { scopeKey?: string }, areaId: string): boolean => cell.scopeKey == null || cell.scopeKey === areaId;
 
 export interface GradeBand {
   grade: string;
@@ -135,6 +169,7 @@ export function computeStudentResult(
   cells: MarkCell[],
   bands: GradeBand[],
   method: GradingMethod = "SCORE_BANDS",
+  areas?: readonly ResultArea[],
 ): StudentResult {
   let totalScore = 0;
   let totalWeight = 0;
@@ -146,42 +181,38 @@ export function computeStudentResult(
     else cellsByComponent.set(cell.componentId, [cell]);
   }
 
-  const areas = new Map<string, { weight: number; components: EntryComponent[] }>();
-  for (const component of components) {
-    if (!component.subjectStrandId) continue;
-    const area = areas.get(component.subjectStrandId) ?? { weight: component.subjectStrandWeight ?? 0, components: [] };
-    area.components.push(component);
-    areas.set(component.subjectStrandId, area);
-  }
-  const areaMode = areas.size > 0;
-  const scoredAreas = new Set<string>();
+  /** Marks for one component, optionally only those entered for one area. */
+  const marksFor = (component: EntryComponent, areaId?: string) =>
+    (cellsByComponent.get(component.id) ?? []).filter((cell) => areaId === undefined || markInArea(cell, areaId));
 
-  for (const component of components) {
-    if (areaMode && component.subjectStrandId) {
-      if (scoredAreas.has(component.subjectStrandId)) continue;
-      scoredAreas.add(component.subjectStrandId);
-      const area = areas.get(component.subjectStrandId)!;
-      const areaWeight = area.components.reduce((sum, item) => sum + item.weight, 0);
+  const resultAreas = resolveAreas(components, areas);
+  if (resultAreas.length > 0) {
+    // Each area is marked out of its own components, then counts for its share of the subject.
+    for (const area of resultAreas) {
+      const own = components.filter((component) => appliesToArea(component, area.id));
+      const areaWeight = own.reduce((sum, component) => sum + component.weight, 0);
       totalWeight += area.weight;
-      for (const item of area.components) {
-        const own = cellsByComponent.get(item.id) ?? [];
-        if (own.length === 0) {
-          if (item.isRequired) complete = false;
+      for (const component of own) {
+        const marks = marksFor(component, area.id);
+        if (marks.length === 0) {
+          if (component.isRequired) complete = false;
           continue;
         }
-        const average = own.reduce((sum, cell) => sum + cell.marks / item.maxMarks, 0) / own.length;
-        if (areaWeight > 0) totalScore += average * (item.weight / areaWeight) * area.weight;
+        const average = marks.reduce((sum, cell) => sum + cell.marks / component.maxMarks, 0) / marks.length;
+        if (areaWeight > 0) totalScore += average * (component.weight / areaWeight) * area.weight;
       }
-      continue;
     }
-    totalWeight += component.weight;
-    const own = cellsByComponent.get(component.id) ?? [];
-    if (own.length === 0) {
-      if (component.isRequired) complete = false;
-      continue;
+  } else {
+    for (const component of components) {
+      totalWeight += component.weight;
+      const marks = marksFor(component);
+      if (marks.length === 0) {
+        if (component.isRequired) complete = false;
+        continue;
+      }
+      const average = marks.reduce((sum, cell) => sum + cell.marks / component.maxMarks, 0) / marks.length;
+      totalScore += average * component.weight;
     }
-    const average = own.reduce((sum, cell) => sum + cell.marks / component.maxMarks, 0) / own.length;
-    totalScore += average * component.weight;
   }
 
   const percentage = totalWeight > 0 ? round2((totalScore / totalWeight) * 100) : 0;

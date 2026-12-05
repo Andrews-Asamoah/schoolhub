@@ -5,7 +5,7 @@ import { formatPersonName, type CreateReportSetInput } from "@schoolhub/shared";
 import { coveredClasses, REPORTABLE_SCORE_STATUSES } from "./assessment-entry.js";
 import { carriedRecommendations, snapshotHash } from "./report-version.js";
 import { ReportAssetsService } from "./report-assets.service.js";
-import { buildSubjectRow, buildSummary, overallPositions, summariseAttendance } from "./report-card-data.js";
+import { buildSubjectRow, buildSummary, overallPositions, reportAreas, summariseAttendance } from "./report-card-data.js";
 
 const APPROVAL_FIELDS = { teacherActorId: true, teacherName: true, teacherRemark: true, teacherSignature: true, headActorId: true, headName: true, headRemark: true, headSignature: true } as const;
 type ApprovalVersion = { setId: string; teacherActorId: string | null; headActorId: string | null; teacherName: string | null; teacherRemark: string | null; teacherSignature: string | null; headName: string | null; headRemark: string | null; headSignature: string | null };
@@ -214,7 +214,7 @@ export class ReportPublicationService {
           enrollments: { where: { academicYearId: set.academicYearId, termId: set.termId, status: { in: ["ACTIVE", "COMPLETED"] }, classId: { in: classIds } }, select: { class: { select: { id: true, name: true, level: true } } }, take: 1 },
           // A batch reports its one assessment. Batches made before reports were assessment-based
           // fall back to the signed-off termly scores of the term.
-          assessmentScores: { where: { termId: set.termId, status: { in: [...REPORTABLE_SCORE_STATUSES] }, ...(set.assessmentTemplateId ? { templateId: set.assessmentTemplateId } : { template: { category: "TERMLY" } }) }, include: { subject: { select: { id: true, name: true, code: true } }, template: { select: { components: { select: { id: true, componentType: true, maxMarks: true, weight: true, subjectStrandId: true, subjectStrand: { select: { name: true, contributionPercent: true } } } }, gradingSystem: { select: { name: true, method: true, gradeScales: { orderBy: { displayOrder: "asc" }, select: { grade: true, description: true, minScore: true, maxScore: true } } } } } }, componentScores: { include: { component: { select: { id: true, name: true, weight: true, maxMarks: true } } }, orderBy: { createdAt: "asc" } } } },
+          assessmentScores: { where: { termId: set.termId, status: { in: [...REPORTABLE_SCORE_STATUSES] }, ...(set.assessmentTemplateId ? { templateId: set.assessmentTemplateId } : { template: { category: "TERMLY" } }) }, include: { subject: { select: { id: true, name: true, code: true, strands: { select: { id: true, name: true, isActive: true, contributionPercent: true } } } }, template: { select: { components: { select: { id: true, componentType: true, maxMarks: true, weight: true, subjectStrandId: true, subjectStrand: { select: { name: true, contributionPercent: true } } } }, gradingSystem: { select: { name: true, method: true, gradeScales: { orderBy: { displayOrder: "asc" }, select: { grade: true, description: true, minScore: true, maxScore: true } } } } } }, componentScores: { include: { component: { select: { id: true, name: true, weight: true, maxMarks: true } } }, orderBy: { createdAt: "asc" } } } },
           remarks: { where: { termId: set.termId }, include: { teacher: { include: { profile: true } } } },
         },
       });
@@ -236,12 +236,13 @@ export class ReportPublicationService {
       const subjectsByStudent = new Map(reportableStudents.map((student) => [
         student.id,
         student.assessmentScores.map((score) => buildSubjectRow({
-          subject: score.subject, totalScore: Number(score.totalScore), percentage: Number(score.percentage), grade: score.grade, position: score.position, remarks: score.remarks,
+          subject: { id: score.subject.id, name: score.subject.name, code: score.subject.code },
+          areas: reportAreas(score.subject.strands.map((strand) => ({ ...strand, contributionPercent: Number(strand.contributionPercent) })), score.componentScores), totalScore: Number(score.totalScore), percentage: Number(score.percentage), grade: score.grade, position: score.position, remarks: score.remarks,
           template: {
             components: score.template.components.map((c) => ({ id: c.id, componentType: c.componentType, maxMarks: Number(c.maxMarks), weight: Number(c.weight), subjectStrandId: c.subjectStrandId, subjectStrandName: c.subjectStrand?.name ?? null, subjectStrandWeight: c.subjectStrand ? Number(c.subjectStrand.contributionPercent) : null })),
             gradeScales: score.template.gradingSystem.gradeScales,
           },
-          cells: score.componentScores.map((c) => ({ componentId: c.componentId, componentName: c.component.name, weight: Number(c.component.weight), marksObtained: Number(c.marksObtained), maxMarks: Number(c.maxMarks), percentage: Number(c.percentage) })),
+          cells: score.componentScores.map((c) => ({ componentId: c.componentId, componentName: c.component.name, weight: Number(c.component.weight), marksObtained: Number(c.marksObtained), maxMarks: Number(c.maxMarks), percentage: Number(c.percentage), scopeKey: c.scopeKey })),
         })),
       ]));
       const positions = overallPositions(reportableStudents.flatMap((student) => {

@@ -220,6 +220,9 @@ model ComponentScore {
   assessmentScoreId String
   componentId       String
   occurrenceIndex   Int      @default(0)
+  /// The teaching area this mark was entered for, or ALL for a subject without areas. A component with
+  /// no area of its own applies to every area, so the same component holds one mark per area.
+  scopeKey          String   @default("ALL")
   marksObtained     Decimal  @db.Decimal(6, 2)
   maxMarks          Decimal  @db.Decimal(6, 2)
   percentage        Decimal  @db.Decimal(5, 2)
@@ -234,7 +237,7 @@ model ComponentScore {
   component       AssessmentComponent @relation(fields: [componentId], references: [id])
   recordedBy      user?               @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
-  @@unique([assessmentScoreId, componentId, occurrenceIndex])
+  @@unique([assessmentScoreId, componentId, occurrenceIndex, scopeKey], map: "component_scores_cell_scope_key")
   @@index([assessmentScoreId])
   @@index([componentId])
   @@index([recordedById])

@@ -21,9 +21,10 @@ import {
   type EntryComponent,
   rankedGrades,
   type RankBand,
+  type ResultArea,
 } from "./assessment-entry.js";
 import { applyMarkChanges } from "./assessment-marks-writer.js";
-import { assertAreaScope, scopeKeyOf, scopeTemplate, scopedComponents as scopeComponents, subjectFullySigned } from "./assessment-scope.js";
+import { assertAreaScope, scopeKeyOf, scopeTemplate, scopedComponents as scopeComponents, signOffAreaIds, subjectFullySigned } from "./assessment-scope.js";
 import {
   LOCK_MESSAGES,
   classStats,
@@ -62,7 +63,7 @@ export class AssessmentEntryService {
     }
     const templates = ctx.templates;
     const selected = templates.find((template) => template.id === query.templateId) ?? templates[0] ?? null;
-    const areaOptions = ctx.areas.filter((area) => !selected || selected.components.some((component) => component.subjectStrandId === area.id));
+    const areaOptions = ctx.areas.filter((area) => !selected || scopeComponents(selected.components, area.id).length > 0);
 
     const base = {
       class: ctx.klass,
@@ -85,7 +86,7 @@ export class AssessmentEntryService {
         canEdit: false,
         area: query.subjectStrandId ? areaOptions.find((area) => area.id === query.subjectStrandId) ?? null : null,
         readOnlyReason: ctx.subject.strands.length
-          ? "No assessment configured for this subject’s teaching areas yet. Set up one assessment with components assigned to every teaching area."
+          ? "No assessment applies to this subject’s teaching areas yet. Ask an administrator to set one up."
           : "No assessment applies to this class and subject yet. Ask an administrator to set one up.",
       };
     }
@@ -98,7 +99,7 @@ export class AssessmentEntryService {
         where: sheetWhere,
         select: {
           studentId: true,
-          componentScores: { select: { componentId: true, occurrenceIndex: true, marksObtained: true } },
+          componentScores: { select: { componentId: true, occurrenceIndex: true, scopeKey: true, marksObtained: true } },
         },
       }),
       this.prisma.client.assessmentMarkCorrection.findFirst({
@@ -109,23 +110,25 @@ export class AssessmentEntryService {
     const byStudent = new Map(scores.map((row) => [row.studentId, row]));
     const submission = selected.submissions.find((item) => item.scopeKey === scopeKey) ?? null;
     const scopedComponents = scopeComponents(selected.components, query.subjectStrandId);
-    const scopedIds = new Set(scopedComponents.map((component) => component.id));
+    // One sheet's own result is marked out of its area alone; the subject's grade combines every area.
+    const sheetAreas = query.subjectStrandId ? selected.areas.filter((area) => area.id === query.subjectStrandId) : undefined;
     const excused = new Set(submission?.excusedStudentIds ?? []);
 
     const students = roster.map((student) => {
       const allCells = (byStudent.get(student.id)?.componentScores ?? []).map((cell) => ({
         componentId: cell.componentId,
         occurrenceIndex: cell.occurrenceIndex,
+        scopeKey: cell.scopeKey,
         marks: Number(cell.marksObtained),
       }));
-      const cells = allCells.filter((cell) => scopedIds.has(cell.componentId));
-      const result = computeStudentResult(scopedComponents, cells, selected.bands, selected.method);
-      const aggregate = computeStudentResult(selected.components, allCells, selected.bands, selected.method);
+      const cells = allCells.filter((cell) => cell.scopeKey === scopeKey);
+      const result = computeStudentResult(scopedComponents, cells, selected.bands, selected.method, sheetAreas);
+      const aggregate = computeStudentResult(selected.components, allCells, selected.bands, selected.method, selected.areas);
       return {
         studentId: student.id,
         admissionNumber: student.admissionNumber,
         name: student.name,
-        marks: cells,
+        marks: cells.map(({ componentId, occurrenceIndex, marks }) => ({ componentId, occurrenceIndex, marks })),
         totalScore: result.totalScore,
         percentage: result.percentage,
         aggregatePercentage: aggregate.percentage,
@@ -269,6 +272,7 @@ export class AssessmentEntryService {
           classId: ctx.klass.id,
           subjectId: ctx.subject.id,
           template,
+          scopeKey: sheet.scopeKey,
           roster: roster.map((student) => student.id),
           changes: input.entries,
           allowLockedScores: isSchoolManager(role),
@@ -301,15 +305,17 @@ export class AssessmentEntryService {
     const rosterIds = roster.map((student) => student.id);
     const scores = await this.prisma.client.assessmentScore.findMany({
       where: { subjectId: ctx.subject.id, termId: ctx.term.id, templateId: template.id, studentId: { in: rosterIds } },
-      select: { studentId: true, componentScores: { select: { componentId: true, occurrenceIndex: true, marksObtained: true } } },
+      select: { studentId: true, componentScores: { where: { scopeKey }, select: { componentId: true, occurrenceIndex: true, scopeKey: true, marksObtained: true } } },
     });
+    const sheetAreas = input.subjectStrandId ? template.areas.filter((area) => area.id === input.subjectStrandId) : undefined;
     const progress = new Map(
       scores.map((row) => {
         const result = computeStudentResult(
           scopedComponents,
-          row.componentScores.map((cell) => ({ componentId: cell.componentId, occurrenceIndex: cell.occurrenceIndex, marks: Number(cell.marksObtained) })),
+          row.componentScores.map((cell) => ({ componentId: cell.componentId, occurrenceIndex: cell.occurrenceIndex, scopeKey: cell.scopeKey, marks: Number(cell.marksObtained) })),
           template.bands,
           template.method,
+          sheetAreas,
         );
         return [row.studentId, { complete: result.complete, hasMarks: row.componentScores.length > 0 }] as const;
       }),
@@ -340,7 +346,7 @@ export class AssessmentEntryService {
         });
         // Decide inside the transaction, after our own sign-off is written, so two teachers
         // signing off the last two areas at the same moment cannot both see the other as missing.
-        const areaIds = [...new Set(template.components.flatMap((component) => (component.subjectStrandId ? [component.subjectStrandId] : [])))];
+        const areaIds = signOffAreaIds(template);
         const signed = areaIds.length
           ? await tx.assessmentEntrySubmission.findMany({
               where: { schoolId, templateId: template.id, classId: ctx.klass.id, subjectId: ctx.subject.id, termId: ctx.term.id, scopeKey: { in: areaIds } },
@@ -415,6 +421,8 @@ export class AssessmentEntryService {
     ]);
     if (!klass) throw new NotFoundException("Class not found.");
     if (!subject) throw new NotFoundException("Subject not found.");
+    // Every active area, whoever the caller is: a subject's result combines all of them.
+    const resultAreas: ResultArea[] = subject.strands.map((strand) => ({ id: strand.id, weight: Number(strand.contributionPercent) }));
     if (!link) throw new BadRequestException(`${klass.name} does not take ${subject.name}.`);
 
     const [rows, extensionRows, submissionRows, boundaryRows] = await Promise.all([
@@ -479,6 +487,7 @@ export class AssessmentEntryService {
         category: row.category,
         isLocked: row.isLocked,
         deadline: row.deadline,
+        areas: resultAreas,
         extensions: extensionRows.filter((item) => item.templateId === row.id).map((item) => ({ teacherId: item.teacherId, deadline: item.deadline })),
         submissions: submissionByTemplate.get(row.id) ?? [],
         method: row.gradingSystem.method,
@@ -512,13 +521,7 @@ export class AssessmentEntryService {
     const areas = subject.strands
       .filter((strand) => role !== "teacher" || assignedAreas.has(strand.id))
       .map((strand) => ({ id: strand.id, name: strand.name, code: strand.code, contributionPercent: Number(strand.contributionPercent) }));
-    const scopedTemplates = subject.strands.length
-      ? templates.filter((template) => {
-          const configured = new Set(template.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
-          return template.components.length > 0 && template.components.every((component) => component.subjectStrandId && subject.strands.some((strand) => strand.id === component.subjectStrandId)) && subject.strands.every((strand) => configured.has(strand.id));
-        })
-      : templates;
-    return { term, klass, subject, assignments, areas, templates: scopedTemplates };
+    return { term, klass, subject, assignments, areas, templates };
   }
 
   async loadRoster(classId: string, termId: string) {

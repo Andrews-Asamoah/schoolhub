@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ordinalParts } from "@schoolhub/shared";
-import { gradeRemark, overallPositions, splitScore, summariseAttendance, type ReportComponent } from "./report-card-data.js";
+import { gradeRemark, learningAreaBreakdown, overallPositions, reportAreas, splitScore, summariseAttendance, type ReportComponent } from "./report-card-data.js";
 
 const components: ReportComponent[] = [
   { id: "test", componentType: "CLASS_TEST", maxMarks: 20, weight: 20 },
@@ -77,5 +77,35 @@ describe("ordinalParts", () => {
   it("handles st, nd, rd, th and the teens", () => {
     const text = (n: number) => { const { suffix } = ordinalParts(n); return `${n}${suffix}`; };
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(text)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
+  });
+});
+
+describe("reports for a subject with teaching areas", () => {
+  // Components name no area: they apply to every area of the subject.
+  const shared: ReportComponent[] = [
+    { id: "test", componentType: "CLASS_TEST", maxMarks: 30, weight: 30 },
+    { id: "exam", componentType: "FINAL_EXAM", maxMarks: 100, weight: 70 },
+  ];
+  const areas = [{ id: "a", name: "Computing", weight: 50 }, { id: "b", name: "Digital literacy", weight: 50 }];
+  const cells = [
+    { componentId: "test", marksObtained: 30, scopeKey: "a" }, { componentId: "exam", marksObtained: 50, scopeKey: "a" },
+    { componentId: "test", marksObtained: 15, scopeKey: "b" }, { componentId: "exam", marksObtained: 100, scopeKey: "b" },
+  ];
+
+  it("scores each area from its own marks", () => {
+    expect(learningAreaBreakdown(shared, cells, areas).map((area) => [area.name, area.score, area.contribution])).toEqual([
+      ["Computing", 65, 32.5], ["Digital literacy", 85, 42.5],
+    ]);
+  });
+  it("splits the class score and exam across the areas by their shares", () => {
+    expect(splitScore(shared, cells, areas)).toMatchObject({ classScore: 22.5, classWeight: 30, examScore: 52.5, examWeight: 70, totalScore: 75 });
+  });
+  it("keeps only active areas, and any switched off that already hold marks", () => {
+    const strands = [
+      { id: "a", name: "A", isActive: true, contributionPercent: 50 },
+      { id: "b", name: "B", isActive: false, contributionPercent: 25 },
+      { id: "c", name: "C", isActive: false, contributionPercent: 25 },
+    ];
+    expect(reportAreas(strands, [{ scopeKey: "c" }]).map((area) => area.id)).toEqual(["a", "c"]);
   });
 });

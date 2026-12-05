@@ -2005,6 +2005,30 @@ export type AssessmentCategoryValue = (typeof ASSESSMENT_CATEGORIES)[number];
 /** The one component a standard mock exam is recorded against: a single total out of 100. */
 export const MOCK_COMPONENT_DEFAULT = { name: "Mock exam", componentType: "MOCK_EXAM", maxMarks: 100, weight: 100, isRequired: true, isRepeatable: false, expectedCount: 1 } as const;
 
+/**
+ * Checks what each teaching area would be marked out of. A component with no area applies to every
+ * area, so an area's components are the shared ones plus any pinned to it. Each area must add up to
+ * 100%, and the class-score / exam split must match across areas so subject totals stay comparable.
+ * Returns the problem, or null.
+ */
+export function areaWeightProblem(
+  components: readonly { weight: number; componentType: string; subjectStrandId?: string | null }[],
+  areaIds: readonly string[],
+): string | null {
+  let classShare: number | null = null;
+  for (const areaId of areaIds) {
+    const own = components.filter((component) => !component.subjectStrandId || component.subjectStrandId === areaId);
+    const total = own.reduce((sum, component) => sum + component.weight, 0);
+    if (Math.abs(total - 100) > 0.01) {
+      return `Components in each teaching area must add up to 100%. An area adds up to ${Math.round(total * 100) / 100}%.`;
+    }
+    const classWeight = own.filter((component) => component.componentType !== "FINAL_EXAM").reduce((sum, component) => sum + component.weight, 0);
+    if (classShare == null) classShare = classWeight;
+    else if (Math.abs(classWeight - classShare) > 0.01) return "Keep the class-score and exam split consistent across teaching areas.";
+  }
+  return null;
+}
+
 export const saveAssessmentTemplateSchema = z
   .object({
     name: z.string().trim().min(2, "Give the assessment a name").max(120),
@@ -2029,26 +2053,11 @@ export const saveAssessmentTemplateSchema = z
     components: z.array(assessmentComponentInputSchema).min(1, "Add at least one component").max(12),
   })
   .superRefine((value, ctx) => {
-    const areaIds = new Set(value.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
-    if (areaIds.size) {
-      if (value.components.some((component) => !component.subjectStrandId)) {
-        ctx.addIssue({ code: "custom", path: ["components"], message: "Assign every component to a teaching area when a subject has teaching areas." });
-      }
-      let classWeightForFirstArea: number | null = null;
-      for (const areaId of areaIds) {
-        const area = value.components.filter((component) => component.subjectStrandId === areaId);
-        const total = area.reduce((sum, component) => sum + component.weight, 0);
-        if (Math.abs(total - 100) > 0.01) {
-          ctx.addIssue({ code: "custom", path: ["components"], message: `Components in each teaching area must add up to 100%. An area adds up to ${Math.round(total * 100) / 100}%.` });
-        }
-        const classWeight = area.filter((component) => component.componentType !== "FINAL_EXAM").reduce((sum, component) => sum + component.weight, 0);
-        if (classWeightForFirstArea == null) classWeightForFirstArea = classWeight;
-        else if (Math.abs(classWeight - classWeightForFirstArea) > 0.01) {
-          ctx.addIssue({ code: "custom", path: ["components"], message: "Keep the class-score and exam split consistent across teaching areas." });
-          break;
-        }
-      }
-    } else {
+    // A component with no teaching area applies to every area, so most assessments never name one.
+    const pinnedAreaIds = [...new Set(value.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []))];
+    const problem = pinnedAreaIds.length ? areaWeightProblem(value.components, pinnedAreaIds) : null;
+    if (problem) ctx.addIssue({ code: "custom", path: ["components"], message: problem });
+    if (!pinnedAreaIds.length) {
       const total = value.components.reduce((sum, component) => sum + component.weight, 0);
       if (Math.abs(total - 100) > 0.01) {
         ctx.addIssue({ code: "custom", path: ["components"], message: `Component weights must add up to 100%. They add up to ${Math.round(total * 100) / 100}%.` });

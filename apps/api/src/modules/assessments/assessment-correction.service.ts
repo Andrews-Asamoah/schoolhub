@@ -77,7 +77,7 @@ export class AssessmentCorrectionService {
     }
 
     const stored = await db.componentScore.findMany({
-      where: { assessmentScore: { templateId: template.id, subjectId: ctx.subject.id, termId: ctx.term.id, studentId: { in: [...new Set(input.items.map((item) => item.studentId))] } } },
+      where: { scopeKey, assessmentScore: { templateId: template.id, subjectId: ctx.subject.id, termId: ctx.term.id, studentId: { in: [...new Set(input.items.map((item) => item.studentId))] } } },
       select: { componentId: true, occurrenceIndex: true, marksObtained: true, assessmentScore: { select: { studentId: true } } },
     });
     const current = new Map(stored.map((cell) => [cellId(cell.assessmentScore.studentId, cell.componentId, cell.occurrenceIndex), Number(cell.marksObtained)]));
@@ -181,7 +181,7 @@ export class AssessmentCorrectionService {
     if (rows.length === 0) return [];
 
     const uniq = <T>(values: T[]) => [...new Set(values)];
-    const [students, components, classes, subjects, people] = await Promise.all([
+    const [students, components, classes, subjects, people, areaRows] = await Promise.all([
       db.student.findMany({
         where: { schoolId, id: { in: uniq(rows.flatMap((row) => row.items.map((item) => item.studentId))) } },
         select: { id: true, admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true } } },
@@ -196,7 +196,12 @@ export class AssessmentCorrectionService {
         where: { userId: { in: uniq(rows.flatMap((row) => [row.requestedById, row.reviewedById].filter((id): id is string => !!id))) } },
         select: { userId: true, firstName: true, lastName: true },
       }),
+      db.subjectStrand.findMany({
+        where: { id: { in: uniq(rows.flatMap((row) => (row.subjectStrandId ? [row.subjectStrandId] : []))) } },
+        select: { id: true, name: true, code: true },
+      }),
     ]);
+    const areaById = new Map(areaRows.map((row) => [row.id, row]));
     const studentById = new Map(students.map((row) => [row.id, row]));
     const componentById = new Map(components.map((row) => [row.id, row]));
     const className = new Map(classes.map((row) => [row.id, row.name]));
@@ -217,7 +222,7 @@ export class AssessmentCorrectionService {
       className: className.get(row.classId) ?? "Class",
       subjectName: subjectName.get(row.subjectId) ?? "Subject",
       subjectAreas: [...new Set(row.items.flatMap((item) => {
-        const area = componentById.get(item.componentId)?.subjectStrand;
+        const area = (row.subjectStrandId ? areaById.get(row.subjectStrandId) : null) ?? componentById.get(item.componentId)?.subjectStrand;
         return area ? [area.code ?? area.name] : [];
       }))],
       items: row.items.map((item) => {
@@ -265,6 +270,7 @@ export class AssessmentCorrectionService {
         classId: ctx.klass.id,
         subjectId: ctx.subject.id,
         template,
+        scopeKey: correction.scopeKey,
         roster: roster.map((student) => student.id),
         changes: correction.items.map((item) => ({
           studentId: item.studentId,

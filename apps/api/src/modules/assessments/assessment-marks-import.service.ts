@@ -166,7 +166,7 @@ export class AssessmentMarksImportService {
       },
       select: {
         studentId: true,
-        componentScores: { select: { componentId: true, occurrenceIndex: true, marksObtained: true } },
+        componentScores: { where: { scopeKey: scoped.scopeKey }, select: { componentId: true, occurrenceIndex: true, marksObtained: true } },
       },
     });
     const current = new Map<string, number>();

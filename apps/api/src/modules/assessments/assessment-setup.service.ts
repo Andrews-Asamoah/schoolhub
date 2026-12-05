@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
+  areaWeightProblem,
   lockedStructureProblem,
   type SaveAssessmentTemplateInput,
   type SaveGradingSystemInput,
@@ -155,12 +156,8 @@ export class AssessmentSetupService {
             pairs,
             new Map(classList.map((klass) => [klass.id, klass])),
             new Map(subjects.map((subject) => [subject.id, subject])),
-            templates.filter((row) => row.category === "TERMLY").map((row) => ({ ...scopeOf(row), id: row.id })),
+            templates.filter((row) => row.category === "TERMLY").map(scopeOf),
             term.termNumber,
-            {
-              strandsBySubject: new Map(subjects.filter((subject) => subject.strands.length).map((subject) => [subject.id, subject.strands.map((strand) => strand.id)])),
-              strandsByTemplate: new Map(templates.map((row) => [row.id, new Set(row.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []))])),
-            },
           ).slice(0, 200)
         : [],
     };
@@ -528,20 +525,13 @@ export class AssessmentSetupService {
       throw new BadRequestException("Teaching-area components must belong to a subject-specific assessment.");
     }
     if (input.subjectCode && subject !== true) {
-      const strandIds = new Set(subject.strands.map((strand) => strand.id));
-      for (const component of input.components) {
-        if (strandIds.size > 0 && !component.subjectStrandId) {
-          throw new BadRequestException("Every component for a subject with teaching areas must be assigned to one of those areas.");
-        }
-        if (component.subjectStrandId && !strandIds.has(component.subjectStrandId)) {
-          throw new BadRequestException("Choose a teaching area belonging to the selected subject.");
-        }
+      const strandIds = subject.strands.map((strand) => strand.id);
+      // A component with no teaching area applies to every area; one with an area must be this subject's own.
+      if (input.components.some((component) => component.subjectStrandId && !strandIds.includes(component.subjectStrandId))) {
+        throw new BadRequestException("Choose a teaching area belonging to the selected subject.");
       }
-      if (strandIds.size > 0) {
-        const configured = new Set(input.components.flatMap((component) => component.subjectStrandId ? [component.subjectStrandId] : []));
-        const missing = [...strandIds].filter((strandId) => !configured.has(strandId));
-        if (missing.length) throw new BadRequestException("Add at least one assessment component for every active teaching area.");
-      }
+      const problem = areaWeightProblem(input.components, strandIds);
+      if (problem) throw new BadRequestException(problem);
     }
     if (sameName) {
       throw new ConflictException(

@@ -30,7 +30,7 @@ function fixture(signedElsewhere: string[]) {
       klass: { id: "class" }, subject: { id: "subject" }, term: { id: "term" }, assignments: { teacherId: null },
       areas: [{ id: "area-a" }, { id: "area-b" }],
       // The context was read before the other teacher signed off, so it still shows no sign-offs.
-      templates: [{ id: "tpl", isLocked: false, deadline: null, extensions: [], submissions: [], method: "SCORE_BANDS", bands: [], components: [component("a", "area-a"), component("b", "area-b")] }],
+      templates: [{ id: "tpl", areas: [{ id: "area-a", weight: 50 }, { id: "area-b", weight: 50 }], isLocked: false, deadline: null, extensions: [], submissions: [], method: "SCORE_BANDS", bands: [], components: [component("a", "area-a"), component("b", "area-b")] }],
     }),
     loadRoster: async () => [{ id: "s1" }],
     getSheet: async () => ({}),

@@ -5,7 +5,7 @@ import type {
   SendEntryRemindersInput,
 } from "@schoolhub/shared";
 import { PrismaService } from "../../prisma/prisma.service.js";
-import { templateSpecificity } from "./assessment-entry.js";
+import { appliesToArea, templateSpecificity } from "./assessment-entry.js";
 import { deadlineFromDate } from "./assessment-setup.js";
 import {
   completion,
@@ -78,7 +78,7 @@ export class AssessmentTrackingService {
       select: {
         id: true, classId: true, subjectId: true, teacherId: true,
         class: { select: { id: true, name: true, level: true, departmentId: true } },
-        subject: { select: { id: true, name: true, code: true, strands: { where: { isActive: true }, select: { id: true, name: true, teacherId: true } } } },
+        subject: { select: { id: true, name: true, code: true, strands: { where: { isActive: true }, select: { id: true, name: true, code: true, teacherId: true } } } },
         strandAssignments: { select: { subjectStrandId: true, teacherId: true } },
       },
     });
@@ -110,7 +110,7 @@ export class AssessmentTrackingService {
       }),
       db.assessmentScore.findMany({
         where: { termId: term.id, templateId: selected.id, subjectId: { in: subjectIds } },
-        select: { studentId: true, subjectId: true, componentScores: { select: { componentId: true } } },
+        select: { studentId: true, subjectId: true, componentScores: { select: { componentId: true, scopeKey: true } } },
       }),
       db.assessmentEntrySubmission.findMany({ where: { schoolId, templateId: selected.id, termId: term.id } }),
       db.assessmentExtension.findMany({ where: { templateId: selected.id }, select: { classId: true, teacherId: true, deadline: true } }),
@@ -132,49 +132,40 @@ export class AssessmentTrackingService {
       if (rows) rows.push(extension);
       else extensionsByClass.set(extension.classId, [extension]);
     }
-    const componentsByArea = new Map<string, { id: string; isRequired: boolean }[]>();
-    const areaNames = new Map<string, string>();
-    const areaCodes = new Map<string, string | null>();
-    const componentArea = new Map<string, string>();
-    for (const component of selected.components) {
-      const areaId = component.subjectStrandId;
-      if (!areaId) continue;
-      componentsByArea.set(areaId, [...(componentsByArea.get(areaId) ?? []), { id: component.id, isRequired: component.isRequired }]);
-      componentArea.set(component.id, areaId);
-      areaNames.set(areaId, component.subjectStrand?.name ?? "Teaching area");
-      areaCodes.set(areaId, component.subjectStrand?.code ?? null);
+    // The areas of each subject that this assessment has components for. A component with no area of
+    // its own applies to every area, so these come from the subject, not from the template.
+    const areasBySubject = new Map<string, { id: string; name: string; code: string | null }[]>();
+    for (const link of applicable) {
+      if (areasBySubject.has(link.subjectId)) continue;
+      areasBySubject.set(
+        link.subjectId,
+        link.subject.strands.filter((strand) => selected.components.some((component) => appliesToArea(component, strand.id))),
+      );
     }
-    const progressBySubject = new Map<string, Map<string, { complete: boolean; hasMarks: boolean }>>();
-    const progressBySubjectArea = new Map<string, Map<string, { complete: boolean; hasMarks: boolean }>>();
+    /** How far each pupil has got on one sheet, keyed by subject and area (or the whole subject). */
+    const progressBySheet = new Map<string, Map<string, { complete: boolean; hasMarks: boolean }>>();
+    const record = (key: string, studentId: string, progress: { complete: boolean; hasMarks: boolean }) => {
+      const byStudent = progressBySheet.get(key) ?? new Map();
+      byStudent.set(studentId, progress);
+      progressBySheet.set(key, byStudent);
+    };
     for (const row of scores) {
-      const present = new Set(row.componentScores.map((cell) => cell.componentId));
-      if (!componentsByArea.size) {
-        const bySubject = progressBySubject.get(row.subjectId) ?? new Map();
-        bySubject.set(row.studentId, { complete: hasAllRequired(selected.components, present), hasMarks: present.size > 0 });
-        progressBySubject.set(row.subjectId, bySubject);
+      const subjectAreas = areasBySubject.get(row.subjectId) ?? [];
+      if (subjectAreas.length === 0) {
+        const present = new Set(row.componentScores.map((cell) => cell.componentId));
+        record(`${row.subjectId}|${scopeKeyOf()}`, row.studentId, { complete: hasAllRequired(selected.components, present), hasMarks: present.size > 0 });
         continue;
       }
-      const presentByArea = new Map<string, Set<string>>();
-      for (const componentId of present) {
-        const areaId = componentArea.get(componentId);
-        if (!areaId) continue;
-        const areaPresent = presentByArea.get(areaId) ?? new Set<string>();
-        areaPresent.add(componentId);
-        presentByArea.set(areaId, areaPresent);
-      }
-      for (const [areaId, components] of componentsByArea) {
-        const areaPresent = presentByArea.get(areaId) ?? new Set<string>();
-        const key = `${row.subjectId}|${areaId}`;
-        const byArea = progressBySubjectArea.get(key) ?? new Map();
-        byArea.set(row.studentId, { complete: hasAllRequired(components, areaPresent), hasMarks: areaPresent.size > 0 });
-        progressBySubjectArea.set(key, byArea);
+      for (const area of subjectAreas) {
+        const present = new Set(row.componentScores.filter((cell) => cell.scopeKey === area.id).map((cell) => cell.componentId));
+        const required = selected.components.filter((component) => appliesToArea(component, area.id));
+        record(`${row.subjectId}|${area.id}`, row.studentId, { complete: hasAllRequired(required, present), hasMarks: present.size > 0 });
       }
     }
     const submissionBySheet = new Map(submissions.map((row) => [`${row.classId}|${row.subjectId}|${row.scopeKey}`, row]));
     const pendingBySheet = new Set(pending.map((row) => `${row.classId}|${row.subjectId}|${row.scopeKey}`));
 
     const now = new Date();
-    const areas = [...componentsByArea].map(([id]) => ({ id, name: areaNames.get(id) ?? "Teaching area", code: areaCodes.get(id) ?? null }));
     const sheets = applicable.flatMap((link) => {
       const key = `${link.classId}|${link.subjectId}`;
       const buildSheet = (area?: { id: string; name: string; code: string | null }) => {
@@ -189,9 +180,7 @@ export class AssessmentTrackingService {
         const classExtensions = extensionsByClass.get(link.classId) ?? [];
         const deadlines = (teacherIds.length ? teacherIds : [null]).map((id) => effectiveDeadline(selected.deadline, classExtensions, id));
         const deadline = deadlines.reduce<Date | null>((latest, value) => (value && (!latest || value > latest) ? value : latest), null);
-        const progress = area
-          ? progressBySubjectArea.get(`${link.subjectId}|${area.id}`) ?? new Map()
-          : progressBySubject.get(link.subjectId) ?? new Map();
+        const progress = progressBySheet.get(`${link.subjectId}|${scopeKey}`) ?? new Map();
         const stats = completion(rosterByClass.get(link.classId) ?? [], progress, new Set(submission?.excusedStudentIds ?? []));
         return {
         classId: link.classId,
@@ -210,7 +199,7 @@ export class AssessmentTrackingService {
         hasPendingCorrection: pendingBySheet.has(scopedKey),
       };
       };
-      const linkAreas = areas.filter((area) => link.subject.strands.some((strand) => strand.id === area.id));
+      const linkAreas = areasBySubject.get(link.subjectId) ?? [];
       return linkAreas.length ? linkAreas.map((area) => buildSheet(area)) : [buildSheet()];
     });
 

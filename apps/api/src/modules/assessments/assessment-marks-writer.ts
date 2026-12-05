@@ -8,7 +8,9 @@ import {
   type GradeBoundaries,
   type GradingMethod,
   type RankBand,
+  type ResultArea,
 } from "./assessment-entry.js";
+import { WHOLE_SUBJECT_SCOPE } from "./assessment-scope.js";
 import { cellId, effectiveChanges, type CellChange } from "./assessment-workflow.js";
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -20,6 +22,8 @@ export interface WriterTemplate {
   method: GradingMethod;
   /** Set mark boundaries for this subject and term, or none to grade by class position. */
   boundaries?: GradeBoundaries | null;
+  /** The subject's teaching areas and their shares; empty or absent when it is marked as a whole. */
+  areas?: readonly ResultArea[];
 }
 
 export interface MarkChange {
@@ -38,6 +42,8 @@ export interface ApplyArgs {
   classId: string;
   subjectId: string;
   template: WriterTemplate;
+  /** The sheet being written: a teaching area's id, or the whole-subject key. Marks are stored under it. */
+  scopeKey?: string;
   /** Every pupil on the class register this term; totals, grades and positions are rebuilt for them. */
   roster: readonly string[];
   changes: readonly MarkChange[];
@@ -60,6 +66,7 @@ const num = (value: Prisma.Decimal | number | null | undefined) => (value == nul
  */
 export async function applyMarkChanges(tx: Prisma.TransactionClient, args: ApplyArgs): Promise<CellChange[]> {
   const { schoolId, template, termId, classId, subjectId } = args;
+  const scopeKey = args.scopeKey ?? WHOLE_SUBJECT_SCOPE;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${schoolId}), hashtext(${classId + ":" + subjectId + ":" + termId}))`;
 
   const componentById = new Map(template.components.map((component) => [component.id, component]));
@@ -70,7 +77,8 @@ export async function applyMarkChanges(tx: Prisma.TransactionClient, args: Apply
       id: true,
       studentId: true,
       isLocked: true,
-      componentScores: { select: { id: true, componentId: true, occurrenceIndex: true, marksObtained: true } },
+      // Only this sheet's marks: another area's mark on the same component is a different cell.
+      componentScores: { where: { scopeKey }, select: { id: true, componentId: true, occurrenceIndex: true, marksObtained: true } },
     },
   });
   const scoreByStudent = new Map(existing.map((row) => [row.studentId, row]));
@@ -150,7 +158,7 @@ export async function applyMarkChanges(tx: Prisma.TransactionClient, args: Apply
     if (row) {
       updates.push(tx.componentScore.update({ where: { id: row.id }, data: values }));
     } else {
-      toCreate.push({ assessmentScoreId: scoreByStudent.get(change.studentId)!.id, componentId: change.componentId, occurrenceIndex: change.occurrenceIndex, ...values });
+      toCreate.push({ assessmentScoreId: scoreByStudent.get(change.studentId)!.id, componentId: change.componentId, occurrenceIndex: change.occurrenceIndex, scopeKey, ...values });
     }
   }
   if (toDelete.length) await tx.componentScore.deleteMany({ where: { id: { in: toDelete } } });
@@ -190,7 +198,7 @@ async function rebuildClassResults(tx: Prisma.TransactionClient, args: ApplyArgs
       grade: true,
       gradePoint: true,
       position: true,
-      componentScores: { select: { componentId: true, occurrenceIndex: true, marksObtained: true } },
+      componentScores: { select: { componentId: true, occurrenceIndex: true, scopeKey: true, marksObtained: true } },
     },
   });
 
@@ -203,9 +211,10 @@ async function rebuildClassResults(tx: Prisma.TransactionClient, args: ApplyArgs
       row.id,
       computeStudentResult(
         template.components,
-        row.componentScores.map((cell) => ({ componentId: cell.componentId, occurrenceIndex: cell.occurrenceIndex, marks: Number(cell.marksObtained) })),
+        row.componentScores.map((cell) => ({ componentId: cell.componentId, occurrenceIndex: cell.occurrenceIndex, scopeKey: cell.scopeKey, marks: Number(cell.marksObtained) })),
         template.bands,
         template.method,
+        template.areas,
       ),
     ]),
   );

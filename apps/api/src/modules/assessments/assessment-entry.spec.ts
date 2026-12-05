@@ -206,3 +206,50 @@ describe("REPORTABLE_SCORE_STATUSES", () => {
     expect(REPORTABLE_SCORE_STATUSES).toEqual(["SUBMITTED", "REVIEWED", "FINAL"]);
   });
 });
+
+describe("computeStudentResult for a subject with teaching areas", () => {
+  // One set of components, shared by every area: a class test worth 30% and an exam worth 70%.
+  const shared: EntryComponent[] = [
+    { id: "test", maxMarks: 30, weight: 30, isRequired: true, isRepeatable: false, expectedCount: 1 },
+    { id: "exam", maxMarks: 100, weight: 70, isRequired: true, isRepeatable: false, expectedCount: 1 },
+  ];
+  const areas = [{ id: "a", weight: 50 }, { id: "b", weight: 50 }];
+  const cell = (componentId: string, scopeKey: string, marks: number) => ({ componentId, occurrenceIndex: 0, scopeKey, marks });
+  const bands: GradeBand[] = [{ grade: "A", minScore: 70, gradePoint: 4 }, { grade: "F", minScore: 0, gradePoint: 0 }];
+  const both = [cell("test", "a", 30), cell("exam", "a", 50), cell("test", "b", 15), cell("exam", "b", 100)];
+
+  it("marks each area out of its own marks, then combines them by their shares", () => {
+    const result = computeStudentResult(shared, both, bands, "SCORE_BANDS", areas);
+    expect(result).toMatchObject({ percentage: 75, complete: true, grade: "A" });
+  });
+  it("scores one area's sheet out of that area alone", () => {
+    const result = computeStudentResult(shared, both.filter((c) => c.scopeKey === "a"), bands, "SCORE_BANDS", [areas[0]!]);
+    expect(result).toMatchObject({ percentage: 65, complete: true });
+  });
+  it("gives no grade until every area has its required marks", () => {
+    const result = computeStudentResult(shared, both.filter((c) => c.scopeKey === "a"), bands, "SCORE_BANDS", areas);
+    expect(result.complete).toBe(false);
+    expect(result.grade).toBeNull();
+  });
+  it("never lets one area's mark stand in for another's on the same component", () => {
+    const onlyA = [cell("test", "a", 30), cell("exam", "a", 100)];
+    expect(computeStudentResult(shared, onlyA, bands, "SCORE_BANDS", areas).complete).toBe(false);
+  });
+  it("adds a component that belongs to one area only to that area", () => {
+    const withPractical = [...shared.map((c) => ({ ...c, weight: c.weight * 0.8 })), { id: "practical", maxMarks: 10, weight: 20, isRequired: true, isRepeatable: false, expectedCount: 1, subjectStrandId: "a" }, { id: "extra", maxMarks: 10, weight: 20, isRequired: true, isRepeatable: false, expectedCount: 1, subjectStrandId: "b" }];
+    const marks = [cell("test", "a", 30), cell("exam", "a", 100), cell("practical", "a", 10), cell("test", "b", 30), cell("exam", "b", 100), cell("extra", "b", 10)];
+    expect(computeStudentResult(withPractical, marks, bands, "SCORE_BANDS", areas)).toMatchObject({ percentage: 100, complete: true });
+  });
+  it("still reads the areas off pinned components when none are supplied", () => {
+    const pinned: EntryComponent[] = [
+      { ...shared[0]!, id: "ta", subjectStrandId: "a", subjectStrandWeight: 50 }, { ...shared[1]!, id: "ea", subjectStrandId: "a", subjectStrandWeight: 50 },
+      { ...shared[0]!, id: "tb", subjectStrandId: "b", subjectStrandWeight: 50 }, { ...shared[1]!, id: "eb", subjectStrandId: "b", subjectStrandWeight: 50 },
+    ];
+    const marks = [{ componentId: "ta", occurrenceIndex: 0, marks: 30 }, { componentId: "ea", occurrenceIndex: 0, marks: 50 }, { componentId: "tb", occurrenceIndex: 0, marks: 15 }, { componentId: "eb", occurrenceIndex: 0, marks: 100 }];
+    expect(computeStudentResult(pinned, marks, bands).percentage).toBe(75);
+  });
+  it("treats a subject with no areas as one whole, ignoring where a mark was entered", () => {
+    const whole = [cell("test", "ALL", 30), cell("exam", "ALL", 100)];
+    expect(computeStudentResult(shared, whole, bands, "SCORE_BANDS", []).percentage).toBe(100);
+  });
+});

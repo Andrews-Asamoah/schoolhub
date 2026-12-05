@@ -1,7 +1,7 @@
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ASSESSMENT_TYPES, ASSESSMENT_TYPE_LABELS, MOCK_COMPONENT_DEFAULT, saveAssessmentTemplateSchema, type AssessmentTypeName } from "@schoolhub/shared";
+import { ASSESSMENT_TYPES, areaWeightProblem, ASSESSMENT_TYPE_LABELS, MOCK_COMPONENT_DEFAULT, saveAssessmentTemplateSchema, type AssessmentTypeName } from "@schoolhub/shared";
 import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, Lock, LoaderCircle, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
@@ -100,8 +100,8 @@ export function AssessmentTemplateDialog({
   const [rows, setRows] = useState<Row[]>(() => {
     if (template) return template.components.map(rowFrom);
     const defaults = isMock ? [MOCK_COMPONENT_DEFAULT] : STANDARD_COMPONENTS;
-    const strands = initialSubject?.strands ?? [];
-    return (strands.length ? defaults.flatMap((component) => strands.map((strand) => ({ ...component, subjectStrandId: strand.id }))) : defaults).map(rowFrom);
+    // Components apply to every teaching area unless one is chosen, so a subject's areas need no extra rows.
+    return defaults.map(rowFrom);
   });
   const [attempted, setAttempted] = useState(false);
   const [creatingScale, setCreatingScale] = useState(false);
@@ -123,13 +123,15 @@ export function AssessmentTemplateDialog({
   const selectedSubject = setup.subjects.find((subject) => subject.code === subjectCode);
   const subjectStrands = selectedSubject?.strands ?? [];
   const totalWeight = Math.round(rows.reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100;
-  const areaWeights = subjectStrands.map((strand) => ({ name: strand.name, total: Math.round(rows.filter((row) => row.subjectStrandId === strand.id).reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100 }));
-  const weightOk = subjectStrands.length
-    ? rows.every((row) => Boolean(row.subjectStrandId)) && areaWeights.every((area) => Math.abs(area.total - 100) <= 0.01)
+  const hasAreaRows = rows.some((row) => row.subjectStrandId);
+  // A row with no teaching area counts towards every area, so each area's total is the shared rows plus its own.
+  const areaWeights = subjectStrands.map((strand) => ({ name: strand.name, total: Math.round(rows.filter((row) => !row.subjectStrandId || row.subjectStrandId === strand.id).reduce((sum, row) => sum + (Number(row.weight) || 0), 0) * 100) / 100 }));
+  const weightOk = subjectStrands.length && hasAreaRows
+    ? areaWeightProblem(rows.map((row) => ({ weight: Number(row.weight) || 0, componentType: row.componentType, subjectStrandId: row.subjectStrandId || null })), subjectStrands.map((strand) => strand.id)) === null
     : Math.abs(totalWeight - 100) <= 0.01;
-  const weightSummary = subjectStrands.length
+  const weightSummary = subjectStrands.length && hasAreaRows
     ? areaWeights.map((area) => `${area.name} ${area.total}%`).join(" · ")
-    : `Weights total ${totalWeight}%`;
+    : `Weights total ${totalWeight}%${subjectStrands.length ? " · applies to every teaching area" : ""}`;
 
   // A standard mock is one total out of 100, so the component editor stays out of the way.
   const showComponents = !isMock || rows.length !== 1;
@@ -408,17 +410,17 @@ export function AssessmentTemplateDialog({
                   {subjectStrands.length > 0 && (
                     <div className="mt-3 max-w-sm">
                       <label className={label}>
-                        Teaching area
+                        Applies to
                         <Select
-                          value={row.subjectStrandId || "__none__"}
-                          onValueChange={(value) => update(row.key, { subjectStrandId: value === "__none__" ? "" : value })}
+                          value={row.subjectStrandId || "__all__"}
+                          onValueChange={(value) => update(row.key, { subjectStrandId: value === "__all__" ? "" : value })}
                           disabled={structureLocked}
                         >
                           <SelectTrigger aria-label={`Teaching area for ${row.name || `component ${index + 1}`}`} className={box}>
-                            <SelectValue placeholder="Choose teaching area" />
+                            <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="__none__" disabled>Choose teaching area</SelectItem>
+                            <SelectItem value="__all__">Every teaching area</SelectItem>
                             {subjectStrands.map((strand) => (
                               <SelectItem key={strand.id} value={strand.id}>{strand.name}</SelectItem>
                             ))}
