@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import { BtnBold, BtnBulletList, BtnClearFormatting, BtnItalic, BtnNumberedList, BtnStrikeThrough, BtnUnderline, Editor, Toolbar } from "react-simple-wysiwyg";
+import { BtnBold, BtnBulletList, BtnClearFormatting, BtnItalic, BtnNumberedList, BtnStrikeThrough, BtnUnderline, DefaultEditor, Toolbar } from "react-simple-wysiwyg";
 
 interface MessageBodyFieldProps {
   id: string;
@@ -44,7 +44,7 @@ export function MessageBodyField({
         <label id={`${id}-label`} htmlFor={id} className="text-xs font-semibold text-foreground">{label}</label>
         {helperText && <span className="text-[10px] font-medium text-muted-foreground">{helperText}</span>}
       </div>
-      <Editor
+      <DefaultEditor
         value={cleanValue}
         onChange={(event) => updateContent(event.target.value)}
         placeholder={placeholder}
@@ -63,7 +63,7 @@ export function MessageBodyField({
           <BtnNumberedList title="Numbered list" aria-label="Numbered list" />
           <BtnClearFormatting title="Clear formatting" aria-label="Clear formatting" />
         </Toolbar>
-      </Editor>
+      </DefaultEditor>
       <div className="flex justify-end border-t border-border/70 px-3.5 py-2">
         <span className={`text-[10px] tabular-nums ${characterCount >= maxLength ? "text-destructive" : "text-muted-foreground"}`}>{characterCount.toLocaleString()} / {maxLength.toLocaleString()}</span>
       </div>
