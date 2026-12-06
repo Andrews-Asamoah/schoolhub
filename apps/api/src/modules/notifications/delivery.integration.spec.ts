@@ -514,6 +514,14 @@ describe.skipIf(!enabled)(
       expect(history).not.toContain('Private pupil');
       expect(history).not.toContain('0241234567');
     });
+    it('lists only deliveries that need attention when asked', async () => {
+      const everything = await service.history(schoolId, userId, 1);
+      const attention = await service.history(schoolId, userId, 1, 'attention');
+      expect(attention.items.length).toBeGreaterThan(0);
+      expect(attention.items.every((item) => ['FAILED', 'DEAD', 'UNKNOWN'].includes(item.status))).toBe(true);
+      expect(attention.total).toBeLessThanOrEqual(everything.total);
+      expect((await service.history(schoolId, userId, 1, 'all')).total).toBe(everything.total);
+    });
     function signed(
       messageId: string,
       type: string,

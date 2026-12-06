@@ -23,7 +23,7 @@ const AbsenceRequestsWorkspace = lazy(() => import("@/components/portal/absence-
 const TicketWorkspace = lazy(() => import("@/components/support/ticket-workspace").then((m) => ({ default: m.TicketWorkspace })));
 const SchoolSupportHub = lazy(() => import("@/components/support/school-support-hub").then((m) => ({ default: m.SchoolSupportHub })));
 const AcademicYearSetup = lazy(() => import("@/components/school/academic-year-setup").then((m) => ({ default: m.AcademicYearSetup })));
-const SchoolLogoUploader = lazy(() => import("@/components/school/school-logo-uploader").then((m) => ({ default: m.SchoolLogoUploader })));
+const SchoolSettingsWorkspace = lazy(() => import("@/components/school/school-settings-workspace").then((m) => ({ default: m.SchoolSettingsWorkspace })));
 const SubjectsWorkspace = lazy(() => import("@/components/school/subjects-workspace").then((m) => ({ default: m.SubjectsWorkspace })));
 const TimetableWorkspace = lazy(() => import("@/components/school/timetable-workspace").then((m) => ({ default: m.TimetableWorkspace })));
 const ReportCardArchiveWorkspace = lazy(() => import("@/components/school/report-card-archive-workspace").then((m) => ({ default: m.ReportCardArchiveWorkspace })));
@@ -40,8 +40,6 @@ const AssessmentTrackingWorkspace = lazy(() => import("@/components/school/asses
 const AssessmentsAdmin = lazy(() => import("@/components/school/assessments-admin").then((m) => ({ default: m.AssessmentsAdmin })));
 const ClassRegister = lazy(() => import("@/components/school/class-register").then((m) => ({ default: m.ClassRegister })));
 const AttendanceReviewWorkspace = lazy(() => import("@/components/school/attendance-review-workspace").then((m) => ({ default: m.AttendanceReviewWorkspace })));
-const SyncDevicesPanel = lazy(() => import("@/components/school/sync-devices-panel").then((m) => ({ default: m.SyncDevicesPanel })));
-const SchoolSettingsForm = lazy(() => import("@/components/school/school-settings-form").then((m) => ({ default: m.SchoolSettingsForm })));
 const NotificationDeliveryWorkspace = lazy(() => import("@/components/portal/notification-delivery-workspace").then((m) => ({ default: m.NotificationDeliveryWorkspace })));
 const ProfileWorkspace = lazy(() => import("@/components/school/profile-workspace").then((m) => ({ default: m.ProfileWorkspace })));
 const HousesWorkspace = lazy(() => import("@/components/school/houses-workspace").then((m) => ({ default: m.HousesWorkspace })));
@@ -504,15 +502,7 @@ function SchoolSettings({ query }: { query: UseQueryResult<School, Error> }) {
   const school = query.data;
   if (!school) return null;
 
-  return (
-    <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
-      <SchoolLogoUploader logo={school.logo} />
-      <SchoolSettingsForm school={school} />
-      <div className="my-6 border-t border-border" />
-      <NotificationDeliveryWorkspace />
-      <SyncDevicesPanel scope="school" />
-    </div>
-  );
+  return <SchoolSettingsWorkspace school={school} />;
 }
 
 function PlannedWorkspace({ title }: { title: string }) {

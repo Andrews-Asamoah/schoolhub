@@ -2,9 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateSchoolSettingsSchema } from "@schoolhub/shared";
 import { LoaderCircle, Pencil } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { ColorField } from "@/components/forms/color-field";
 import { FormField, FormInput, FormTextarea } from "@/components/forms/form-controls";
+import { InlineError } from "@/components/ui/inline-error";
 import { useSchoolRole } from "@/components/school/school-role-switcher";
 import { apiFetch } from "@/lib/api";
+import { DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, normalizeHexColor } from "@/lib/school-branding";
+import { canManageSchoolSettings } from "@/lib/settings-tabs";
 
 export interface SchoolDetails {
   id: string;
@@ -16,9 +20,19 @@ export interface SchoolDetails {
   address?: string | null;
   motto?: string | null;
   website?: string | null;
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  currency?: string | null;
+  timezone?: string | null;
+  locale?: string | null;
 }
 
-const EDITABLE = ["name", "email", "phone", "website", "address", "motto"] as const;
+const EDITABLE = ["name", "email", "phone", "website", "address", "motto", "primaryColor", "secondaryColor"] as const;
+/** The order fields appear on the form, so the first problem is the first one a person meets. */
+const FIELD_IDS: Record<Field, string> = {
+  name: "school-name", email: "school-email", phone: "school-phone", website: "school-website",
+  address: "school-address", motto: "school-motto", primaryColor: "school-primary-color", secondaryColor: "school-secondary-color",
+};
 type Field = (typeof EDITABLE)[number];
 
 const toValues = (school: SchoolDetails): Record<Field, string> => ({
@@ -28,22 +42,25 @@ const toValues = (school: SchoolDetails): Record<Field, string> => ({
   website: school.website ?? "",
   address: school.address ?? "",
   motto: school.motto ?? "",
+  primaryColor: school.primaryColor ?? DEFAULT_PRIMARY_COLOR,
+  secondaryColor: school.secondaryColor ?? DEFAULT_SECONDARY_COLOR,
 });
 
 /**
- * School details. Owners and admins can edit the public details; the school
+ * School details. Owners and admins can edit the public details and brand colours; the school
  * code and web address identify the school everywhere, so they stay read-only.
  */
 export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
   const { activeRole } = useSchoolRole();
-  const canEdit = ["owner", "admin", "headteacher"].includes(activeRole ?? "");
+  // The API only lets owners and admins change these details, so only they are offered the button.
+  const canEdit = canManageSchoolSettings(activeRole);
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState(() => toValues(school));
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
 
   const save = useMutation({
-    meta: { success: "School details saved." },
+    meta: { success: "School details saved.", silent: true },
     mutationFn: (body: unknown) => apiFetch("/schools/current", { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: async () => {
       setEditing(false);
@@ -65,7 +82,13 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const parsed = updateSchoolSettingsSchema.safeParse(values);
+    // "#38f" and "3b82f6" are fine to type; the API wants the full "#RRGGBB".
+    const candidate = {
+      ...values,
+      primaryColor: normalizeHexColor(values.primaryColor) ?? values.primaryColor,
+      secondaryColor: normalizeHexColor(values.secondaryColor) ?? values.secondaryColor,
+    };
+    const parsed = updateSchoolSettingsSchema.safeParse(candidate);
     if (!parsed.success) {
       const next: Partial<Record<Field, string>> = {};
       for (const issue of parsed.error.issues) {
@@ -73,6 +96,8 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
         next[key] ??= issue.message;
       }
       setErrors(next);
+      const first = EDITABLE.find((field) => next[field]);
+      if (first) document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
     setErrors({});
@@ -91,6 +116,9 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
     ["Address", school.address || "Not set"],
     ["Motto", school.motto || "Not set"],
     ["Website", school.website || "Not set"],
+    ["Currency", school.currency || "Not set"],
+    ["Time zone", school.timezone || "Not set"],
+    ["Language and region", school.locale || "Not set"],
   ];
 
   return (
@@ -134,10 +162,17 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
             <FormField label="Motto" htmlFor="school-motto" error={errors.motto} className="sm:col-span-2">
               <FormInput id="school-motto" value={values.motto} onChange={set("motto")} maxLength={150} />
             </FormField>
+            <ColorField id="school-primary-color" label="Primary colour" value={values.primaryColor} error={errors.primaryColor}
+              hint="Headers and highlights on report cards, finance exports and the admissions page."
+              onChange={(value) => setValues((current) => ({ ...current, primaryColor: value }))} />
+            <ColorField id="school-secondary-color" label="Secondary colour" value={values.secondaryColor} error={errors.secondaryColor}
+              onChange={(value) => setValues((current) => ({ ...current, secondaryColor: value }))} />
           </div>
           <p className="text-[11px] text-muted-foreground">
             The school code ({school.code}) and subdomain ({school.subdomain}) identify your school and cannot be changed here.
+            Currency, time zone and language are set when the school is created; contact support to change them.
           </p>
+          <InlineError error={save.error} />
 
           <div className="flex gap-2">
             <button
@@ -165,6 +200,17 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
               <dd className="mt-1 text-xs font-medium text-foreground/80">{value}</dd>
             </div>
           ))}
+          <div className="border-b border-border/60 py-3">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">Brand colours</dt>
+            <dd className="mt-1 flex items-center gap-3 text-xs font-medium text-foreground/80">
+              {[school.primaryColor ?? DEFAULT_PRIMARY_COLOR, school.secondaryColor ?? DEFAULT_SECONDARY_COLOR].map((color) => (
+                <span key={color} className="inline-flex items-center gap-1.5">
+                  <span className="size-4 rounded border border-border" style={{ backgroundColor: color }} aria-hidden="true" />
+                  <span className="font-mono">{color.toUpperCase()}</span>
+                </span>
+              ))}
+            </dd>
+          </div>
         </dl>
       )}
     </div>

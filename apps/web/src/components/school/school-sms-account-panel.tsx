@@ -5,6 +5,8 @@ import {
   type SchoolHubtelConnectionInput,
 } from "@schoolhub/shared";
 import { apiFetch } from "@/lib/api";
+import { InlineError } from "@/components/ui/inline-error";
+import { QueryError } from "@/components/ui/query-error";
 import { SchoolSmsFields, emptySchoolSms } from "./school-sms-fields";
 type SmsStatus = {
   configured: boolean;
@@ -104,7 +106,7 @@ function SchoolSmsAccountWorkspace({
     }
     save.mutate(parsed.data);
   }
-  const error = query.error || save.error || remove.error;
+  const error = save.error || remove.error;
   return (
     <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-4 text-foreground shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -125,8 +127,9 @@ function SchoolSmsAccountWorkspace({
           Top up in Hubtel
         </a>
       </div>
+      <QueryError query={query} what="The SMS account" />
       {!query.data ? (
-        <p className="text-xs text-muted-foreground">Loading SMS account…</p>
+        !query.isError && <p role="status" className="text-xs text-muted-foreground">Loading SMS account…</p>
       ) : (
         <>
           <div className="rounded-lg border border-border p-3 text-xs leading-6">
@@ -246,11 +249,7 @@ function SchoolSmsAccountWorkspace({
           {notice}
         </p>
       )}
-      {(error || validation) && (
-        <p role="alert" className="text-sm text-destructive">
-          {validation || error?.message}
-        </p>
-      )}
+      <InlineError message={validation || null} error={validation ? undefined : error} />
     </section>
   );
 }

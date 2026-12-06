@@ -24,6 +24,9 @@ import {
 } from './delivery-provider.js';
 const contactHash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
+/** Delivery states an administrator has to look at: the send failed for good, or its outcome is not known. */
+const ATTENTION_STATUSES = ['FAILED', 'DEAD', 'UNKNOWN'];
+
 @Injectable()
 export class NotificationTransport extends DeliveryProvider {
   constructor() {
@@ -606,8 +609,18 @@ export class NotificationDeliveryService
       return { success: true };
     });
   }
-  async history(schoolId: string, userId: string | undefined, page: number) {
-    const where = { schoolId, ...(userId ? { userId } : {}) };
+  async history(
+    schoolId: string,
+    userId: string | undefined,
+    page: number,
+    filter: 'all' | 'attention' = 'all',
+  ) {
+    const where = {
+      schoolId,
+      ...(userId ? { userId } : {}),
+      // Failed and dead email can be retried; an unknown outcome needs investigating.
+      ...(filter === 'attention' ? { status: { in: ATTENTION_STATUSES } } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.client.notificationDelivery.findMany({
         where,

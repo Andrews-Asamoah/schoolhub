@@ -34,6 +34,8 @@ const settings = preferences.extend({
 });
 const paging = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
+  /** "attention" lists only deliveries that failed or whose outcome is unknown. */
+  filter: z.enum(['all', 'attention']).default('all'),
 });
 export { NotificationDeliveryAdminGuard } from './delivery-admin.guard.js';
 import { NotificationDeliveryAdminGuard } from './delivery-admin.guard.js';
@@ -72,7 +74,7 @@ export class NotificationDeliveryController {
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(paging)) input: z.infer<typeof paging>,
   ) {
-    return this.delivery.history(school.id, user.id, input.page);
+    return this.delivery.history(school.id, user.id, input.page, input.filter);
   }
   @Get('school-history')
   @UseGuards(NotificationDeliveryAdminGuard)
@@ -81,7 +83,7 @@ export class NotificationDeliveryController {
     @CurrentSchool() school: School,
     @Query(new ZodValidationPipe(paging)) input: z.infer<typeof paging>,
   ) {
-    return this.delivery.history(school.id, undefined, input.page);
+    return this.delivery.history(school.id, undefined, input.page, input.filter);
   }
   @Post(':id/retry')
   @UseGuards(NotificationDeliveryAdminGuard)
