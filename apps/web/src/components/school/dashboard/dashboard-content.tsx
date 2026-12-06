@@ -86,6 +86,7 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
     refetchInterval: 60_000,
   });
   const accountantYearsQuery = useQuery({
+    meta: { silent: true }, // only picks the current year's label
     queryKey: ["dashboard", "accountant-finance", "academic-years", activeOrganization?.id],
     queryFn: () => apiFetch<SetupYear[]>("/schools/academic-years"),
     enabled: activeRole === "accountant" && Boolean(activeOrganization),

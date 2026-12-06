@@ -82,6 +82,7 @@ function RequestCard({ request }: { request: PlatformDeletionRequest }) {
     onError: () => setConfirming(false),
   });
   const reject = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/super-admin/student-deletion-requests/${request.id}/reject`, { method: "POST", body: JSON.stringify({ decisionNote: note }) }),
     onSuccess: () => { setRejecting(false); setNote(""); done(); },
   });

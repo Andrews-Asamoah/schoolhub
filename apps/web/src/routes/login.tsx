@@ -167,6 +167,7 @@ function LoginPage() {
   // Fetch school branding dynamically if a tenant subdomain is active
   const verifiedSchool = useVerifiedSchool();
   const { data: schoolDetails } = useQuery({
+    meta: { silent: true }, // branding only; sign-in works without it
     queryKey: ["login-branding", subdomain],
     queryFn: () => apiFetch<SchoolPublicInfo>(`/schools/public/${subdomain}`),
     staleTime: 15 * 60_000,

@@ -51,6 +51,7 @@ import { LabeledField } from "@/components/forms/labeled-controls";
 import { FormattedMessageBody, MessageBodyField } from "@/components/ui/message-body-field";
 
 import { formatGhs as currency } from "@/lib/format";
+import { InlineError } from "@/components/ui/inline-error";
 type AccountantTab =
   | "overview"
   | "invoices"
@@ -315,6 +316,7 @@ export function AccountantPortalWorkspace({
 
 
   const schoolQuery = useQuery({
+    meta: { silent: true }, // only the school's name and logo for a header
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<FinanceSchool>("/schools/current"),
     enabled: Boolean(selectedInvoiceForPrint || selectedReceipt),
@@ -520,7 +522,7 @@ export function AccountantPortalWorkspace({
       setShowInventoryForm(false);
       await queryClient.invalidateQueries({ queryKey: ["inventory", "items"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const recordStockMovement = useMutation({
@@ -534,7 +536,7 @@ export function AccountantPortalWorkspace({
       setStockItemId("");
       await queryClient.invalidateQueries({ queryKey: ["inventory", "items"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const recordPayment = useMutation({
@@ -557,7 +559,7 @@ export function AccountantPortalWorkspace({
         queryClient.invalidateQueries({ queryKey: ["students"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   useEffect(() => {
@@ -591,7 +593,7 @@ export function AccountantPortalWorkspace({
         queryClient.invalidateQueries({ queryKey: ["students"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const generateBills = useMutation({
@@ -618,7 +620,7 @@ export function AccountantPortalWorkspace({
         queryClient.invalidateQueries({ queryKey: ["finance", "fee-structures"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const createExpense = useMutation({
@@ -632,7 +634,7 @@ export function AccountantPortalWorkspace({
       setShowExpenseForm(false);
       await queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   function submitInventoryItem(event: FormEvent<HTMLFormElement>) {
@@ -1106,6 +1108,7 @@ export function AccountantPortalWorkspace({
           classes={classes}
           initialBillId={selectedBillId}
           isSubmitting={recordPayment.isPending}
+          errorMessage={recordPayment.error?.message}
 
           onClose={() => {
             setShowPaymentForm(false);
@@ -1137,6 +1140,7 @@ export function AccountantPortalWorkspace({
               <LabeledField label="Explain what happened (kept in the audit trail)">
                 <textarea className={inputClass} rows={3} minLength={10} maxLength={500} required value={reverseReason} onChange={(event) => setReverseReason(event.target.value)} />
               </LabeledField>
+              <InlineError error={reversePayment.error} />
               <ModalActions onCancel={() => setReverseTarget(null)} busy={reversePayment.isPending} submitLabel="Reverse payment" />
             </form>
           </Modal>
@@ -1219,6 +1223,7 @@ export function AccountantPortalWorkspace({
             <LabeledField label="Due date (optional)"><DatePicker name="dueDate" buttonClassName={inputClass} /></LabeledField>
             <MessageBodyField id="generated-bill-note" label="Message for families (optional)" value={billNote} onChange={setBillNote} maxLength={2000} helperText="Printed on each generated invoice" placeholder="Add a short note for families about this bill…" />
             </fieldset>
+            <InlineError error={generateBills.error} />
             <ModalActions onCancel={() => { setShowBillForm(false); setSelectedFeeStructureId(""); setSelectedClassIds([]); setOptionalFees(null); setBillNote(""); }} busy={generateBills.isPending} disabled={billingUnavailable} submitLabel="Generate bills" />
           </form>
         </Modal>
@@ -1256,6 +1261,7 @@ export function AccountantPortalWorkspace({
               <LabeledField label="Minimum quantity"><input name="minQuantity" type="number" min="0" step="1" required defaultValue="0" className={inputClass} /></LabeledField>
             </div>
             <LabeledField label="Description (optional)"><textarea name="description" maxLength={500} className={cn(inputClass, "h-20 py-2")} placeholder="Storage location or item details" /></LabeledField>
+            <InlineError error={createInventoryItem.error} />
             <ModalActions onCancel={() => setShowInventoryForm(false)} busy={createInventoryItem.isPending} submitLabel="Create item" />
           </form>
         </Modal>
@@ -1272,6 +1278,7 @@ export function AccountantPortalWorkspace({
               <LabeledField label="Recipient (optional)"><input name="recipientName" maxLength={150} className={inputClass} placeholder="Staff member / department" /></LabeledField>
             </div>
             <LabeledField label="Description (optional)"><textarea name="description" maxLength={500} className={cn(inputClass, "h-20 py-2")} placeholder="Reason or reference" /></LabeledField>
+            <InlineError error={recordStockMovement.error} />
             <ModalActions onCancel={() => setStockItemId("")} busy={recordStockMovement.isPending} submitLabel="Save movement" />
           </form>
         </Modal>
@@ -1290,6 +1297,7 @@ export function AccountantPortalWorkspace({
               <LabeledField label="Reference number (optional)"><input name="referenceNumber" className={inputClass} placeholder="Voucher / transaction reference" /></LabeledField>
             </div>
             <LabeledField label="Description"><textarea name="description" required minLength={3} className={cn(inputClass, "h-20 py-2")} placeholder="What was purchased or paid for?" /></LabeledField>
+            <InlineError error={createExpense.error} />
             <ModalActions onCancel={() => setShowExpenseForm(false)} busy={createExpense.isPending} submitLabel="Save expense" />
           </form>
         </Modal>

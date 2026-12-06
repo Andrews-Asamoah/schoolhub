@@ -26,14 +26,14 @@ export function ExternalBeceImportWorkspace({sessionId,paperId,status}:{
   const history=useQuery({queryKey:["bece-import-history",sessionId],
     queryFn:()=>apiFetch<History[]>("/external-exams/"+encodeURIComponent(sessionId)+"/import/history"),
     retry:false,enabled:Boolean(sessionId)});
-  const inspect=useMutation({mutationFn:async()=>{
+  const inspect=useMutation({ meta: { silent: true },mutationFn:async()=>{
     if(!file)throw new Error("Select a workbook first.");
     const form=new FormData();form.append("file",file);
     return apiFetch<Preview>("/external-exams/"+encodeURIComponent(sessionId)+"/import/preview",{
       method:"POST",body:form,
     });
   },onSuccess:data=>{setPreview(data);}});
-  const apply=useMutation({mutationFn:async()=>{
+  const apply=useMutation({ meta: { silent: true },mutationFn:async()=>{
     if(!file||!preview)throw new Error("Preview a workbook first.");
     const form=new FormData();form.append("file",file);form.append("sha256",preview.sha256);
     return apiFetch<{committed:number;importId:string}>(

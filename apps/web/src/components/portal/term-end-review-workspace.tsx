@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { formatGhs as money } from "@/lib/format";
+import { QueryError } from "@/components/ui/query-error";
 interface AcademicTerm { id: string; name: string; isCurrent: boolean; }
 interface AcademicYear { id: string; name: string; isCurrent: boolean; terms: AcademicTerm[]; }
 interface ArrearsBill { billId?: string; billNumber: string; academicYear: string; term: string | null; balance: string; dueDate?: string | null; issuedAt?: string; }
@@ -42,6 +43,7 @@ export function TermEndReviewWorkspace() {
     retry:false,
   });
   const markMutation=useMutation({
+    meta: { silent: true },
     mutationFn:()=>apiFetch<{updatedCount:number;studentIds:string[];status:string}>("/finance/term-end-review/former-students",{method:"POST",body:JSON.stringify({studentIds:selectedIds,reason:reason.trim()})}),
     onSuccess:async(result)=>{
       setSelectedIds([]);
@@ -58,6 +60,7 @@ export function TermEndReviewWorkspace() {
   const toggleStudent=(studentId:string,checked:boolean)=>setSelectedIds((current)=>checked?[...new Set([...current,studentId])]:current.filter((id)=>id!==studentId));
 
   return <section className="space-y-5">
+    <QueryError query={yearsQuery} what="Academic years" />
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Finance · Term transition</p>
       <h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Term-end arrears review</h2>

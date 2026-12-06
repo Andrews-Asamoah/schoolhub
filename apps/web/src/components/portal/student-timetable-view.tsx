@@ -206,6 +206,7 @@ export function StudentTimetableView() {
     retry: false,
   });
   const { data: school, isLoading: isSchoolLoading } = useQuery({
+    meta: { silent: true }, // only the school's name and logo on the printout
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<StudentTimetableSchool>("/schools/current"),
     retry: false,

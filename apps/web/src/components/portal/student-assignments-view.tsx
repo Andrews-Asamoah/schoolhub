@@ -6,6 +6,7 @@ import { PortalModal } from "./portal-modal";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { apiFetch } from "@/lib/api";
+import { InlineError } from "@/components/ui/inline-error";
 
 interface StudentAssignmentSubmission {
   id: string;
@@ -75,7 +76,7 @@ export function StudentAssignmentsView() {
       await queryClient.invalidateQueries({ queryKey: ["assignments"] });
       await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const assignments = query.data?.assignments ?? [];
@@ -225,6 +226,7 @@ export function StudentAssignmentsView() {
           <div className="rounded-xl border border-border bg-muted/30 p-3"><h3 className="text-xs font-semibold text-foreground">Instructions</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{activeAssignment?.instructions}</p></div>
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Your response<textarea value={responseText} onChange={(event) => setResponseText(event.target.value)} required maxLength={20_000} rows={8} placeholder="Write your answer here…" className="min-h-44 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" /><span className="text-right text-[10px] font-normal text-muted-foreground">{responseText.length.toLocaleString()} / 20,000 characters · Text responses only</span></label>
           <p className="text-[11px] leading-5 text-muted-foreground">Your saved response is visible to your subject teacher. After it has been graded, it can no longer be edited.</p>
+          <InlineError error={submitMutation.error} />
         </form>
       </PortalModal>
     </div>

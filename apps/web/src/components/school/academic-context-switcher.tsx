@@ -152,6 +152,7 @@ export function AcademicContextSwitcher() {
   const selectedTerm = selectedYear?.terms.find((term) => term.id === termId);
 
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch<AcademicContext>("/schools/academic-context", {
         method: "PATCH",

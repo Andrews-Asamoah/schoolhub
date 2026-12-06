@@ -34,6 +34,7 @@ function DashboardPage() {
   } = useSchoolOrganization();
   const navigate = useNavigate();
   const { data: school } = useQuery({
+    meta: { silent: true }, // only the school's name in the greeting
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<School>("/schools/current"),
     enabled:

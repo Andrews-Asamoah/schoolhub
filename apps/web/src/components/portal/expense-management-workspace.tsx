@@ -15,6 +15,7 @@ import { LabeledField } from "@/components/forms/labeled-controls";
 import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 
 import { formatGhs as currency } from "@/lib/format";
+import { InlineError } from "@/components/ui/inline-error";
 interface ExpenseCategory {
   id: string;
   name: string;
@@ -93,6 +94,7 @@ export function ExpenseManagementWorkspace() {
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<ExpenseRecord | null>(null);
   const schoolQuery = useQuery({
+    meta: { silent: true }, // only the school's name and logo for a header
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
     staleTime: 15 * 60_000,
@@ -174,7 +176,7 @@ export function ExpenseManagementWorkspace() {
       setDraft(freshDraft());
       await queryClient.invalidateQueries({ queryKey: ["finance", "expenses"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const createCategory = useMutation({
@@ -188,7 +190,7 @@ export function ExpenseManagementWorkspace() {
       setCategoryDescription("");
       await queryClient.invalidateQueries({ queryKey: ["finance", "expenditure-categories"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const updateCategory = useMutation({
     mutationFn: ({ id, name, description }: { id: string; name: string; description?: string }) =>
@@ -201,7 +203,7 @@ export function ExpenseManagementWorkspace() {
       setEditingCategory(null);
       await queryClient.invalidateQueries({ queryKey: ["finance", "expenditure-categories"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   function updateDraft<K extends keyof ExpenseDraft>(key: K, value: ExpenseDraft[K]) {
@@ -282,6 +284,7 @@ export function ExpenseManagementWorkspace() {
           <div className="grid gap-4 sm:grid-cols-3"><LabeledField label="Voucher number"><input maxLength={120} className={fieldClass} value={draft.voucherNumber} onChange={(event) => updateDraft("voucherNumber", event.target.value)} placeholder="e.g. PV-2026-001" /></LabeledField><LabeledField label="Cheque number"><input maxLength={120} className={fieldClass} value={draft.checkNumber} onChange={(event) => updateDraft("checkNumber", event.target.value)} placeholder="Optional" /></LabeledField><LabeledField label="Reference / transaction ID"><input maxLength={120} className={fieldClass} value={draft.referenceNumber} onChange={(event) => updateDraft("referenceNumber", event.target.value)} placeholder="Optional" /></LabeledField></div>
           <div className="rounded-xl bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">The saved record will include the creator and current academic period where configured. Financial entries cannot be edited or deleted from this screen, preserving the transaction trail.</div>
 
+          <InlineError error={createExpense.error} />
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setShowExpenseForm(false)} disabled={createExpense.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={createExpense.isPending}>{createExpense.isPending && <LoaderCircle className="size-4 animate-spin" />} Save expense</button></div>
         </form>
       </Modal>}
@@ -290,9 +293,10 @@ export function ExpenseManagementWorkspace() {
         <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); createCategory.mutate({ name: categoryName.trim(), description: categoryDescription.trim() || undefined }); }}>
           <div className="grid gap-3 sm:grid-cols-2"><LabeledField label="Category name"><input required minLength={2} maxLength={120} className={fieldClass} value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="e.g. School repairs" /></LabeledField><LabeledField label="Description (optional)"><input maxLength={500} className={fieldClass} value={categoryDescription} onChange={(event) => setCategoryDescription(event.target.value)} placeholder="Short description" /></LabeledField></div>
 
+          <InlineError error={createCategory.error} />
           <div className="flex justify-end"><button type="submit" className={primaryButton} disabled={createCategory.isPending || categoryName.trim().length < 2}>{createCategory.isPending && <LoaderCircle className="size-4 animate-spin" />} Add category</button></div>
         </form>
-        <div className="mt-5 border-t border-border pt-4"><h3 className="text-sm font-semibold text-foreground">Saved categories ({categories.length})</h3>{categoriesQuery.isPending ? <LoadingState /> : categoriesQuery.error ? <ErrorState message={categoriesQuery.error.message} /> : categories.length ? <div className="mt-3 divide-y divide-border">{categories.map((category) => editingCategory?.id === category.id ? <form key={category.id} className="grid gap-2 py-3" onSubmit={(event) => { event.preventDefault(); updateCategory.mutate({ id: category.id, name: editingName.trim(), description: editingDescription.trim() || undefined }); }}><LabeledField label="Name"><input className={fieldClass} required minLength={2} value={editingName} onChange={(event) => setEditingName(event.target.value)} /></LabeledField><LabeledField label="Description"><input className={fieldClass} value={editingDescription} onChange={(event) => setEditingDescription(event.target.value)} /></LabeledField><div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={() => setEditingCategory(null)}>Cancel</button><button type="submit" className={primaryButton} disabled={updateCategory.isPending}>Save changes</button></div></form> : <div key={category.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium text-foreground">{category.name}</p>{category.description && <p className="mt-1 text-xs text-muted-foreground">{category.description}</p>}</div><button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => { setEditingCategory(category); setEditingName(category.name); setEditingDescription(category.description ?? ""); }}>Edit</button></div>)}</div> : <p className="mt-3 text-sm text-muted-foreground">No categories saved yet.</p>}</div>
+        <div className="mt-5 border-t border-border pt-4"><h3 className="text-sm font-semibold text-foreground">Saved categories ({categories.length})</h3>{categoriesQuery.isPending ? <LoadingState /> : categoriesQuery.error ? <ErrorState message={categoriesQuery.error.message} /> : categories.length ? <div className="mt-3 divide-y divide-border">{categories.map((category) => editingCategory?.id === category.id ? <form key={category.id} className="grid gap-2 py-3" onSubmit={(event) => { event.preventDefault(); updateCategory.mutate({ id: category.id, name: editingName.trim(), description: editingDescription.trim() || undefined }); }}><LabeledField label="Name"><input className={fieldClass} required minLength={2} value={editingName} onChange={(event) => setEditingName(event.target.value)} /></LabeledField><LabeledField label="Description"><input className={fieldClass} value={editingDescription} onChange={(event) => setEditingDescription(event.target.value)} /></LabeledField><InlineError error={updateCategory.error} /><div className="flex justify-end gap-2"><button type="button" className={secondaryButton} onClick={() => setEditingCategory(null)}>Cancel</button><button type="submit" className={primaryButton} disabled={updateCategory.isPending}>Save changes</button></div></form> : <div key={category.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium text-foreground">{category.name}</p>{category.description && <p className="mt-1 text-xs text-muted-foreground">{category.description}</p>}</div><button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => { setEditingCategory(category); setEditingName(category.name); setEditingDescription(category.description ?? ""); }}>Edit</button></div>)}</div> : <p className="mt-3 text-sm text-muted-foreground">No categories saved yet.</p>}</div>
       </Modal>}
 
       {selectedExpense && <Modal title="Expense voucher" description="Saved expense details and accounting references." onClose={() => setSelectedExpense(null)}>

@@ -266,6 +266,7 @@ function RoleDialog({
   }, []);
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (body: { roles: Role[]; teacherDepartmentId?: string; guardianPhone?: string }) =>
       apiFetch<SchoolMember>(`/schools/members/${member.userId}/roles`, {
         method: "PATCH",
@@ -372,6 +373,8 @@ function RoleDialog({
                     <SelectItem value="__none__">
                       {departments.isPending
                         ? "Loading departments…"
+                        : departments.isError
+                        ? "Departments could not be loaded"
                         : (departments.data ?? []).length
                           ? "Select a department"
                           : "No departments yet"}

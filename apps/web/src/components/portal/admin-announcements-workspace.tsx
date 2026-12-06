@@ -20,6 +20,8 @@ import {
   type AnnouncementItem,
 } from "./announcement-utils";
 import { AnnouncementBrowser } from "./announcement-browser";
+import { QueryError } from "@/components/ui/query-error";
+import { InlineError } from "@/components/ui/inline-error";
 
 type AnnouncementWorkspaceMode = "admin" | "teacher" | "accountant" | "viewer";
 type AnnouncementClassOption = { id: string; name: string; level: string };
@@ -83,7 +85,7 @@ export function AdminAnnouncementsWorkspace({ mode = "admin" }: { mode?: Announc
       setForm(emptyForm(mode));
       toast.success(input.status === "DRAFT" ? "Draft saved." : "Announcement published.");
     },
-    onError: (error) => toast.error(announcementErrorText(error)),
+    meta: { silent: true },
   });
 
   const pinMutation = useMutation({
@@ -154,6 +156,7 @@ export function AdminAnnouncementsWorkspace({ mode = "admin" }: { mode?: Announc
 
   return (
     <div className="space-y-6">
+      <QueryError query={announcementsQuery} what="Announcements" />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-black text-foreground">{mode === "teacher" ? "Class Announcements" : mode === "accountant" ? "Fee Announcements" : mode === "viewer" ? "Announcements" : "School Announcements"}</h2>
@@ -449,6 +452,7 @@ export function AdminAnnouncementsWorkspace({ mode = "admin" }: { mode?: Announc
           {createMutation.isError && (
             <p role="alert" className="text-sm text-destructive">{announcementErrorText(createMutation.error)}</p>
           )}
+          <InlineError message={createMutation.error ? announcementErrorText(createMutation.error) : null} />
           <div className="flex justify-end gap-2 border-t border-border pt-4">
             <button
               type="button"

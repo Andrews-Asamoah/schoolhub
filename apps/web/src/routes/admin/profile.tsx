@@ -182,6 +182,7 @@ function TrustedDevicesCard() {
     retry: false,
   });
   const revokeOne = useMutation({
+    meta: { silent: true },
     mutationFn: (id: string) => apiFetch(
       `/account/security/trusted-devices/${encodeURIComponent(id)}`,
       { method: "DELETE" },
@@ -189,6 +190,7 @@ function TrustedDevicesCard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["superadmin", "trusted-devices"] }),
   });
   const revokeAll = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch<{ success: boolean; revoked: number }>(
       "/account/security/trusted-devices/revoke-all",
       { method: "DELETE" },

@@ -51,6 +51,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
   };
 
   const saveYear = useMutation({
+    meta: { silent: true },
     mutationFn: (input: UpdateAcademicYearInput) =>
       apiFetch(`/schools/academic-years/${year.id}`, { method: "PATCH", body: JSON.stringify(input) }),
     onSuccess: async () => {
@@ -59,6 +60,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
     },
   });
   const saveTerm = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, input }: { id: string; input: UpdateTermInput }) =>
       apiFetch(`/schools/terms/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
     onSuccess: async () => {
@@ -67,6 +69,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
     },
   });
   const addTerm = useMutation({
+    meta: { silent: true },
     mutationFn: (input: CreateTermInput) =>
       apiFetch(`/schools/academic-years/${year.id}/terms`, { method: "POST", body: JSON.stringify(input) }),
     onSuccess: async () => {

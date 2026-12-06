@@ -8,6 +8,7 @@ import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { apiFetch } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { FormattedMessageBody, MessageBodyField, legacyMessagePlainText } from "@/components/ui/message-body-field";
+import { InlineError } from "@/components/ui/inline-error";
 
 interface MessageContact {
   id: string;
@@ -118,7 +119,7 @@ export function MessagesWorkspace() {
         queryClient.invalidateQueries({ queryKey: ["notifications"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const readMutation = useMutation({
@@ -278,6 +279,7 @@ export function MessagesWorkspace() {
           </div>
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Subject<input value={subject} onChange={(event) => setSubject(event.target.value)} required minLength={2} maxLength={160} placeholder="What is this message about?" className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
           <MessageBodyField id="school-message-body" label="Message" value={body} onChange={setBody} required />
+          <InlineError error={sendMutation.error} />
         </form>
       </PortalModal>
     </div>

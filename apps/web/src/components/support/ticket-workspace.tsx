@@ -172,6 +172,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
   };
 
   const createMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: {
       subject: string;
       description: string;
@@ -194,6 +195,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
   });
 
   const replyMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (message: string) =>
       apiFetch<TicketDetail>(`${basePath}/${selectedId}/replies`, {
         method: "POST",
@@ -205,6 +207,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
   });
 
   const statusMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: {
       status: TicketStatus;
       priority?: TicketPriority;

@@ -16,14 +16,16 @@ export function PayrollSalaryImportDialog({ employees, onClose, onImported }: {
   onImported: (count: number) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  const template = useMutation({ mutationFn: () => downloadSalaryWorkbook(employees) });
+  const template = useMutation({ meta: { silent: true }, mutationFn: () => downloadSalaryWorkbook(employees) });
   const preview = useMutation({
+    meta: { silent: true },
     mutationFn: async (workbook: File) => apiFetch<Preview>("/finance/payroll/salaries/import", {
       method: "POST",
       body: JSON.stringify({ mode: "preview", rows: await readSalaryWorkbook(workbook) }),
     }),
   });
   const apply = useMutation({
+    meta: { silent: true },
     mutationFn: (rows: PreviewRow[]) => apiFetch<{ updatedCount: number }>("/finance/payroll/salaries/import", {
       method: "POST", body: JSON.stringify({ mode: "apply", rows }),
     }),

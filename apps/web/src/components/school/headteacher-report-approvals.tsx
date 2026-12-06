@@ -17,6 +17,7 @@ export function HeadteacherReportApprovals({ setId, reports }: {setId: string; r
   const qc = useQueryClient();
   const [remarks,setRemarks] = useState<Record<string,string>>({});
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({id,remark}:{id:string;remark:string}) =>
       apiFetch("/assessments/report-cards/versions/" + encodeURIComponent(id) + "/head-approve", {
         method:"PATCH",body:JSON.stringify({remark}),

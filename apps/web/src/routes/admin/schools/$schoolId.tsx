@@ -179,6 +179,7 @@ function SchoolDetailPage() {
   }
 
   const schoolMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (body: SchoolForm) =>
       apiFetch<SchoolDetail>(`/super-admin/schools/${schoolId}`, {
         method: "PATCH",
@@ -199,6 +200,7 @@ function SchoolDetailPage() {
   });
 
   const addAdminMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (body: { name: string; email: string }) =>
       apiFetch<{
         admin: { name: string; email: string };
@@ -229,6 +231,7 @@ function SchoolDetailPage() {
   });
 
   const adminActionMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({
       userId,
       action,

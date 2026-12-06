@@ -49,6 +49,7 @@ function AttendanceRolloutPolicy() {
     setReason("");
   }, [policy.data]);
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch("/attendance/policy", {
         method: "PATCH",
@@ -212,6 +213,7 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
     setReason("");
   }, [data]);
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: (payload: {
       weekdays: number[];
       overrides: Override[];

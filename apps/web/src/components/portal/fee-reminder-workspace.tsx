@@ -10,6 +10,7 @@ import { FinanceReadOnlyNotice, useFinanceAccess } from "@/components/portal/fin
 import { LabeledField } from "@/components/forms/labeled-controls";
 
 import { formatGhs as money } from "@/lib/format";
+import { InlineError } from "@/components/ui/inline-error";
 interface Installment {
   id: string;
   label: string;
@@ -116,7 +117,7 @@ export function FeeReminderWorkspace() {
       setDraft(initialDraft());
       await queryClient.invalidateQueries({ queryKey: ["finance", "fee-reminders"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const addInstallment = useMutation({
     mutationFn: ({ scheduleId, input }: { scheduleId: string; input: { label: string; dueDate: string; sendDate: string } }) =>
@@ -129,7 +130,7 @@ export function FeeReminderWorkspace() {
       setInstallmentTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["finance", "fee-reminders"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const changeActive = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => apiFetch<ReminderSchedule>(`/finance/fee-reminders/${encodeURIComponent(id)}`, {
@@ -215,6 +216,7 @@ export function FeeReminderWorkspace() {
         <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={draft.addInstallment} onChange={event => updateDraft("addInstallment", event.target.checked)} /><span><span className="font-semibold text-foreground">Add a reminder date</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">Records a due date and send date for reporting. The schedule is not sent automatically in the background.</span></span></label>
         {draft.addInstallment && <div className="grid gap-3 sm:grid-cols-3"><LabeledField label="Installment label"><input className={fieldClass} required minLength={1} maxLength={100} value={draft.installmentLabel} onChange={event => updateDraft("installmentLabel", event.target.value)} /></LabeledField><LabeledField label="Send date"><DatePicker buttonClassName={fieldClass} required value={draft.sendDate} max={draft.dueDate} onChange={(value) => updateDraft("sendDate", value)} /></LabeledField><LabeledField label="Due date"><DatePicker buttonClassName={fieldClass} required value={draft.dueDate} min={draft.sendDate} onChange={(value) => updateDraft("dueDate", value)} /></LabeledField></div>}
 
+        <InlineError error={createSchedule.error} />
         <div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setCreateOpen(false)} disabled={createSchedule.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={createSchedule.isPending}>{createSchedule.isPending && <LoaderCircle className="size-4 animate-spin" />} Save schedule</button></div>
       </form>
     </Modal>}
@@ -232,6 +234,7 @@ export function FeeReminderWorkspace() {
         <div className="grid gap-3 sm:grid-cols-2"><LabeledField label="Send date"><DatePicker buttonClassName={fieldClass} required max={installmentDraft.dueDate} value={installmentDraft.sendDate} onChange={(value) => setInstallmentDraft(current => ({ ...current, sendDate: value }))} /></LabeledField><LabeledField label="Due date"><DatePicker buttonClassName={fieldClass} required min={installmentDraft.sendDate} value={installmentDraft.dueDate} onChange={(value) => setInstallmentDraft(current => ({ ...current, dueDate: value }))} /></LabeledField></div>
 
         <p className="rounded-xl bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Adding a date does not send a message automatically. The new date becomes the next reminder available for preview and manual in-app delivery.</p>
+        <InlineError error={addInstallment.error} />
         <div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setInstallmentTarget(null)} disabled={addInstallment.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={addInstallment.isPending}>{addInstallment.isPending && <LoaderCircle className="size-4 animate-spin" />} Add date</button></div>
       </form>
     </Modal>}

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { FinanceApprovalControl } from "@/lib/finance-approval";
+import { InlineError } from "@/components/ui/inline-error";
 
 export interface ApprovalSetting {
   control: FinanceApprovalControl;
@@ -53,7 +54,7 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
       toast.success("Saved.");
       await client.invalidateQueries({ queryKey: ["finance-approval-settings"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const unchanged = required === setting.required
@@ -95,6 +96,7 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
             : "The accountant can complete this step alone. The activity log records that there was no second approver."}
         </p>
       )}
+      <InlineError error={save.error} />
       <div className="flex items-center gap-3">
         <button type="button" disabled={save.isPending || unchanged || invalid} onClick={() => save.mutate()}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50">

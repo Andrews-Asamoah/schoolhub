@@ -5,6 +5,7 @@ import { CheckCircle2, ImagePlus, LoaderCircle, Trash2, UploadCloud, UserRoundPe
 import { apiBlob, apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { QueryError } from "@/components/ui/query-error";
 
 type Person = {
   id: string;
@@ -102,6 +103,8 @@ export function SignaturesWorkspace() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
+      <QueryError query={staffQuery} what="Staff" />
+      <QueryError query={teachersQuery} what="Teachers" />
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">School administration</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Staff signatures</h1>

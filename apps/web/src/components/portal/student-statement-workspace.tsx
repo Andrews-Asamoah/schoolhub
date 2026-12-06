@@ -12,6 +12,7 @@ import { downloadXlsx } from "@/lib/download";
 
 import { formatGhs as money } from "@/lib/format";
 import { SchoolDocumentHeader } from "@/components/portal/school-document-header";
+import { QueryError } from "@/components/ui/query-error";
 interface StudentOption {
   id: string;
   studentId?: string;
@@ -228,6 +229,7 @@ export function StudentStatementWorkspace() {
 
   return (
     <section className="space-y-5">
+      <QueryError query={yearsQuery} what="Academic years" />
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

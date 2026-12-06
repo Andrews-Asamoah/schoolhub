@@ -31,6 +31,7 @@ export function PayrollPaymentDetailsDialog({ person, canEdit, onClose, onSaved 
     refetchOnReconnect: false,
   });
   const update = useMutation({
+    meta: { silent: true },
     mutationFn: (details: Details) => apiFetch(endpoint, { method: "PUT", body: JSON.stringify(details) }),
     onSuccess: onSaved,
     gcTime: 0,

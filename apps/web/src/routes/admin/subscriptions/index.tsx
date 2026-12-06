@@ -15,6 +15,7 @@ import { Pagination } from "@/components/superadmin/pagination";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/superadmin/state-panels";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { cn } from "@/lib/utils";
+import { QueryError } from "@/components/ui/query-error";
 
 export const Route = createFileRoute("/admin/subscriptions/")({
   component: SubscriptionsPage,
@@ -85,6 +86,7 @@ function SubscriptionsPage() {
 
   return (
     <div className="space-y-6">
+      <QueryError query={stats} what="Subscription statistics" />
       <PageHeader
         eyebrow="Platform management"
         title="Subscriptions"

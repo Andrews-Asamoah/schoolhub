@@ -89,6 +89,7 @@ export function HousesWorkspace() {
   });
 
   const saveMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async ({
       id,
       input,

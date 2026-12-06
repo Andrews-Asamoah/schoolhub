@@ -14,6 +14,7 @@ import { SearchInput } from "@/components/superadmin/search-input";
 import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/superadmin/state-panels";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { QueryError } from "@/components/ui/query-error";
 
 export const Route = createFileRoute("/admin/audit/")({
   component: AuditLogPage,
@@ -137,6 +138,7 @@ function AuditLogPage() {
 
   return (
     <div className="space-y-6">
+      <QueryError query={options} what="Filter options" />
       <PageHeader
         eyebrow="Security"
         title="Audit log"

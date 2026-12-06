@@ -62,6 +62,7 @@ function SchoolSmsAccountWorkspace({
     ]);
   };
   const save = useMutation({
+    meta: { silent: true },
     gcTime: 0,
     mutationFn: (input: SchoolHubtelConnectionInput) =>
       apiFetch<SmsStatus>(scopedEndpoint, {
@@ -79,6 +80,7 @@ function SchoolSmsAccountWorkspace({
     },
   });
   const remove = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(scopedEndpoint, { method: "DELETE" }),
     onSuccess: async () => {
       setConfirmDisconnect(false);

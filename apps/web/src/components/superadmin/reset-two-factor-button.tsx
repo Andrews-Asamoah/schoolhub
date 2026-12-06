@@ -20,6 +20,7 @@ export function ResetTwoFactorButton({ schoolId, userId, name, onDone }: ResetTw
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/super-admin/schools/${schoolId}/admins/${userId}/reset-two-factor`, { method: "POST", body: JSON.stringify({}) }),
     onSuccess: () => { setOpen(false); onDone(); },
   });

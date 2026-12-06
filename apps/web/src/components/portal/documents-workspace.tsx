@@ -11,6 +11,7 @@ import { apiDownload, apiFetch } from "@/lib/api";
 
 import { useSchoolOrganization } from "@/components/school/school-organization";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { InlineError } from "@/components/ui/inline-error";
 
 interface SchoolDocument {
   id: string;
@@ -74,7 +75,7 @@ export function DocumentsWorkspace() {
       if (inputRef.current) inputRef.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   const deleteMutation = useMutation({
@@ -141,6 +142,7 @@ export function DocumentsWorkspace() {
           <label className="grid gap-1.5 text-xs font-medium text-foreground">Description <span className="font-normal text-muted-foreground">(optional)</span><input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="What is this document for?" className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
           <div className="grid min-w-0 gap-1.5"><label htmlFor="school-document-file" className="text-xs font-medium text-foreground">File <span className="font-normal text-muted-foreground">· PDF, JPEG, PNG, WebP · 10 MB max</span></label><input ref={inputRef} id="school-document-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full min-w-0 text-xs text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-xs file:font-semibold file:text-foreground hover:file:bg-accent" /></div>
           <label className="grid gap-1.5 text-xs font-medium">Audience<FormSelect value={audience} onChange={e => setAudience(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="STAFF">School staff</option><option value="LEADERSHIP">School leadership only</option></FormSelect></label>
+          <InlineError error={uploadMutation.error} />
           <button type="submit" disabled={uploadMutation.isPending} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{uploadMutation.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <FileUp className="size-4" />}{uploadMutation.isPending ? "Uploading…" : "Upload"}</button>
         </form>}
 

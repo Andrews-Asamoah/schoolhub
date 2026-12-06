@@ -21,6 +21,7 @@ import { useSchoolRole } from "@/components/school/school-role-switcher";
 import { TimetableBulkImport } from "@/components/school/timetable-bulk-import";
 import { apiFetch } from "@/lib/api";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { QueryError } from "@/components/ui/query-error";
 
 interface Period { id: string; name: string; startTime: string; endTime: string; sortOrder: number; departmentId: string | null }
 interface Department { id: string; name: string; code: string }
@@ -185,6 +186,7 @@ export function TimetableWorkspace() {
 
   return (
     <div className="space-y-5">
+      <QueryError query={mineQuery} what="Timetable" />
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div role="tablist" aria-label="Timetable view" className="flex rounded-lg border border-border p-0.5">
@@ -426,6 +428,7 @@ function EntryEditor({
   const teacherChoices = setup.teachers.filter((teacher) => qualifiedTeacherIds.has(teacher.id));
 
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: SaveTimetableEntryInput) =>
       apiFetch(
         entry ? `/timetable/entries/${entry.id}?academicYearId=${setup.academicYear!.id}` : `/timetable/entries?academicYearId=${setup.academicYear!.id}`,
@@ -434,6 +437,7 @@ function EntryEditor({
     onSuccess: onSaved,
   });
   const remove = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/timetable/entries/${entry!.id}`, { method: "DELETE" }),
     onSuccess: onSaved,
   });
@@ -622,6 +626,7 @@ function PeriodManager({
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (input: { name: string; startTime: string; endTime: string; departmentId: string | null }) =>
       apiFetch(editingId && editingId !== "new" ? `/timetable/periods/${editingId}` : "/timetable/periods", {
         method: editingId && editingId !== "new" ? "PATCH" : "POST",
@@ -630,10 +635,12 @@ function PeriodManager({
     onSuccess: async () => { setEditingId(null); await onChanged(); },
   });
   const remove = useMutation({
+    meta: { silent: true },
     mutationFn: (id: string) => apiFetch(`/timetable/periods/${id}`, { method: "DELETE" }),
     onSuccess: onChanged,
   });
   const copy = useMutation({
+    meta: { silent: true },
     mutationFn: (input: { fromDepartmentId: string | null; toDepartmentIds: string[] }) =>
       apiFetch<CopyResult>("/timetable/periods/copy", { method: "POST", body: JSON.stringify(input) }),
     onSuccess: async (result) => { setCopyResult(result); setTargets([]); await onChanged(); },
@@ -795,6 +802,7 @@ function RoomManager({ rooms, onClose, onChanged }: { rooms: Room[]; onClose: ()
   const [problem, setProblem] = useState<string | null>(null);
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (input: { name: string; capacity?: number }) =>
       apiFetch(editingId && editingId !== "new" ? `/timetable/classrooms/${editingId}` : "/timetable/classrooms", {
         method: editingId && editingId !== "new" ? "PATCH" : "POST",
@@ -803,6 +811,7 @@ function RoomManager({ rooms, onClose, onChanged }: { rooms: Room[]; onClose: ()
     onSuccess: async () => { setEditingId(null); await onChanged(); },
   });
   const remove = useMutation({
+    meta: { silent: true },
     mutationFn: (id: string) => apiFetch(`/timetable/classrooms/${id}`, { method: "DELETE" }),
     onSuccess: onChanged,
   });

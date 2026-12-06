@@ -14,6 +14,7 @@ import {
   type AnnouncementItem,
 } from "./announcement-utils";
 import { AnnouncementBrowser } from "./announcement-browser";
+import { QueryError } from "@/components/ui/query-error";
 
 const READ_STORAGE_KEY = "schoolhub-read-announcements";
 
@@ -67,6 +68,7 @@ export function StudentAnnouncementsView() {
 
   return (
     <div className="space-y-6">
+      <QueryError query={announcementsQuery} what="Announcements" />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-black text-foreground">School Notices &amp; Announcements</h2>

@@ -200,7 +200,7 @@ export function AssessmentEntryWorkspace({
     });
   }, [onClearMarks, setExcuseDraft]);
 
-  const save = useMutation({
+  const save = useMutation({ // errors-allow: the toast is the message; the error only decides whether to offer "Discard draft"
     mutationFn: (body: unknown) => apiFetch<Sheet>("/assessments/entry", { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: (result) => {
       setDraft({});

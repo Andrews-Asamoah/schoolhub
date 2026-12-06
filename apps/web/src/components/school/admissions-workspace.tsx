@@ -17,6 +17,7 @@ import { WorkspaceEmptyState } from "@/components/school/workspace-ui";
 import { apiFetch, errorText } from "@/lib/api";
 import { getTenantSubdomain, useTenantSchool } from "@/lib/tenant";
 import { platform } from "@schoolhub/platform";
+import { QueryError } from "@/components/ui/query-error";
 
 interface ClassOption {
   id: string;
@@ -285,6 +286,7 @@ function IntakeForm({ cycle, onDone }: { cycle: Cycle | null; onDone: () => void
   const terms = years.find((y) => y.id === academicYearId)?.terms ?? [];
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (body: unknown) =>
       apiFetch(cycle ? `/admissions/cycles/${cycle.id}` : "/admissions/cycles", {
         method: cycle ? "PATCH" : "POST",
@@ -320,6 +322,8 @@ function IntakeForm({ cycle, onDone }: { cycle: Cycle | null; onDone: () => void
 
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
+      <QueryError query={yearsQuery} what="Academic years" />
+      <QueryError query={classesQuery} what="Classes" />
       <h3 className="text-sm font-bold text-foreground">{cycle ? "Edit intake" : "New intake"}</h3>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="text-xs font-semibold sm:col-span-2">
@@ -453,6 +457,7 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
     retry: false,
   });
   const withdraw = useMutation({
+    meta: { silent: true },
     mutationFn: (id: string) => apiFetch(`/admissions/applications/${id}/fee/exemption`, { method: "DELETE" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admissions"] }),
   });
@@ -471,6 +476,7 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["admissions"] });
   const act = useMutation({
+    meta: { silent: true },
     mutationFn: ({ path, body }: { path: string; body?: unknown }) =>
       apiFetch<any>(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
     onSuccess: refresh,
@@ -500,6 +506,8 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
 
   return (
     <div className="space-y-4">
+      <QueryError query={query} what="Applications" />
+      <QueryError query={summaryQuery} what="Fee summary" />
       {summaryQuery.data && (
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-border bg-card p-4">
@@ -867,6 +875,7 @@ function ReceiveFeeDialog({
   const [notes, setNotes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const receive = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch<{ receipt: { receiptNumber: string; amount: string } }>(`/admissions/applications/${app.id}/fee/receive`, {
         method: "POST",
@@ -907,6 +916,7 @@ function ReceiveFeeDialog({
 function ExemptFeeDialog({ app, onClose, onDone }: { app: Application; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const exempt = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch(`/admissions/applications/${app.id}/fee/exemption`, {
         method: "POST",
@@ -969,6 +979,7 @@ function ExamCell({ app, canEdit, onSaved }: { app: Application; canEdit: boolea
   const feePending = app.feeStatus === "PENDING";
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (body: Record<string, unknown>) =>
       apiFetch(`/admissions/applications/${app.id}/exam`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: () => {

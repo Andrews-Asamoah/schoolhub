@@ -81,6 +81,7 @@ export function AttendanceReviewWorkspace({ classId, canManage }: {
     await qc.invalidateQueries({ queryKey: ["attendance-calendar"] });
   };
   const approve = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch("/attendance/calendar/exclusions", {
       method: "POST", body: JSON.stringify({
         studentId, termId, date, reason: exclusionReason.trim(),
@@ -92,6 +93,7 @@ export function AttendanceReviewWorkspace({ classId, canManage }: {
     },
   });
   const revoke = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/attendance/calendar/exclusions/${encodeURIComponent(revokeId)}`, {
       method: "DELETE", body: JSON.stringify({ reason: revokeReason.trim() }),
     }),
@@ -101,6 +103,7 @@ export function AttendanceReviewWorkspace({ classId, canManage }: {
     },
   });
   const closure = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/attendance/calendar/${encodeURIComponent(termId)}/closures`, {
       method: "POST", body: JSON.stringify({
         date: closureDate, label: closureLabel.trim(),

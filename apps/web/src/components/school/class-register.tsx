@@ -48,6 +48,7 @@ export function ClassRegister({ classId, className, canMark }: { classId: string
     retry: false,
   });
   const markedDatesQuery = useQuery({
+    meta: { silent: true }, // only marks days in the date picker
     queryKey: ["attendance", "class", classId, "marked-dates"],
     queryFn: () => apiFetch<string[]>(`/attendance/class/${classId}/dates`),
     enabled: Boolean(classId),

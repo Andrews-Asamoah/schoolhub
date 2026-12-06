@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { apiFetch, errorText } from "@/lib/api";
 import { DeletionImpactSummary } from "@/components/school/deletion-impact-summary";
 import { formatRequestDate, type DeletionImpact, type DeletionRequest } from "@/lib/student-deletion";
+import { QueryError } from "@/components/ui/query-error";
 
 /**
  * For wrongly created students: ask the platform administrator to remove the
@@ -20,6 +21,7 @@ export function StudentDeletionPanel({ studentId, studentName }: { studentId: st
     queryFn: () => apiFetch<DeletionRequest[]>(`/student-deletion-requests?studentId=${encodeURIComponent(studentId)}`),
   });
   const cancel = useMutation({
+    meta: { silent: true },
     mutationFn: (id: string) => apiFetch(`/student-deletion-requests/${id}`, { method: "DELETE" }),
     onSuccess: () => { setCancelling(false); void queryClient.invalidateQueries({ queryKey: ["student-deletion", studentId] }); },
   });
@@ -29,6 +31,7 @@ export function StudentDeletionPanel({ studentId, studentName }: { studentId: st
 
   return (
     <section aria-label="Permanent deletion" className="mt-4 rounded-xl border border-destructive/30 bg-card p-4">
+      <QueryError query={requests} what="Deletion requests" />
       <h3 className="text-sm font-semibold text-foreground">Created by mistake?</h3>
       {pending ? (
         <div className="mt-2 space-y-2 text-sm">
@@ -69,6 +72,7 @@ function RequestDialog({ studentId, studentName, onClose }: { studentId: string;
     retry: false,
   });
   const send = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch("/student-deletion-requests", { method: "POST", body: JSON.stringify({ studentId, reason }) }),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["student-deletion", studentId] }); onClose(); },
   });

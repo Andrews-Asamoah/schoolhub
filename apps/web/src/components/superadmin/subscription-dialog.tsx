@@ -47,6 +47,7 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
   const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "YEARLY">(school.subscription?.billingCycle ?? "MONTHLY");
   const plans = useQuery({ queryKey: ["superadmin", "subscription-plans"], queryFn: () => apiFetch<Array<{ id: string; name: string; code: string; monthlyPrice: string | number; yearlyPrice: string | number; currency: string; isActive: boolean }>>("/super-admin/subscription-plans"), staleTime: 30_000, refetchOnWindowFocus: true });
   const planMutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/super-admin/schools/${school.id}/plan`, { method: "PATCH", body: JSON.stringify({ planId, billingCycle }) }),
     onSuccess: async () => {
       await Promise.all([
@@ -58,6 +59,7 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
   const firstRef = useRef<HTMLButtonElement>(null);
 
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => {
       const body: { status: string; expiresAt?: string | null; note?: string; desktopEnabled?: boolean | null } = { status };
       if (desktopAccess !== initialDesktop) body.desktopEnabled = desktopAccess === "plan" ? null : desktopAccess === "true";

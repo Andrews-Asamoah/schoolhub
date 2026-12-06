@@ -218,14 +218,14 @@ function WorkspaceContent({ pageId }: { pageId: string }) {
   const { activeRole } = useSchoolRole();
   const canManageClasses = ["owner", "admin", "headteacher"].includes(activeRole ?? "");
 
-  const classesQuery = useQuery({
+  const classesQuery = useQuery({ // errors-allow: passed to the screen, which shows the error
     queryKey: ["academics", "classes"],
     queryFn: () => apiFetch<SchoolClass[]>("/academics/classes"),
     enabled:
       isSignedIn && ["classes", "attendance", "enrollments"].includes(pageId),
     retry: false,
   });
-  const departmentsQuery = useQuery({
+  const departmentsQuery = useQuery({ // errors-allow: passed to the screen, which shows the error
     queryKey: ["academics", "departments"],
     queryFn: () =>
       apiFetch<
@@ -240,19 +240,19 @@ function WorkspaceContent({ pageId }: { pageId: string }) {
     enabled: isSignedIn && pageId === "classes",
     retry: false,
   });
-  const classTeachersQuery = useQuery({
+  const classTeachersQuery = useQuery({ // errors-allow: passed to the screen, which shows the error
     queryKey: ["academics", "class-teachers"],
     queryFn: () => apiFetch<ClassTeacher[]>("/academics/teachers"),
     enabled: isSignedIn && pageId === "classes" && canManageClasses,
     retry: false,
   });
-  const yearsQuery = useQuery({
+  const yearsQuery = useQuery({ // errors-allow: passed to the screen, which shows the error
     queryKey: ["schools", "academic-years"],
     queryFn: () => apiFetch<AcademicYear[]>("/schools/academic-years"),
     enabled: isSignedIn && ["academic-years", "enrollments"].includes(pageId),
     retry: false,
   });
-  const schoolQuery = useQuery({
+  const schoolQuery = useQuery({ // errors-allow: passed to the screen, which shows the error
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<School>("/schools/current"),
     enabled: isSignedIn && pageId === "settings",

@@ -24,6 +24,7 @@ export function SyncDevicesPanel({ scope = "mine" }: { scope?: "mine" | "school"
     retry: false,
   });
   const revoke = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, reason }: { id: string; reason: string }) => apiFetch(`/sync/devices/${encodeURIComponent(id)}/revoke`, { method: "POST", body: JSON.stringify({ reason }) }),
     onSuccess: async () => {
       const current = selected?.current;

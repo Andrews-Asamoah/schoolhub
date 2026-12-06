@@ -43,6 +43,7 @@ const TRACKING_TABS = [["sheets", "Class sheets"], ["teachers", "By teacher"], [
 export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
   const queryClient = useQueryClient();
   const school = useQuery({
+    meta: { silent: true }, // only the school's name and logo for a header on the printout
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
     staleTime: 15 * 60_000,
@@ -77,6 +78,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
   // Class and teacher choices come from the unfiltered sheet set, so a filter never empties its own dropdown.
   const filtered = classId !== ALL || teacherId !== ALL || status !== ALL;
   const unfiltered = useQuery({
+    meta: { silent: true }, // only fills the class and teacher filters
     queryKey: ["assessments", "tracking", activeTemplateId, ALL, ALL, ALL],
     queryFn: () => apiFetch<TrackingOverview>(`/assessments/tracking?templateId=${activeTemplateId}`),
     // With no filter the screen's own overview already is the unfiltered set, so asking again would repeat the request.

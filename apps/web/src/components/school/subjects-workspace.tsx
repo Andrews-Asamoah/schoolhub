@@ -20,6 +20,7 @@ import { apiFetch } from "@/lib/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { confirmAction } from "@/components/ui/confirm-host";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/data-table";
+import { QueryError } from "@/components/ui/query-error";
 
 interface SubjectRow {
   id: string;
@@ -98,6 +99,7 @@ export function SubjectsWorkspace() {
   };
 
   const saveMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, input }: { id?: string; input: SaveSubjectInput }) =>
       apiFetch(id ? `/subjects/${id}` : "/subjects", {
         method: id ? "PATCH" : "POST",
@@ -109,6 +111,7 @@ export function SubjectsWorkspace() {
     },
   });
   const statusMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (subject: SubjectRow) =>
       apiFetch(`/subjects/${subject.id}`, {
         method: "PATCH",
@@ -123,10 +126,12 @@ export function SubjectsWorkspace() {
     onSuccess: refresh,
   });
   const deleteMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (subject: SubjectRow) => apiFetch(`/subjects/${subject.id}`, { method: "DELETE" }),
     onSuccess: refresh,
   });
   const assignmentsMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async ({ id, classes, team }: { id: string; classes: SetSubjectClassesInput; team: SetSubjectTeachingTeamInput }) => {
       const retainedTeacherIds = [
         ...team.teacherIds,
@@ -274,6 +279,8 @@ export function SubjectsWorkspace() {
 
   return (
     <div className="space-y-5">
+      <QueryError query={teachersQuery} what="Teachers" />
+      <QueryError query={classesQuery} what="Classes" />
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-1 flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">

@@ -97,6 +97,7 @@ const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 
 export function AccountantFinanceReportingWorkspace() {
   const schoolScope = getClientSubdomain();
   const schoolQuery = useQuery({
+    meta: { silent: true }, // only the school's name and logo for a header
     queryKey: ["school", "current", schoolScope],
     queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
     staleTime: 15 * 60_000,

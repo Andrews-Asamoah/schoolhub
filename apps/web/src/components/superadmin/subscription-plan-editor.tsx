@@ -77,6 +77,7 @@ export function SubscriptionPlanEditor({ plan, onClose, onSaved }: {
   const [discarding, setDiscarding] = useState(false);
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () => {
       const { featuresText, desktopEnabled, code, ...fields } = draft;
       const body = {

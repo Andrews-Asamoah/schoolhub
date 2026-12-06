@@ -9,6 +9,7 @@ import { FinanceReadOnlyNotice, useFinanceAccess } from "@/components/portal/fin
 import { LabeledField } from "@/components/forms/labeled-controls";
 
 import { formatGhs as money } from "@/lib/format";
+import { InlineError } from "@/components/ui/inline-error";
 interface FeeRegistryItem {
   id: string;
   name: string;
@@ -146,7 +147,7 @@ export function FeeStructuresWorkspace() {
       setDraft(freshDraft());
       await queryClient.invalidateQueries({ queryKey: ["finance", "fee-structures"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const updateStructure = useMutation({
     mutationFn: ({ id, input }: { id: string; input: FeeStructureInput }) =>
@@ -162,7 +163,7 @@ export function FeeStructuresWorkspace() {
       setDraft(freshDraft());
       await queryClient.invalidateQueries({ queryKey: ["finance", "fee-structures"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const setActive = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
@@ -187,7 +188,7 @@ export function FeeStructuresWorkspace() {
       setRegistryDescription("");
       await queryClient.invalidateQueries({ queryKey: ["finance", "fee-item-registry"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   function submitStructure(event: FormEvent<HTMLFormElement>) {
@@ -352,6 +353,8 @@ export function FeeStructuresWorkspace() {
             <div className="flex items-center justify-between rounded-xl bg-primary/5 p-3"><span className="text-sm font-semibold text-foreground">Structure total</span><span className="text-lg font-bold tabular-nums text-foreground">{money(draftTotal)}</span></div>
           </div>
           {(editingStructure ? updateStructure.error : createStructure.error) && <ErrorState message={(editingStructure ? updateStructure.error : createStructure.error)?.message ?? "The fee structure could not be saved."} />}
+          <InlineError error={createStructure.error} />
+          <InlineError error={updateStructure.error} />
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={closeStructureForm} disabled={createStructure.isPending || updateStructure.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={createStructure.isPending || updateStructure.isPending}>{(createStructure.isPending || updateStructure.isPending) && <LoaderCircle className="size-4 animate-spin" />}{editingStructure ? "Save changes" : draftMode === "duplicate" ? "Save as new structure" : "Save fee structure"}</button></div>
         </form>
       </Modal>}
@@ -360,6 +363,7 @@ export function FeeStructuresWorkspace() {
         <form onSubmit={(event) => { event.preventDefault(); createRegistryItem.mutate({ name: registryName.trim(), description: registryDescription.trim() || undefined }); }} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2"><LabeledField label="Category name"><input className={fieldClass} required minLength={2} maxLength={120} value={registryName} onChange={(event) => setRegistryName(event.target.value)} placeholder="e.g. Tuition, ICT, Transport" /></LabeledField><LabeledField label="Description (optional)"><input className={fieldClass} maxLength={500} value={registryDescription} onChange={(event) => setRegistryDescription(event.target.value)} placeholder="Short description" /></LabeledField></div>
           {createRegistryItem.error && <ErrorState message={createRegistryItem.error.message} />}
+          <InlineError error={createRegistryItem.error} />
           <div className="flex justify-end"><button type="submit" className={primaryButton} disabled={createRegistryItem.isPending || registryName.trim().length < 2}>{createRegistryItem.isPending && <LoaderCircle className="size-4 animate-spin" />} Add category</button></div>
         </form>
         <div className="mt-5 border-t border-border pt-4"><h3 className="text-sm font-semibold text-foreground">Saved categories ({registryItems.length})</h3>{registryQuery.isPending ? <p className="mt-2 text-sm text-muted-foreground">Loading categories…</p> : registryQuery.error ? <ErrorState message={registryQuery.error.message} /> : registryItems.length ? <div className="mt-3 divide-y divide-border">{registryItems.map(item => <div key={item.id} className="flex items-start gap-3 py-2.5"><Tags className="mt-0.5 size-4 text-muted-foreground" /><div><p className="text-sm font-medium text-foreground">{item.name}</p>{item.description && <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>}</div></div>)}</div> : <p className="mt-2 text-sm text-muted-foreground">No categories saved yet.</p>}</div>

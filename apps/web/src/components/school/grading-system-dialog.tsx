@@ -82,6 +82,7 @@ export function GradingSystemDialog({
   const problems = parsed.success ? [] : [...new Set(parsed.error.issues.map((issue) => issue.message))];
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: (body: unknown) =>
       apiFetch<{ id: string }>(editing ? `/assessments/setup/grading-systems/${system!.id}` : "/assessments/setup/grading-systems", {
         method: editing ? "PUT" : "POST",

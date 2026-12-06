@@ -45,6 +45,7 @@ export function BusUsersWorkspace() {
   });
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch<{ count: number }>("/finance/bus-users", {
       method: "PUT", body: JSON.stringify({ termId, studentIds: selection, status: action }),
     }),
@@ -58,6 +59,7 @@ export function BusUsersWorkspace() {
     },
   });
   const linkFee = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
       apiFetch(`/finance/bus-fees/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
     onSuccess: async () => {

@@ -141,6 +141,7 @@ export function NotificationDeliveryWorkspace() {
     refetchInterval: 30000,
   });
   const verifyEmail = useMutation({
+    meta: { silent: true },
     mutationFn: async () => {
       const email = session.data?.user.email;
       if (!email) throw new Error("Sign in to verify your email.");
@@ -155,6 +156,7 @@ export function NotificationDeliveryWorkspace() {
     },
   });
   const checkVerification = useMutation({
+    meta: { silent: true },
     mutationFn: async () => {
       const result = await authClient.getSession({ query: { disableCookieCache: true } });
       if (result.error) throw new Error(result.error.message ?? "Unable to check email verification.");
@@ -166,6 +168,7 @@ export function NotificationDeliveryWorkspace() {
   const invalidate = () =>
     client.invalidateQueries({ queryKey: ["notification-delivery"] });
   const savePreferences = useMutation({
+    meta: { silent: true },
     mutationFn: (value: Settings) =>
       apiFetch("/notifications/delivery/preferences", {
         method: "PATCH",
@@ -177,6 +180,7 @@ export function NotificationDeliveryWorkspace() {
     onSuccess: invalidate,
   });
   const saveSettings = useMutation({
+    meta: { silent: true },
     mutationFn: (value: Settings) =>
       apiFetch("/notifications/delivery/settings", {
         method: "PATCH",
@@ -185,6 +189,7 @@ export function NotificationDeliveryWorkspace() {
     onSuccess: invalidate,
   });
   const retry = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch(`/notifications/delivery/${retryId}/retry`, {
         method: "POST",

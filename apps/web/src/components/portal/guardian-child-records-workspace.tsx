@@ -58,13 +58,13 @@ export function GuardianChildRecordsWorkspace({ view }: { view: View }) {
   const wards = wardsQuery.data ?? [];
   const [selectedId, setStudentId] = useGuardianWard(wards);
   const selectedWard = wards.find((ward) => ward.id === selectedId);
-  const attendanceQuery = useQuery({
+  const attendanceQuery = useQuery({ // errors-allow: passed to its panel, which shows a retry state
     queryKey: ["guardian", "attendance", selectedId],
     queryFn: () => apiFetch<AttendanceData>(`/attendance/guardian/${encodeURIComponent(selectedId)}`),
     enabled: view === "attendance" && Boolean(selectedId),
     retry: false,
   });
-  const timetableQuery = useQuery({
+  const timetableQuery = useQuery({ // errors-allow: passed to its panel, which shows a retry state
     queryKey: ["guardian", "timetable", selectedId],
     queryFn: () => apiFetch<TimetableData>(`/timetable/guardian/${encodeURIComponent(selectedId)}`),
     enabled: view === "timetable" && Boolean(selectedId),

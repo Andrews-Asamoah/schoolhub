@@ -96,6 +96,7 @@ export function SchoolUserSupportDesk() {
   });
 
   const createMutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch<CaseSummary>("/support/school-cases", {
       method: "POST",
       body: JSON.stringify({
@@ -112,14 +113,17 @@ export function SchoolUserSupportDesk() {
     },
   });
   const replyMutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch<CaseDetail>(`/support/school-cases/${selectedId}/replies`, { method: "POST", body: JSON.stringify({ message: reply }) }),
     onSuccess: async () => { setReply(""); await client.invalidateQueries({ queryKey: ["support", "school-case", selectedId] }); await client.invalidateQueries({ queryKey: ["support", "school-cases"] }); },
   });
   const statusMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (status: "IN_PROGRESS" | "RESOLVED" | "CLOSED") => apiFetch(`/support/school-cases/${selectedId}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["support", "school-case", selectedId] }); await client.invalidateQueries({ queryKey: ["support", "school-cases"] }); },
   });
   const escalateMutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch(`/support/school-cases/${selectedId}/escalate`, {
       method: "POST", body: JSON.stringify({ requestedAccessLevel: requestedAccessLevel || null }),
     }),
@@ -129,6 +133,7 @@ export function SchoolUserSupportDesk() {
     },
   });
   const resetMutation = useMutation({
+    meta: { silent: true },
     mutationFn: () => apiFetch<TempCredentials>(`/support/school-cases/${selectedId}/reset-login`, { method: "POST" }),
     onSuccess: (result) => { setCredentials(result); setFeedback("A temporary password was issued. Share it only with the verified user; they must choose a new password at sign-in."); },
   });

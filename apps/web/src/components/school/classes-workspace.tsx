@@ -113,6 +113,7 @@ export function ClassesWorkspace({
   const [showDepartmentImport, setShowDepartmentImport] = useState(false);
 
   const classMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: CreateClassInput) =>
       apiFetch<ClassRecord>("/academics/classes", {
         method: "POST",
@@ -125,6 +126,7 @@ export function ClassesWorkspace({
     },
   });
   const updateClassMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, input }: { id: string; input: UpdateClassInput }) =>
       apiFetch<ClassRecord>(`/academics/classes/${id}`, {
         method: "PATCH",
@@ -137,6 +139,7 @@ export function ClassesWorkspace({
     },
   });
   const departmentMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: CreateDepartmentInput) =>
       apiFetch<DepartmentOption>("/academics/departments", {
         method: "POST",
@@ -805,6 +808,7 @@ function ClassTeacherAssignmentsPanel({
       ),
   });
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: CreateClassTeacherAssignmentInput) =>
       apiFetch<ClassTeacherAssignment>(
         `/academics/classes/${schoolClass.id}/teacher-assignments`,

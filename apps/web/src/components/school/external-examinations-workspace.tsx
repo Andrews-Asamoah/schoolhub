@@ -7,6 +7,7 @@ import {apiFetch} from "@/lib/api";
 import {ExternalBeceImportWorkspace} from "./external-bece-import-workspace";
 import {useSchoolRole} from "@/components/school/school-role-switcher";
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from "@/components/ui/select";
+import { QueryError } from "@/components/ui/query-error";
 
 type Exam={
   id:string;name:string;examYear:number;status:"DRAFT"|"OPEN"|"LOCKED";
@@ -89,16 +90,16 @@ export function ExternalExaminationsWorkspace(){
   const refresh=async()=>{
     await client.invalidateQueries({queryKey:["external-bece"]});
   };
-  const create=useMutation({mutationFn:()=>apiFetch("/external-exams/bece",{
+  const create=useMutation({ meta: { silent: true },mutationFn:()=>apiFetch("/external-exams/bece",{
     method:"POST",body:JSON.stringify({classId,academicYearId:yearId,examYear:Number(examYear)}),
   }),onSuccess:async()=>{toast.success("BECE register created with frozen candidates and subjects.");await refresh();}});
-  const open=useMutation({mutationFn:()=>apiFetch("/external-exams/"+
+  const open=useMutation({ meta: { silent: true },mutationFn:()=>apiFetch("/external-exams/"+
     encodeURIComponent(current!.id)+"/open",{method:"PATCH"}),
     onSuccess:async()=>{toast.success("Register opened for authorised staff entry.");await refresh();}});
-  const lock=useMutation({mutationFn:()=>apiFetch("/external-exams/"+
+  const lock=useMutation({ meta: { silent: true },mutationFn:()=>apiFetch("/external-exams/"+
     encodeURIComponent(current!.id)+"/lock",{method:"PATCH"}),
     onSuccess:async()=>{toast.success("Headteacher attestation recorded. Register is now locked.");await refresh();}});
-  const save=useMutation({mutationFn:()=>apiFetch("/external-exams/results",{
+  const save=useMutation({ meta: { silent: true },mutationFn:()=>apiFetch("/external-exams/results",{
     method:"PUT",body:JSON.stringify({paperId:paper!.id,sourceReference:sourceReference.trim(),
       entries:changes}),
   }),onSuccess:async()=>{
@@ -106,7 +107,7 @@ export function ExternalExaminationsWorkspace(){
     await client.invalidateQueries({queryKey:["external-bece","sheet",paper?.id]});
     await client.invalidateQueries({queryKey:["external-bece","summary",current?.id]});
   }});
-  const index=useMutation({mutationFn:({id,indexNumber,expectedVersion}:{
+  const index=useMutation({ meta: { silent: true },mutationFn:({id,indexNumber,expectedVersion}:{
     id:string;indexNumber:string;expectedVersion:number})=>
       apiFetch("/external-exams/candidates/"+encodeURIComponent(id)+"/index",{
         method:"PUT",body:JSON.stringify({indexNumber,expectedVersion}),
@@ -123,6 +124,7 @@ export function ExternalExaminationsWorkspace(){
     summary.data.papers.every(p=>p.pending===0));
 
   return <div className="space-y-5">
+    <QueryError query={summary} what="External exam summary" />
     <section className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-start gap-3"><ShieldCheck className="size-6 text-primary"/>
         <div><h2 className="text-lg font-bold">Examinations · External (BECE)</h2>

@@ -31,7 +31,7 @@ interface SchoolBranding {
  * pupils and guardians receive, so what the admin approves is what families get.
  */
 export function ReportTemplatePreview({ template, onClose }: { template: PreviewTemplate; onClose: () => void }) {
-  const school = useQuery({ queryKey: ["school", "current"], queryFn: () => apiFetch<SchoolBranding>("/schools/current"), staleTime: 5 * 60_000 });
+  const school = useQuery({ meta: { silent: true }, /* only the school's name and logo for a header */ queryKey: ["school", "current"], queryFn: () => apiFetch<SchoolBranding>("/schools/current"), staleTime: 5 * 60_000 });
   const sample = useMemo(() => buildSampleReport(template.layout?.type), [template.layout?.type]);
   return (
     <PortalModal

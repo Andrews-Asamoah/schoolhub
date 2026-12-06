@@ -28,6 +28,7 @@ import { AcademicStructureBulkImport } from "@/components/school/academic-struct
 import { BulkImportButton } from "@/components/bulk-import/bulk-import-button";
 import { labeledInputClasses } from "@/components/forms/labeled-controls";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { QueryError } from "@/components/ui/query-error";
 
 interface ClubMemberRecord {
   id: string;
@@ -134,6 +135,7 @@ export function ClubsWorkspace() {
   });
 
   const saveMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async ({
       id,
       input,
@@ -171,6 +173,7 @@ export function ClubsWorkspace() {
   });
 
   const addMemberMutation = useMutation({
+    meta: { silent: true },
     mutationFn: async ({
       clubId,
       studentId,
@@ -279,6 +282,9 @@ export function ClubsWorkspace() {
 
   return (
     <div className="space-y-6">
+      <QueryError query={clubsQuery} what="Clubs" />
+      <QueryError query={teachersQuery} what="Teachers" />
+      <QueryError query={studentsQuery} what="Students" />
       {showBulkImport && (
         <AcademicStructureBulkImport
           kind="clubs"

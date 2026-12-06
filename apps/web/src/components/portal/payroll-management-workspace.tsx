@@ -21,6 +21,8 @@ import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { formatGhs as money } from "@/lib/format";
+import { QueryError } from "@/components/ui/query-error";
+import { InlineError } from "@/components/ui/inline-error";
 type PayrollStatus = "DRAFT" | "APPROVED" | "PAID" | "CANCELLED";
 type PaymentMethod = "CASH" | "BANK_TRANSFER" | "CHEQUE" | "MOBILE_MONEY" | "CARD" | "ONLINE" | "OTHER";
 interface PersonName {
@@ -115,6 +117,7 @@ export function PayrollManagementWorkspace() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("BANK_TRANSFER");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const schoolQuery = useQuery({
+    meta: { silent: true }, // only the school's name and logo for a header
     queryKey: ["school", "current"],
     queryFn: () => apiFetch<SchoolDocumentIdentity>("/schools/current"),
     enabled: Boolean(selectedRunId),
@@ -190,7 +193,7 @@ export function PayrollManagementWorkspace() {
       setTaxConfirmed(false);
       await queryClient.invalidateQueries({ queryKey: ["finance", "payroll"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const updateSalary = useMutation({
     mutationFn: ({ person, monthlySalary }: { person: SalaryPerson; monthlySalary: number }) =>
@@ -207,7 +210,7 @@ export function PayrollManagementWorkspace() {
         queryClient.invalidateQueries({ queryKey: ["finance", "payroll"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const updatePayroll = useMutation({
     mutationFn: (input: TransitionTarget & { paymentMethod?: PaymentMethod }) =>
@@ -226,7 +229,7 @@ export function PayrollManagementWorkspace() {
         queryClient.invalidateQueries({ queryKey: ["finance", "action-centre"] }),
       ]);
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
 
   function requestApproval(run: PayrollRecord) {
@@ -299,6 +302,7 @@ export function PayrollManagementWorkspace() {
         : "The school allows the accountant to approve their own payroll drafts."}
     </p>}
 
+    <QueryError query={readinessQuery} what="The payroll readiness check" />
     {readiness && !readiness.ready && <div role="alert" className="flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div><p className="font-semibold text-foreground">Payroll can’t be calculated for {monthName(Number(month), Number(year))} yet</p><p className="mt-1 text-muted-foreground">{readiness.problems[0]}{readiness.pendingDrafts ? ` ${readiness.pendingDrafts} draft setting(s) are waiting for approval.` : ""}</p></div>
       <button type="button" className={secondaryButton} onClick={() => setShowSettings(true)}><Settings2 className="size-4" /> Set up PAYE &amp; SSNIT</button>
@@ -378,6 +382,7 @@ export function PayrollManagementWorkspace() {
         <div className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">This value is used for future payroll drafts only. Saved or approved payroll runs will not be recalculated.</div>
         <LabeledField label="Monthly base salary (GHS)"><input type="number" min="0" max="10000000" step="0.01" required className={fieldClass} value={salaryDraft} onChange={event => setSalaryDraft(event.target.value)} placeholder="0.00" /></LabeledField>
 
+        <InlineError error={updateSalary.error} />
         <div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setSalaryTarget(null)} disabled={updateSalary.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={updateSalary.isPending}>{updateSalary.isPending && <LoaderCircle className="size-4 animate-spin" />}Save salary</button></div>
       </form>
     </Modal>}
@@ -393,6 +398,7 @@ export function PayrollManagementWorkspace() {
         <div className="rounded-xl border border-warning/30 bg-warning/5 p-4"><div className="flex gap-2"><AlertCircle className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><p className="text-sm font-semibold text-foreground">Payroll calculation assumptions</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Uses the approved PAYE and contribution settings effective at the end of the selected month. Drafts use each employee’s current monthly base salary. Employees without a positive salary are excluded. Verify the inputs for the selected month before generating a draft.</p></div></div></div>
         <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={taxConfirmed} onChange={event => setTaxConfirmed(event.target.checked)} /><span className="leading-5 text-foreground">I have verified employee salary inputs and confirm the resident PAYE schedule is appropriate for every employee included in this draft.</span></label>
 
+        <InlineError error={generatePayroll.error} />
         <div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setShowGenerate(false)} disabled={generatePayroll.isPending}>Cancel</button><button type="submit" className={primaryButton} disabled={generatePayroll.isPending || !taxConfirmed || readiness?.ready === false}>{generatePayroll.isPending && <LoaderCircle className="size-4 animate-spin" />} Generate draft</button></div>
       </form>
     </Modal>}
@@ -403,6 +409,7 @@ export function PayrollManagementWorkspace() {
         {transitionTarget.nextStatus === "CANCELLED" && <p className="text-sm leading-6 text-muted-foreground">Only draft runs can be cancelled. The saved payslip data will remain attached to the cancelled record for traceability.</p>}
         {transitionTarget.nextStatus === "PAID" && <><LabeledField label="Disbursement method"><Select value={paymentMethod} onValueChange={value => setPaymentMethod(value as PaymentMethod)}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent>{(["BANK_TRANSFER","CHEQUE","MOBILE_MONEY","CASH","CARD","ONLINE","OTHER"] as const).map(method => <SelectItem key={method} value={method}>{method.replaceAll("_"," ")}</SelectItem>)}</SelectContent></Select></LabeledField><label className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={paidConfirmation} onChange={event => setPaidConfirmation(event.target.checked)} /><span className="leading-5">I confirm the salaries have actually been disbursed or paid outside SchoolHub. This only records the status; it does not transfer funds.</span></label></>}
 
+        <InlineError error={updatePayroll.error} />
         <div className="flex justify-end gap-2 border-t border-border pt-4"><button type="button" className={secondaryButton} onClick={() => setTransitionTarget(null)} disabled={updatePayroll.isPending}>Back</button><button type="button" className={primaryButton} disabled={updatePayroll.isPending || (transitionTarget.nextStatus === "PAID" && !paidConfirmation)} onClick={() => updatePayroll.mutate({ ...transitionTarget, ...(transitionTarget.nextStatus === "PAID" ? { paymentMethod } : {}) })}>{updatePayroll.isPending && <LoaderCircle className="size-4 animate-spin" />}{transitionTarget.nextStatus === "APPROVED" ? "Approve payroll" : transitionTarget.nextStatus === "PAID" ? "Confirm paid" : "Cancel draft"}</button></div>
       </div>
     </Modal>}

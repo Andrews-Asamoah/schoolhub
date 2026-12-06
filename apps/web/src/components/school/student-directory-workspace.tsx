@@ -42,6 +42,7 @@ import {
 import { BulkImportButton } from "@/components/bulk-import/bulk-import-button";
 import { LabeledTextField, labeledInputClasses } from "@/components/forms/labeled-controls";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { QueryError } from "@/components/ui/query-error";
 
 interface Student {
   id: string;
@@ -171,6 +172,7 @@ export function StudentDirectoryWorkspace() {
   const [issued, setIssued] = useState<CredentialEntry[]>([]);
 
   const resetLoginMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id }: { id: string; name: string }) =>
       apiFetch<IssuedCredentials>(`/accounts/people/student/${id}/credentials`, {
         method: "POST",
@@ -374,6 +376,7 @@ export function StudentDirectoryWorkspace() {
 
   return (
     <div className="space-y-5">
+      <QueryError query={departmentsQuery} what="Departments" />
       <section className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-info/5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -539,6 +542,7 @@ function StudentEditor({
   const [photo, setPhoto] = useState<File | null>(null);
   const [guardians, setGuardians] = useState<GuardianDraft[]>([]);
   const mutation = useMutation({
+    meta: { silent: true },
     mutationFn: async (values: StudentFormValues) => {
       const payload = student
         ? updateStudentRecordSchema.parse(values)

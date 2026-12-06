@@ -125,6 +125,7 @@ export function EnrollmentWorkspace({
     retry: false,
   });
   const enrollmentMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (input: CreateEnrollmentInput) =>
       apiFetch<{ enrolledCount: number }>("/academics/enrollments", {
         method: "POST",

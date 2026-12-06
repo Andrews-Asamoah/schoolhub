@@ -137,6 +137,7 @@ function ApplyForm({ subdomain, intake }: { subdomain: string; intake: PublicInt
   const setSelection = (key: string) => (value: string) => setV((current) => ({ ...current, [key]: value }));
 
   const submit = useMutation({
+    meta: { silent: true },
     mutationFn: (body: unknown) =>
       apiFetch<Submitted>(`/admissions/public/${subdomain}/applications`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: setDone,
@@ -264,6 +265,7 @@ function TrackForm({ subdomain }: { subdomain: string }) {
   const [applicationNumber, setNumber] = useState("");
   const [contact, setContact] = useState("");
   const track = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch<Tracked>(`/admissions/public/${subdomain}/track`, {
         method: "POST",

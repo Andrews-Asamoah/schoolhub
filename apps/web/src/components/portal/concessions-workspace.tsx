@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { FinanceReadOnlyNotice, useFinanceAccess } from "@/components/portal/finance-access";
 
 import { formatGhs as money } from "@/lib/format";
+import { InlineError } from "@/components/ui/inline-error";
 type ValueType = "PERCENTAGE" | "FIXED";
 type StudentOption = {
   id: string;
@@ -96,7 +97,7 @@ export function ConcessionsWorkspace() {
       setPolicyName(""); setPolicyValue(""); toast.success("Sibling discount rule saved. It will apply to newly generated bills for eligible wards.");
       await client.invalidateQueries({ queryKey: ["finance", "concessions"] });
     },
-    onError: (error: Error) => toast.error(error.message),
+    meta: { silent: true },
   });
   const createScholarship = useMutation({
     mutationFn: (studentIds: string[]) => apiFetch<{ awardedCount: number }>("/finance/scholarships/bulk", {
@@ -164,6 +165,7 @@ export function ConcessionsWorkspace() {
             <label className="text-sm font-medium">Minimum linked wards<input className={cn(field, "mt-1")} type="number" min="2" max="30" value={minimumWardCount} onChange={(e) => setMinimumWardCount(e.target.value)} required /></label>
             <label className="text-sm font-medium">Discount type<Select value={policyType} onValueChange={(value) => setPolicyType(value as ValueType)}><SelectTrigger aria-label="Discount type" className={cn(field, "mt-1")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERCENTAGE">Percentage (%)</SelectItem><SelectItem value="FIXED">Fixed amount (GHS)</SelectItem></SelectContent></Select></label>
             <label className="text-sm font-medium sm:col-span-2">Discount value<input className={cn(field, "mt-1")} type="number" min="0.01" max={policyType === "PERCENTAGE" ? "100" : "100000000"} step="0.01" value={policyValue} onChange={(e) => setPolicyValue(e.target.value)} required /><span className="mt-1 block text-xs text-muted-foreground">{policyType === "PERCENTAGE" ? "Enter a percentage from 0.01% to 100%." : "The fixed discount is capped at the remaining bill amount."}</span></label>
+            <InlineError error={createPolicy.error} className="sm:col-span-2" />
             <button className={cn(primary, "sm:col-span-2")} type="submit" disabled={createPolicy.isPending}>{createPolicy.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />} Save sibling rule</button>
           </form>)}
           <div className="mt-5 space-y-2">

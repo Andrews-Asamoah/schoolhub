@@ -80,6 +80,7 @@ export function GradeBoundariesDialog({
   };
 
   const save = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch<BoundaryInfo>(`/assessments/setup/templates/${template.id}/boundaries`, {
         method: "PUT",
@@ -89,6 +90,7 @@ export function GradeBoundariesDialog({
       done(`Grade boundaries saved for ${result.subject.name} · ${result.term.name}. ${result.regraded ? `${result.regraded} pupil grade${result.regraded === 1 ? "" : "s"} updated.` : "No grades needed to change."}`),
   });
   const clear = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch<BoundaryInfo>(`/assessments/setup/templates/${template.id}/boundaries?subjectId=${subjectId}&termId=${term!.id}`, { method: "DELETE" }),
     onSuccess: (result) => done(`Boundaries cleared for ${result.subject.name}. Grades follow each pupil's position in their class again.`),

@@ -41,6 +41,7 @@ function SubscriptionInactivePage() {
   const [message, setMessage] = useState("");
 
   const ticket = useMutation({
+    meta: { silent: true },
     mutationFn: () =>
       apiFetch("/support/tickets", {
         method: "POST",

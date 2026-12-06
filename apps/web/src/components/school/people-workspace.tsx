@@ -305,6 +305,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
     retry: false,
   });
   const statusMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       apiFetch(`/people/${kind}/${id}/status`, {
         method: "PATCH",
@@ -315,6 +316,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
     },
   });
   const resetLoginMutation = useMutation({
+    meta: { silent: true },
     mutationFn: ({ id }: { id: string; name: string }) =>
       apiFetch<IssuedCredentials>(
         `/accounts/people/${kind === "teachers" ? "teacher" : kind === "staff" ? "staff" : "guardian"}/${id}/credentials`,
@@ -327,6 +329,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
     },
   });
   const createMutation = useMutation({
+    meta: { silent: true },
     mutationFn: (values: Values) => {
       if (editing) {
         return apiFetch<{ id: string; credentials?: IssuedCredentials | null; linkedExistingAccount?: boolean }>(

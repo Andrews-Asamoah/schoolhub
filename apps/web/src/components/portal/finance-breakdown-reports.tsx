@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 
 import { formatGhs as money } from "@/lib/format";
+import { QueryError } from "@/components/ui/query-error";
 interface AcademicTerm { id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string }
 interface AcademicYear { id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string; terms: AcademicTerm[] }
 interface Line { name: string; group: string; amount: string; count: number; sharePercent: string }
@@ -106,6 +107,7 @@ export function FinanceBreakdownReports() {
   const periodLabel = (p?: { from: string | null; to: string | null }) => p ? `${p.from ?? "start"} to ${p.to ?? "today"}` : "";
 
   return <section className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <QueryError query={yearsQuery} what="Academic years" />
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h3 className="text-lg font-semibold text-foreground">Income and expenditure breakdown</h3>
