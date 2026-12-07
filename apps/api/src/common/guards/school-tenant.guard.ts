@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { evaluateSubscriptionAccess, SUBSCRIPTION_INACTIVE } from "@schoolhub/shared";
+import { evaluateSubscriptionAccess, PLATFORM_STAFF_ROLE, SUBSCRIPTION_INACTIVE } from "@schoolhub/shared";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { actorFromRequest, writeAudit } from "../audit/audit.js";
 import { ALLOW_INACTIVE_SUBSCRIPTION } from "../decorators/allow-inactive-subscription.decorator.js";
@@ -20,9 +20,9 @@ import {
   schoolAdminTwoFactorRequired,
 } from "./two-factor.js";
 
-/** A superAdmin entering a school is audited at most once per window, not per request. */
+/** Platform support entering a school is audited at most once per window, not per request. */
 const ACCESS_AUDIT_WINDOW_MS = 15 * 60 * 1000;
-const recentSuperAdminAccess = new Map<string, number>();
+const recentPlatformSupportAccess = new Map<string, number>();
 
 const INACTIVE_MESSAGES: Record<string, string> = {
   SUSPENDED: "This school's subscription is suspended. Please contact SchoolHub support.",
@@ -86,6 +86,8 @@ export class SchoolTenantGuard implements CanActivate {
     }
     assertPasswordChangeNotPending(user);
     const isSuperAdmin = user.role === "superAdmin";
+    const isPlatformStaff = user.role === PLATFORM_STAFF_ROLE;
+    let platformStaffSupportAccess: { id: string; reason: string; level: string; ticketId: string } | undefined;
 
     // Determine active organization / school ID
     const detectedSubdomain = extractSubdomain(request);
@@ -99,6 +101,8 @@ export class SchoolTenantGuard implements CanActivate {
       if (!schoolBySubdomain) {
         throw new NotFoundException(`School domain "${detectedSubdomain}" does not exist.`);
       }
+
+      if (isSuperAdmin || isPlatformStaff) assertTwoFactorEnabled(user, "super-admin");
 
       if (isSuperAdmin) {
         const supportAccessId = request.headers["x-platform-support-access"];
@@ -124,6 +128,39 @@ export class SchoolTenantGuard implements CanActivate {
         }
         request.platformSupportAccess = supportAccess;
         request.schoolRole = "owner";
+        organizationId = schoolBySubdomain.organizationId;
+      } else if (isPlatformStaff) {
+        const supportAccessId = request.headers["x-platform-support-access"];
+        const grant = await this.prisma.client.platformSchoolGrant.findUnique({
+          where: { userId_schoolId: { userId: user.id, schoolId: schoolBySubdomain.id } },
+          select: { role: true, user: { select: { banned: true } } },
+        });
+        if (!grant || grant.role !== "SUPPORT" || grant.user.banned) {
+          throw new ForbiddenException("A School support assignment is required for this school.");
+        }
+        if (typeof supportAccessId !== "string" || !supportAccessId) {
+          throw new ForbiddenException("Open an authorized support request before entering this school.");
+        }
+        const supportAccess = await this.prisma.client.platformSupportAccess.findFirst({
+          where: {
+            id: supportAccessId,
+            superAdminId: user.id,
+            schoolId: schoolBySubdomain.id,
+            endedAt: null,
+            expiresAt: { gt: new Date() },
+            ticket: { schoolId: schoolBySubdomain.id, isInternal: false, status: { in: ["OPEN", "IN_PROGRESS"] }, requestedAccessLevel: { not: null } },
+          },
+          select: { id: true, reason: true, expiresAt: true, level: true, ticketId: true, ticket: { select: { requestedAccessLevel: true } } },
+        });
+        if (!supportAccess || (supportAccess.level === "MANAGE" && supportAccess.ticket.requestedAccessLevel !== "MANAGE")) {
+          throw new ForbiddenException("This school support authorization has ended, expired, or changed.");
+        }
+        if (supportAccess.level === "READ_ONLY" && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+          throw new ForbiddenException("This school authorized read-only support access.");
+        }
+        platformStaffSupportAccess = supportAccess;
+        request.platformSupportAccess = supportAccess;
+        request.schoolRole = "admin";
         organizationId = schoolBySubdomain.organizationId;
       } else {
         const member = await this.prisma.client.member.findUnique({
@@ -167,7 +204,7 @@ export class SchoolTenantGuard implements CanActivate {
       },
     });
 
-    if (!member && !isSuperAdmin) {
+    if (!member && !isSuperAdmin && !platformStaffSupportAccess) {
       throw new ForbiddenException(
         "You are not a registered member of this school.",
       );
@@ -177,7 +214,7 @@ export class SchoolTenantGuard implements CanActivate {
         "Your membership in this school has been suspended.",
       );
     }
-    if (!isSuperAdmin && member) {
+    if (!isSuperAdmin && member && !platformStaffSupportAccess) {
       const schoolMembershipCount = await this.prisma.client.member.count({
         where: { userId: user.id },
       });
@@ -247,8 +284,8 @@ export class SchoolTenantGuard implements CanActivate {
       }
     }
 
-    if (isSuperAdmin) {
-      this.auditSuperAdminAccess(request, user.id, school.id, request.platformSupportAccess);
+    if (isSuperAdmin || platformStaffSupportAccess) {
+      this.auditPlatformSupportAccess(request, user.id, school.id, request.platformSupportAccess);
     } else {
       const allowInactive = this.reflector.get<boolean>(
         ALLOW_INACTIVE_SUBSCRIPTION,
@@ -282,31 +319,32 @@ export class SchoolTenantGuard implements CanActivate {
 
     // Attach to request context
     request.school = school;
-    request.membership = member;
+    request.membership = member ?? (platformStaffSupportAccess ? { id: platformStaffSupportAccess.id, userId: user.id, organizationId, role: "admin", roles: [], banned: false } : null);
 
     return true;
   }
 
-  /** Records that a platform superAdmin entered a school's data (rate-limited per user and school). */
-  private auditSuperAdminAccess(request: any, userId: string, schoolId: string, supportAccess?: { id: string; reason: string }) {
+  /** Records platform support access to school data (rate-limited per user, school, and session). */
+  private auditPlatformSupportAccess(request: any, userId: string, schoolId: string, supportAccess?: { id: string; reason: string; level?: string }) {
     const key = supportAccess ? `${userId}:${schoolId}:${supportAccess.id}` : `${userId}:${schoolId}`;
     const now = Date.now();
-    const last = recentSuperAdminAccess.get(key);
+    const last = recentPlatformSupportAccess.get(key);
     if (last && now - last < ACCESS_AUDIT_WINDOW_MS) return;
-    recentSuperAdminAccess.set(key, now);
-    if (recentSuperAdminAccess.size > 1000) {
-      for (const [entry, at] of recentSuperAdminAccess) {
-        if (now - at > ACCESS_AUDIT_WINDOW_MS) recentSuperAdminAccess.delete(entry);
+    recentPlatformSupportAccess.set(key, now);
+    if (recentPlatformSupportAccess.size > 1000) {
+      for (const [entry, at] of recentPlatformSupportAccess) {
+        if (now - at > ACCESS_AUDIT_WINDOW_MS) recentPlatformSupportAccess.delete(entry);
       }
     }
     void writeAudit(this.prisma.client, actorFromRequest(request), {
       action: "SCHOOL_ACCESSED",
-      entityType: "super-admin.school.access",
+      entityType: request.session?.user?.role === PLATFORM_STAFF_ROLE ? "platform-staff.school.access" : "super-admin.school.access",
       entityId: schoolId,
       schoolId,
       newValues: {
         method: request.method,
         path: request.originalUrl?.split("?")[0] ?? request.path,
+        accessLevel: supportAccess?.level,
         ...(supportAccess ? { supportAccessId: supportAccess.id, reason: supportAccess.reason } : {}),
       },
     }).catch((error: Error) => {

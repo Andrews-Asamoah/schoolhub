@@ -86,6 +86,34 @@ export class PlatformTeamService {
     }));
   }
 
+  async assignedSupportTickets(userId: string) {
+    const grants = await this.prisma.client.platformSchoolGrant.findMany({
+      where: { userId, role: "SUPPORT", user: { role: PLATFORM_STAFF_ROLE, banned: false } },
+      select: { schoolId: true },
+    });
+    if (!grants.length) return [];
+
+    return this.prisma.client.supportTicket.findMany({
+      where: {
+        schoolId: { in: grants.map(({ schoolId }) => schoolId) },
+        isInternal: false,
+        status: { in: ["OPEN", "IN_PROGRESS"] },
+        requestedAccessLevel: { not: null },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        subject: true,
+        status: true,
+        requestedAccessLevel: true,
+        requestChannel: true,
+        updatedAt: true,
+        school: { select: { id: true, name: true, subdomain: true } },
+      },
+    });
+  }
+
   async setDesktopAccess(schoolId: string, enabled: boolean | null, actor: AuditActor) {
     await this.prisma.client.$transaction(async (tx) => {
       // Serialize with role revocation, account suspension and changes to subscription settings.

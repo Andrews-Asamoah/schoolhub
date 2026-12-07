@@ -80,11 +80,11 @@ function PasswordStep({ title, hint, cta, busy, error, onSubmit, onCancel, dange
       </div>
       <input type="password" autoFocus autoComplete="current-password" aria-label="Your password" placeholder="Your current password" value={password} onChange={(event) => setPassword(event.target.value)} className={field} />
       {error && <p role="alert" className="flex items-start gap-2 text-xs font-medium text-destructive"><CircleAlert className="mt-0.5 size-3.5 shrink-0" />{error}</p>}
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy || !password} className={danger ? "superadmin-button-danger inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60" : primary}>
-          {busy && <LoaderCircle className="size-4 animate-spin" />} {cta}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="submit" disabled={busy || !password} className={danger ? "superadmin-button-danger inline-flex min-h-11 w-full flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : `${primary} min-h-11 w-full flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+          {busy && <LoaderCircle className="size-4 animate-spin" />} {busy ? "Please wait…" : cta}
         </button>
-        {onCancel && <button type="button" onClick={onCancel} disabled={busy} className={secondary}>Cancel</button>}
+        {onCancel && <button type="button" onClick={onCancel} disabled={busy} className={`${secondary} min-h-11 w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>Cancel</button>}
       </div>
     </form>
   );
@@ -200,15 +200,15 @@ export function TwoFactorPanel({ required = false, onEnabled }: TwoFactorPanelPr
                 <p className="text-sm font-bold text-foreground">Enter the 6-digit code to finish</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">Two-factor authentication turns on only after a correct code.</p>
               </div>
-              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-3 text-xs text-muted-foreground">
                 <input type="checkbox" checked={savedCodes} onChange={(event) => setSavedCodes(event.target.checked)} className="mt-0.5 size-4 rounded border-input accent-primary" />
-                I’ve saved my backup codes somewhere safe.
+                <span><span className="block font-semibold text-foreground">I’ve saved my backup codes somewhere safe</span><span className="mt-0.5 block leading-5">Copy or download the codes above first. You won’t be able to view them again after setup.</span></span>
               </label>
               <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={7} aria-label="6-digit code" placeholder="000 000" value={code} onChange={(event) => setCode(event.target.value)} className={cn(field, "max-w-[11rem] text-center font-mono text-lg tracking-[0.3em]")} />
               {error && <p role="alert" className="flex items-start gap-2 text-xs font-medium text-destructive"><CircleAlert className="mt-0.5 size-3.5 shrink-0" />{error}</p>}
               <div className="flex gap-2">
-                <button type="submit" disabled={busy || !savedCodes || code.replace(/\s/g, "").length !== 6} className={primary}>
-                  {busy && <LoaderCircle className="size-4 animate-spin" />} Turn on
+                <button type="submit" disabled={busy || !savedCodes || code.replace(/\s/g, "").length !== 6} className={`${primary} min-h-12 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+                  {busy && <LoaderCircle className="size-4 animate-spin" />} {busy ? "Verifying code…" : "Verify code and turn on"}
                 </button>
                 {!required && <button type="button" onClick={reset} disabled={busy} className={secondary}>Cancel</button>}
               </div>
@@ -243,7 +243,7 @@ export function TwoFactorPanel({ required = false, onEnabled }: TwoFactorPanelPr
           <Smartphone className="mt-0.5 size-4 shrink-0" />
           Add a second step to signing in: a 6-digit code from an app on your phone. Even if your password is stolen, no one can get in without your phone.
         </p>
-        <button type="button" onClick={() => { setError(null); setStep("password"); }} className={primary}><ShieldCheck className="size-4" /> Set up two-factor authentication</button>
+        <button type="button" onClick={() => { setError(null); setStep("password"); }} className={`${primary} min-h-12 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}><ShieldCheck className="size-4" /> Begin setup</button>
       </div>
     );
   }

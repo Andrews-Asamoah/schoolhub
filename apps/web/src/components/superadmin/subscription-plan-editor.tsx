@@ -134,6 +134,7 @@ export function SubscriptionPlanEditor({ plan, onClose, onSaved }: {
 
   return <dialog ref={dialogRef} aria-labelledby={`${prefix}-title`} aria-describedby={`${prefix}-description`}
     onCancel={event => { event.preventDefault(); close(); }}
+    onClick={event => { if (event.target === event.currentTarget) close(); }}
     className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-2rem)] max-w-3xl overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-overlay backdrop:backdrop-blur-sm">
     <form ref={formRef} noValidate aria-busy={save.isPending} onSubmit={event => {
       event.preventDefault();

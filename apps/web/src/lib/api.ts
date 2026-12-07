@@ -77,6 +77,9 @@ function buildHeaders(path: string, initial?: HeadersInit): Headers {
   const supportAccess = getPlatformSupportAccess();
   if (supportAccess && supportAccess.subdomain === subdomain) {
     headers.set("x-platform-support-access", supportAccess.id);
+    if (supportAccess.level === "MANAGE" && supportAccess.reason && !headers.has("x-support-reason")) {
+      headers.set("x-support-reason", supportAccess.reason);
+    }
   }
 
   const activeRole = localPreferences.getItem(ROLE_KEY);

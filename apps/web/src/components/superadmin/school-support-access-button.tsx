@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { setPlatformSupportAccess } from "@/lib/platform-support-access";
 
 interface Props {
+  platformStaff?: boolean;
   ticket: {
     id: string;
     status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
@@ -13,7 +14,7 @@ interface Props {
   };
 }
 
-export function SchoolSupportAccessButton({ ticket }: Props) {
+export function SchoolSupportAccessButton({ ticket, platformStaff = false }: Props) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [level, setLevel] = useState<"READ_ONLY" | "MANAGE">("READ_ONLY");
@@ -33,7 +34,7 @@ export function SchoolSupportAccessButton({ ticket }: Props) {
         ticketId: string;
         level: "READ_ONLY" | "MANAGE";
         expiresAt: string;
-      }>("/super-admin/support-access", {
+      }>(platformStaff ? "/platform-staff/support-access" : "/super-admin/support-access", {
         method: "POST",
         body: JSON.stringify({ ticketId: ticket.id, level, reason: reason.trim() }),
       });
@@ -55,7 +56,7 @@ export function SchoolSupportAccessButton({ ticket }: Props) {
   }
 
   return <>
-    <button type="button" onClick={() => setOpen(true)} className="superadmin-button-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold">
+    <button type="button" onClick={() => setOpen(true)} className="superadmin-button-secondary inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold">
       <Headset className="size-3.5" /> Open authorized school portal
     </button>
     {open && <div className="fixed inset-0 z-100 flex items-center justify-center bg-overlay p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>

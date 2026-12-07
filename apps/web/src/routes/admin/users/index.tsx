@@ -186,7 +186,7 @@ function PlatformTeamPage() {
             <Button disabled={!schoolId || updateRole.isPending}>Save assignment</Button>
             <Button type="button" variant="ghost" disabled={updateRole.isPending} onClick={() => setEditing(undefined)}>Cancel</Button>
           </form>
-          <p className="mt-3 text-sm text-muted-foreground">School support can view assigned schools and subscription status. Desktop access managers can also change whether each assigned school can use the desktop app.</p>
+          <p className="mt-3 text-sm text-muted-foreground">School support users can enter an assigned school only for an active school-approved support request. Access is read-only by default, limited to one hour, and audited; write access is available only when the school requested it. Desktop access managers can change desktop availability for their assigned schools.</p>
         </section>
       )}
       <section className="overflow-hidden rounded-2xl border border-border bg-card">

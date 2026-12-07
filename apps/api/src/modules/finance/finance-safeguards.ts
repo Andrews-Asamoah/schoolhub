@@ -7,6 +7,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from "@nestjs/common";
+import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 
 /** Fixed-size sliding window counter, keyed by caller. In-memory (per process): see FinanceRateLimitStore for the shared version. */
 export class SlidingWindowLimiter {
@@ -91,9 +92,11 @@ export class SuperAdminReasonGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     if (!WRITE_METHODS.has(request.method)) return true;
-    if (request.session?.user?.role !== "superAdmin") return true;
+    const userRole = request.session?.user?.role;
+    const supportAccess = request.platformSupportAccess as { reason?: string; level?: string } | undefined;
+    if (userRole !== "superAdmin" && !(userRole === PLATFORM_STAFF_ROLE && supportAccess)) return true;
     const raw = request.headers?.[SUPPORT_REASON_HEADER];
-    const reason = (Array.isArray(raw) ? raw[0] : raw)?.toString().trim() ?? "";
+    const reason = ((Array.isArray(raw) ? raw[0] : raw)?.toString() || supportAccess?.reason || "").trim();
     if (reason.length < MIN_SUPPORT_REASON_LENGTH) {
       throw new BadRequestException(
         `Platform administrators must state why they are changing a school's finances: send the "${SUPPORT_REASON_HEADER}" header (at least ${MIN_SUPPORT_REASON_LENGTH} characters).`,

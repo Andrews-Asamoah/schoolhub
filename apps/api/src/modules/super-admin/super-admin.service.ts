@@ -7,6 +7,7 @@ import {
   Optional,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service.js";
@@ -150,11 +151,28 @@ export class SuperAdminService {
   }
 
   async startSchoolSupportAccess(ticketId: string, level: "READ_ONLY" | "MANAGE", reason: string, actor: AuditActor) {
+    const actorUser = await this.prisma.client.user.findUnique({
+      where: { id: actor.id },
+      select: { role: true, banned: true },
+    });
+    const isPlatformStaffActor = actorUser?.role === PLATFORM_STAFF_ROLE;
+    if (!actorUser || actorUser.banned) throw new ForbiddenException("An active platform account is required.");
     const ticket = await this.prisma.client.supportTicket.findFirst({
       where: { id: ticketId, isInternal: false, status: { in: ["OPEN", "IN_PROGRESS"] }, requestedAccessLevel: { not: null }, school: { isNot: null } },
       select: { id: true, schoolId: true, requestedAccessLevel: true, requestChannel: true, subject: true, school: { select: { id: true, name: true, subdomain: true } } },
     });
     if (!ticket?.school || !ticket.schoolId) throw new NotFoundException("An open school request authorizing portal support is required.");
+    if (isPlatformStaffActor) {
+      const grant = await this.prisma.client.platformSchoolGrant.findUnique({
+        where: { userId_schoolId: { userId: actor.id, schoolId: ticket.schoolId } },
+        select: { role: true, user: { select: { banned: true } } },
+      });
+      if (!grant || grant.role !== "SUPPORT" || grant.user.banned) {
+        throw new ForbiddenException("A current School support assignment is required for this school.");
+      }
+    } else if (actorUser.role !== "superAdmin") {
+      throw new ForbiddenException("An active platform support account is required.");
+    }
     if (ticket.requestedAccessLevel === "READ_ONLY" && level !== "READ_ONLY") {
       throw new BadRequestException("The school authorized read-only support for this request.");
     }
@@ -168,7 +186,7 @@ export class SuperAdminService {
       });
       await writeAudit(tx, actor, {
         action: "ACCESS_CHANGED",
-        entityType: "super-admin.school.support-access.start",
+        entityType: isPlatformStaffActor ? "platform-staff.school.support-access.start" : "super-admin.school.support-access.start",
         entityId: id,
         schoolId: school.id,
         newValues: { ticketId: ticket.id, ticketSubject: ticket.subject, requestChannel: ticket.requestChannel, level, reason: reason.trim(), expiresAt, subdomain: school.subdomain },
@@ -178,6 +196,7 @@ export class SuperAdminService {
   }
 
   async endSchoolSupportAccess(id: string, actor: AuditActor) {
+    const actorUser = await this.prisma.client.user.findUnique({ where: { id: actor.id }, select: { role: true } });
     const current = await this.prisma.client.platformSupportAccess.findFirst({
       where: { id, superAdminId: actor.id },
       select: { id: true, schoolId: true, ticketId: true, level: true, reason: true, endedAt: true, expiresAt: true },
@@ -193,7 +212,7 @@ export class SuperAdminService {
       if (!changed.count) return;
       await writeAudit(tx, actor, {
         action: "ACCESS_CHANGED",
-        entityType: "super-admin.school.support-access.end",
+        entityType: actorUser?.role === PLATFORM_STAFF_ROLE ? "platform-staff.school.support-access.end" : "super-admin.school.support-access.end",
         entityId: id,
         schoolId: current.schoolId,
         oldValues: { expiresAt: current.expiresAt },

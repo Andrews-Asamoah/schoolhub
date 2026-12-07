@@ -4,6 +4,7 @@ import { authClient } from "@/lib/auth-client";
 import { useTenantSchool } from "@/lib/tenant";
 import { useSession } from "@/lib/auth-client";
 import { getPlatformSupportAccess } from "@/lib/platform-support-access";
+import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 
 export function useSchoolOrganization(autoSelectSingle = true) {
   const queryClient = useQueryClient();
@@ -14,7 +15,7 @@ export function useSchoolOrganization(autoSelectSingle = true) {
   const { school: tenantSchool, isTenantSite, isLoading: tenantLoading } = useTenantSchool();
   const { data: session } = useSession();
   const supportAccess = getPlatformSupportAccess();
-  const isPlatformSupport = session?.user.role === "superAdmin" && isTenantSite &&
+  const isPlatformSupport = (session?.user.role === "superAdmin" || session?.user.role === PLATFORM_STAFF_ROLE) && isTenantSite &&
     !!tenantSchool && supportAccess?.schoolId === tenantSchool.id && supportAccess.subdomain === tenantSchool.subdomain;
   const [selectionError, setSelectionError] = useState<string | null>(null);
 

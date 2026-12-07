@@ -71,7 +71,7 @@ export function useSchoolRole() {
     }
   }, [query.data, storedRole]);
 
-  const activeRole = isPlatformSupport ? "owner" :
+  const activeRole = isPlatformSupport ? "admin" :
     query.data?.roles.includes(storedRole ?? "")
       ? storedRole!
       : query.data?.primaryRole ?? null;
@@ -87,8 +87,8 @@ export function useSchoolRole() {
 
   return {
     activeRole,
-    primaryRole: isPlatformSupport ? "owner" : query.data?.primaryRole ?? null,
-    roles: isPlatformSupport ? ["owner"] : query.data?.roles ?? [],
+    primaryRole: isPlatformSupport ? "admin" : query.data?.primaryRole ?? null,
+    roles: isPlatformSupport ? ["admin"] : query.data?.roles ?? [],
     isPending: !isPlatformSupport && query.isPending,
     error: query.error,
     refetch: query.refetch,

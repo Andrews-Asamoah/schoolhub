@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { ROLES_KEY } from "../decorators/roles.decorator.js";
 
 @Injectable()
@@ -41,6 +42,13 @@ export class RolesGuard implements CanActivate {
         }
       }
       return true;
+    }
+
+    if (user.role === PLATFORM_STAFF_ROLE && request.platformSupportAccess) {
+      const access = request.platformSupportAccess as { level?: string };
+      if (access.level === "READ_ONLY" && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+        throw new ForbiddenException("This school authorized read-only support access.");
+      }
     }
 
     if (!membership) {

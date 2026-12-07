@@ -1,7 +1,7 @@
 import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { useLogout } from "@/hooks/use-logout";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, LoaderCircle, LogOut, ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
 import { ThemeToggle } from "@/components/school/theme-toggle";
@@ -36,7 +36,7 @@ function TwoFactorSetupPage() {
   const isSuperAdmin = audience === "super-admin" || session?.user?.role === "superAdmin";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-5 py-10">
+    <main className="superadmin-app-shell flex min-h-screen items-center justify-center bg-background px-5 py-10">
       <div className="absolute right-5 top-5"><ThemeToggle /></div>
       <div className="w-full max-w-xl">
         <div className="rounded-3xl border border-border bg-card p-7 shadow-xl sm:p-9">
@@ -53,18 +53,21 @@ function TwoFactorSetupPage() {
               <p role="status" className="rounded-xl border border-success/25 bg-success/10 px-4 py-3 text-sm text-success">
                 Two-factor authentication is on. You’re all set.
               </p>
-              <button type="button" onClick={proceed} className="superadmin-button-primary rounded-xl px-4 py-2.5 text-sm font-semibold">Continue</button>
+              <button type="button" onClick={proceed} className="superadmin-button-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Continue to {isSuperAdmin ? "admin portal" : "school portal"} <ArrowRight className="size-4" />
+              </button>
             </div>
           ) : (
             <TwoFactorPanel required onEnabled={proceed} />
           )}
 
-          <button type="button" disabled={isSigningOut} onClick={() => void logout()} className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
-            <LogOut className="size-4" /> Sign out
+          <button type="button" disabled={isSigningOut} onClick={() => void logout()} className="superadmin-button-secondary mt-6 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {isSigningOut ? <LoaderCircle className="size-4 animate-spin" /> : <LogOut className="size-4" />}
+            {isSigningOut ? "Signing out…" : "Sign out"}
           </button>
+          {logoutError && <p role="alert" className="mt-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive">{logoutError}</p>}
         </div>
       </div>
-      {logoutError && <p role="alert" className="p-4 text-sm text-destructive">{logoutError}</p>}
     </main>
   );
 }

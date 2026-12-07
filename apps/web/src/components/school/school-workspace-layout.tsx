@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -74,9 +75,12 @@ export function SchoolWorkspaceLayout({
     setEndingSupport(true);
     setSupportEndError(null);
     try {
-      await apiFetch(`/super-admin/support-access/${supportAccess.id}/end`, { method: "POST" });
+      const endPath = session?.user?.role === PLATFORM_STAFF_ROLE
+        ? `/platform-staff/support-access/${supportAccess.id}/end`
+        : `/super-admin/support-access/${supportAccess.id}/end`;
+      await apiFetch(endPath, { method: "POST" });
       clearPlatformSupportAccess();
-      window.location.assign("/admin/dashboard");
+      window.location.assign(session?.user?.role === PLATFORM_STAFF_ROLE ? "/admin/schools" : "/admin/dashboard");
     } catch (error) {
       setSupportEndError(error instanceof Error ? error.message : "Could not end support access.");
       setEndingSupport(false);
@@ -182,7 +186,7 @@ export function SchoolWorkspaceLayout({
             {isPlatformSupport && supportAccess && (
               <section role="status" className="mb-6 flex flex-col gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="font-semibold">Platform support session · {supportAccess.schoolName}</p>
+                  <p className="font-semibold">Platform support session · {supportAccess.schoolName} · {supportAccess.level === "READ_ONLY" ? "Read only" : "Manage access"}</p>
                   <p className="mt-1 text-xs">You are signed in as {session.user.name}. Reason: {supportAccess.reason}</p>
                   <p className="mt-1 text-xs">Access ends {new Date(supportAccess.expiresAt).toLocaleString()}.</p>
                 </div>

@@ -1,4 +1,4 @@
-import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePicker, type DateRange } from "@/components/ui/date-range-picker";
 import { TableExportMenu } from "@/components/ui/data-table";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -107,8 +107,7 @@ function AuditLogPage() {
   const [page, setPage] = useState(1);
   const [action, setAction] = useState("");
   const [schoolId, setSchoolId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const q = useDebouncedValue(search.trim());
@@ -116,8 +115,8 @@ function AuditLogPage() {
   const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
   if (action) params.set("action", action);
   if (schoolId) params.set("schoolId", schoolId);
-  if (from) params.set("from", from);
-  if (to) params.set("to", to);
+  if (dateRange.from) params.set("from", dateRange.from);
+  if (dateRange.to) params.set("to", dateRange.to);
   if (q) params.set("q", q);
 
   const options = useQuery({
@@ -133,7 +132,7 @@ function AuditLogPage() {
   });
 
   const reset = <T,>(setter: (value: T) => void) => (value: T) => { setter(value); setPage(1); };
-  const filtersActive = Boolean(action || schoolId || from || to || q);
+  const filtersActive = Boolean(action || schoolId || (dateRange.from && dateRange.to) || q);
   const selectClass = "rounded-xl border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30";
 
   return (
@@ -144,11 +143,11 @@ function AuditLogPage() {
         title="Audit log"
         description="A searchable record of platform activity: school enrolments, subscription changes, access changes and school-data access."
         actions={
-          logs.data?.data.length ? <TableExportMenu build={() => ({ title: "Platform audit log page " + page, headers: ["When", "Event", "Action", "Actor", "Actor email", "School", "Record", "IP address", "Details"], columnTypes: ["date","text","text","text","text","text","text","text","text"], rows: logs.data!.data.map(entry => [entry.createdAt, eventLabel(entry), entry.action, entry.user.name, entry.user.email, entry.school?.name ?? "Platform", entry.entityId, entry.ipAddress ?? "", JSON.stringify({ before: entry.oldValues, after: entry.newValues })]), reportInfo: { filters: { page, action, schoolId, from, to, search: q } } })} note="Exports the current filtered page only." /> : undefined}
+          logs.data?.data.length ? <TableExportMenu build={() => ({ title: "Platform audit log page " + page, headers: ["When", "Event", "Action", "Actor", "Actor email", "School", "Record", "IP address", "Details"], columnTypes: ["date","text","text","text","text","text","text","text","text"], rows: logs.data!.data.map(entry => [entry.createdAt, eventLabel(entry), entry.action, entry.user.name, entry.user.email, entry.school?.name ?? "Platform", entry.entityId, entry.ipAddress ?? "", JSON.stringify({ before: entry.oldValues, after: entry.newValues })]), reportInfo: { filters: { page, action, schoolId, dateRange, search: q } } })} note="Exports the current filtered page only." /> : undefined}
       />
 
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto_auto]">
+        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto]">
           <SearchInput label="Search events" placeholder="Search events (e.g. subscription)…" value={search} onChange={reset(setSearch)} />
           <Select value={action || "__all__"} onValueChange={(value) => reset(setAction)(value === "__all__" ? "" : value)}>
             <SelectTrigger aria-label="Filter by action" className={selectClass}><SelectValue placeholder="All actions" /></SelectTrigger>
@@ -164,13 +163,12 @@ function AuditLogPage() {
               {options.data?.map((school) => <SelectItem key={school.id} value={school.id}>{school.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <DatePicker ariaLabel="From date" value={from} max={to || undefined} onChange={(value) => reset(setFrom)(value)} buttonClassName={selectClass} />
-          <DatePicker ariaLabel="To date" value={to} min={from || undefined} onChange={(value) => reset(setTo)(value)} buttonClassName={selectClass} />
+          <DateRangePicker value={dateRange} onChange={(range) => reset(setDateRange)(range)} buttonClassName={selectClass} />
         </div>
         {filtersActive && (
           <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
             <span>Filters applied · {logs.data?.meta.total.toLocaleString() ?? "…"} matching events</span>
-            <button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setAction(""); setSchoolId(""); setFrom(""); setTo(""); setSearch(""); setPage(1); }}>
+            <button type="button" className="font-semibold text-primary hover:underline" onClick={() => { setAction(""); setSchoolId(""); setDateRange({ from: "", to: "" }); setSearch(""); setPage(1); }}>
               Clear all
             </button>
           </div>
