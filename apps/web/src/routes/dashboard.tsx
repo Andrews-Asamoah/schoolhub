@@ -54,15 +54,31 @@ function DashboardPage() {
   useEffect(() => {
     if (!sessionLoading && !session?.user) {
       void navigate({ to: "/login", replace: true });
+      return;
+    }
+    if (!sessionLoading && session?.user?.role === "superAdmin") {
+      void navigate({ to: "/admin/dashboard", replace: true });
+      return;
+    }
+    if (!sessionLoading && session?.user?.role === "platformStaff") {
+      void navigate({ to: "/admin/schools", replace: true });
     }
   }, [session, sessionLoading, navigate]);
 
-  if (sessionLoading || !session?.user) {
+  const isPlatformAccount =
+    session?.user?.role === "superAdmin" ||
+    session?.user?.role === "platformStaff";
+
+  if (sessionLoading || !session?.user || isPlatformAccount) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background dark:bg-background">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <span className="size-2 animate-pulse rounded-full bg-primary" />
-          {sessionLoading ? "Loading your workspace…" : "Redirecting to sign in…"}
+          {sessionLoading
+            ? "Loading your workspace…"
+            : isPlatformAccount
+              ? "Opening your platform portal…"
+              : "Redirecting to sign in…"}
         </div>
       </div>
     );

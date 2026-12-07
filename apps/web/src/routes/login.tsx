@@ -42,6 +42,27 @@ const DesktopSessionControls =
     : null;
 
 const chartBars = [42, 58, 49, 75, 63, 88, 70, 96, 77, 100, 84, 91];
+const PENDING_TWO_FACTOR_KEY = "schoolhub.auth.pendingTwoFactorUntil";
+const TWO_FACTOR_CHALLENGE_TTL_MS = 5 * 60_000;
+
+function hasPendingTwoFactorChallenge() {
+  try {
+    const expiresAt = Number(sessionStorage.getItem(PENDING_TWO_FACTOR_KEY));
+    if (Number.isFinite(expiresAt) && expiresAt > Date.now()) return true;
+    sessionStorage.removeItem(PENDING_TWO_FACTOR_KEY);
+  } catch {
+    // The in-memory challenge state still works when storage is unavailable.
+  }
+  return false;
+}
+
+function clearPendingTwoFactorChallenge() {
+  try {
+    sessionStorage.removeItem(PENDING_TWO_FACTOR_KEY);
+  } catch {
+    // Ignore storage restrictions; this flag contains no authentication secret.
+  }
+}
 
 function useSignInLogo(subdomain: string | null, logo?: string | null) {
   const [localLogo, setLocalLogo] = useState<{ source: string; url: string }>();
@@ -137,11 +158,13 @@ function LoginPage() {
       if (user?.role === PLATFORM_STAFF_ROLE) {
         return navigate({ to: "/admin/schools", replace: true });
       }
-      if (returnTo) {
-        return navigate({ href: returnTo, replace: true });
-      }
+      // Privileged accounts must always enter the platform portal, even when
+      // login was triggered by an expired-session redirect from a school page.
       if (user?.role === "superAdmin") {
         return navigate({ to: "/admin/dashboard", replace: true });
+      }
+      if (returnTo) {
+        return navigate({ href: returnTo, replace: true });
       }
       if (feesSchool) {
         return navigate({
@@ -162,7 +185,9 @@ function LoginPage() {
   const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // True once the password was accepted but a second factor is still required.
-  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(
+    hasPendingTwoFactorChallenge,
+  );
 
   // Fetch school branding dynamically if a tenant subdomain is active
   const verifiedSchool = useVerifiedSchool();
@@ -193,7 +218,9 @@ function LoginPage() {
     if (notice) setLogoutNotice(notice);
   }, [session, sessionPending]);
 
-  if (sessionPending || session?.user) {
+  // The 2FA challenge is valid even though the session endpoint correctly
+  // returns null until its code is verified. Don't let a session refresh hide it.
+  if ((sessionPending && !needsTwoFactor) || session?.user) {
     if (platform.target === "desktop") {
       return (
         <SchoolEntryLoading
@@ -224,6 +251,7 @@ function LoginPage() {
   async function finishInteractiveSignIn(
     user: Parameters<typeof finishSignIn>[0],
   ) {
+    clearPendingTwoFactorChallenge();
     if (rememberDevice && platform.rememberSession) {
       try {
         await platform.rememberSession();
@@ -270,18 +298,45 @@ function LoginPage() {
         return;
       }
 
+      // Better Auth's client normally returns the response in `data`. Keep the
+      // raw response as a fallback too, so a response-shape mismatch cannot
+      // silently route an authenticated-but-unverified user back to /login.
+      const signInResult = result as unknown as {
+        data?: {
+          twoFactorRedirect?: boolean;
+          twoFactorMethods?: string[];
+          user?: Parameters<typeof finishSignIn>[0];
+        } | null;
+        twoFactorRedirect?: boolean;
+        twoFactorMethods?: string[];
+        user?: Parameters<typeof finishSignIn>[0];
+      };
+      const signInData = signInResult.data ?? signInResult;
+
       // The password was right but this account uses two-factor authentication:
       // no session exists yet, so ask for the code instead of navigating.
-      if (
-        (result.data as { twoFactorRedirect?: boolean } | null)
-          ?.twoFactorRedirect
-      ) {
+      if (signInData.twoFactorRedirect) {
+        // Keep the challenge across a page refresh. The session endpoint is
+        // expected to return null until this second factor is verified.
+        try {
+          sessionStorage.setItem(
+            PENDING_TWO_FACTOR_KEY,
+            String(Date.now() + TWO_FACTOR_CHALLENGE_TTL_MS),
+          );
+        } catch {
+          // Challenge state remains available in memory for this page visit.
+        }
         setNeedsTwoFactor(true);
         setPassword("");
         return;
       }
 
-      await finishInteractiveSignIn(result.data?.user);
+      if (!signInData.user) {
+        setError("Sign-in did not establish a session. Please try again or contact support.");
+        return;
+      }
+
+      await finishInteractiveSignIn(signInData.user);
     } catch (cause) {
       setError(signInConnectionMessage(cause));
     } finally {
@@ -424,6 +479,7 @@ function LoginPage() {
               onVerified={finishInteractiveSignIn}
               allowTrustDevice={!subdomain}
               onCancel={() => {
+                clearPendingTwoFactorChallenge();
                 setNeedsTwoFactor(false);
                 setError(null);
               }}
