@@ -7,6 +7,8 @@ import { DashboardHeader } from "@/components/school/dashboard/dashboard-header"
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { apiFetch } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
+import { getPlatformSupportAccess } from "@/lib/platform-support-access";
+import { getTenantSubdomain } from "@/lib/tenant-subdomain";
 import {
   useSchoolOrganization,
 } from "@/components/school/school-organization";
@@ -51,23 +53,30 @@ function DashboardPage() {
   }).format(new Date());
   const greetingName = session?.user?.name?.split(" ")[0] ?? "there";
 
+  // A platform admin opened this school through an authorized support request.
+  const platformRole =
+    session?.user?.role === "superAdmin" ||
+    session?.user?.role === "platformStaff";
+  const supportAccess = getPlatformSupportAccess();
+  const inSupportSession =
+    platformRole &&
+    supportAccess !== null &&
+    supportAccess.subdomain === getTenantSubdomain();
+
   useEffect(() => {
     if (!sessionLoading && !session?.user) {
       void navigate({ to: "/login", replace: true });
       return;
     }
-    if (!sessionLoading && session?.user?.role === "superAdmin") {
+    if (sessionLoading || inSupportSession) return;
+    if (session?.user?.role === "superAdmin") {
       void navigate({ to: "/admin/dashboard", replace: true });
-      return;
-    }
-    if (!sessionLoading && session?.user?.role === "platformStaff") {
+    } else if (session?.user?.role === "platformStaff") {
       void navigate({ to: "/admin/schools", replace: true });
     }
-  }, [session, sessionLoading, navigate]);
+  }, [session, sessionLoading, navigate, inSupportSession]);
 
-  const isPlatformAccount =
-    session?.user?.role === "superAdmin" ||
-    session?.user?.role === "platformStaff";
+  const isPlatformAccount = platformRole && !inSupportSession;
 
   if (sessionLoading || !session?.user || isPlatformAccount) {
     return (

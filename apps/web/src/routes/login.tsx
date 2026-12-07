@@ -161,7 +161,10 @@ function LoginPage() {
       // Privileged accounts must always enter the platform portal, even when
       // login was triggered by an expired-session redirect from a school page.
       if (user?.role === "superAdmin") {
-        return navigate({ to: "/admin/dashboard", replace: true });
+        // Resume an /admin deep link, but never a school page.
+        return returnTo && /^\/admin(?:[/?#]|$)/.test(returnTo)
+          ? navigate({ href: returnTo, replace: true })
+          : navigate({ to: "/admin/dashboard", replace: true });
       }
       if (returnTo) {
         return navigate({ href: returnTo, replace: true });
@@ -211,6 +214,22 @@ function LoginPage() {
 
     void finishSignIn(session.user);
   }, [finishSignIn, session, sessionPending, loading, needsTwoFactor]);
+
+  // A saved challenge is stale once a session exists (for example 2FA was
+  // completed in another tab). Without this the screen waits forever, because
+  // the sign-in redirect above is held back while a challenge is pending.
+  // A challenge verified here has already cleared its flag, so it never matches.
+  useEffect(() => {
+    if (
+      needsTwoFactor &&
+      !sessionPending &&
+      session?.user &&
+      hasPendingTwoFactorChallenge()
+    ) {
+      clearPendingTwoFactorChallenge();
+      setNeedsTwoFactor(false);
+    }
+  }, [needsTwoFactor, session, sessionPending]);
 
   useEffect(() => {
     if (sessionPending || session?.user) return;
