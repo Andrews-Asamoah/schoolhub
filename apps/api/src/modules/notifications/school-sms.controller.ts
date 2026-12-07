@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Param,
+  Post,
   Put,
   Query,
   ForbiddenException,
@@ -60,6 +61,21 @@ export class SchoolSmsController {
       );
     return this.sms.save(school.id, actor, input);
   }
+  /** Sends one message to the signed-in administrator's own number. Stricter than the other routes: it costs credit. */
+  @Post('test')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  test(
+    @CurrentSchool() school: School,
+    @Query('organizationId') expectedOrganization: string | undefined,
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    if (expectedOrganization !== school.organizationId)
+      throw new ForbiddenException(
+        'School SMS context changed. Reload the selected school and try again.',
+      );
+    return this.sms.sendTest(school.id, actor);
+  }
   @Delete() @Header('Cache-Control', 'no-store') disconnect(
     @CurrentSchool() school: School,
     @Query('organizationId') expectedOrganization: string | undefined,
@@ -89,6 +105,12 @@ export class SuperAdminSchoolSmsController {
     input: SchoolHubtelConnectionInput,
   ) {
     return this.sms.save(id, actor, input);
+  }
+  @Post(':id/sms/test')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  test(@Param('id') id: string, @AuditActorParam() actor: AuditActor) {
+    return this.sms.sendTest(id, actor);
   }
   @Delete(':id/sms') @Header('Cache-Control', 'no-store') disconnect(
     @Param('id') id: string,

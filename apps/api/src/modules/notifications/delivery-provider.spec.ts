@@ -223,4 +223,52 @@ describe('notification provider contracts', () => {
     expect(advancesDelivery('DELIVERED', 'COMPLAINED')).toBe(true);
     expect(advancesDelivery('UNKNOWN', 'DELIVERED')).toBe(true);
   });
+
+  describe('testSms', () => {
+    const ok = () => new Response(JSON.stringify({ status: 0, data: { messageId: 'hub-123' } }), { status: 201 });
+    it('sends the same request a real alert would, from the school sender ID, and returns the message ID', async () => {
+      const request = vi.fn().mockResolvedValue(ok());
+      const result = await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'hello');
+      expect(result).toEqual({ ok: true, messageId: 'hub-123' });
+      const [url, init] = request.mock.calls[0]!;
+      expect(url).toBe('https://smsc.hubtel.com/v1/messages/send');
+      expect(init.method).toBe('POST');
+      expect(init.redirect).toBe('error');
+      expect(init.headers.Authorization).toBe('Basic ' + Buffer.from('test-id:test-secret').toString('base64'));
+      expect(JSON.parse(init.body)).toEqual({ from: 'SchoolHub', to: '+233241234567', content: 'hello' });
+    });
+    it('does not need the platform delivery switch or platform credentials', async () => {
+      const request = vi.fn().mockResolvedValue(ok());
+      expect((await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x')).ok).toBe(true);
+    });
+    it.each([
+      [401, 'CREDENTIALS_REJECTED'],
+      [403, 'CREDENTIALS_REJECTED'],
+      [400, 'REJECTED'],
+      [402, 'REJECTED'],
+      [422, 'REJECTED'],
+      [429, 'RATE_LIMITED'],
+      [500, 'PROVIDER_ERROR'],
+      [503, 'PROVIDER_ERROR'],
+    ])('explains an HTTP %i as %s and keeps only the status', async (status, code) => {
+      const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'to +233241234567 secret-echo' }), { status }));
+      const result = await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x');
+      expect(result).toEqual({ ok: false, code, providerStatus: status });
+      expect(JSON.stringify(result)).not.toContain('secret-echo');
+    });
+    it('reports a reply without a message ID as unclear, not as sent', async () => {
+      const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+      expect(await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: false, code: 'BAD_RESPONSE' });
+    });
+    it('reports a network failure, a timeout or a redirect as unreachable', async () => {
+      const request = vi.fn().mockRejectedValue(new Error('boom'));
+      expect(await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: false, code: 'UNREACHABLE' });
+    });
+    it('refuses an address that is not Hubtel and never makes the request', async () => {
+      const request = vi.fn();
+      const result = await new DeliveryProvider(request, {}).testSms({ ...schoolSms, apiBaseUrl: 'https://evil.example/v1/messages' as never }, '+233241234567', 'x');
+      expect(result).toEqual({ ok: false, code: 'INVALID_ENDPOINT' });
+      expect(request).not.toHaveBeenCalled();
+    });
+  });
 });

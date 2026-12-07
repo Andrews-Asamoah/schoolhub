@@ -10,6 +10,18 @@ export type DeliveryPayload = {
 export type ProviderResult =
   | { state: 'ACCEPTED'; messageId: string }
   | { state: 'RETRY' | 'FAILED' | 'UNKNOWN'; reason: string; providerStatus?: number; providerCode?: string };
+/** Why a test SMS did not go out, in terms an administrator can act on. */
+export type SmsTestFailure =
+  | 'INVALID_ENDPOINT'
+  | 'CREDENTIALS_REJECTED'
+  | 'REJECTED'
+  | 'RATE_LIMITED'
+  | 'PROVIDER_ERROR'
+  | 'BAD_RESPONSE'
+  | 'UNREACHABLE';
+export type SmsTestResult =
+  | { ok: true; messageId: string }
+  | { ok: false; code: SmsTestFailure; providerStatus?: number };
 const resendErrorCodes = new Set(['missing_api_key', 'invalid_api_key', 'restricted_api_key', 'authentication_error', 'authorization_error', 'validation_error', 'invalid_parameter', 'invalid_access', 'invalid_from_address', 'unprocessable_entity', 'rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded', 'invalid_idempotency_key', 'invalid_idempotent_request', 'concurrent_idempotent_requests', 'application_error', 'internal_server_error', 'invalid_permission', 'suspended_api_key', 'service_unavailable']);
 export function ghanaPhone(value: string): string | null {
   let phone = value.replace(/[\s()-]/g, '');
@@ -162,6 +174,58 @@ export class DeliveryProvider {
         state: email ? 'RETRY' : 'UNKNOWN',
         reason: 'PROVIDER_OUTCOME_UNKNOWN',
       };
+    }
+  }
+  /**
+   * Sends one SMS to check a school's Hubtel account. It makes the same request as a real alert, but
+   * reports why it failed. Only the HTTP status is kept: the response body can echo the recipient.
+   */
+  async testSms(
+    sms: HubtelSmsCredentials,
+    to: string,
+    text: string,
+  ): Promise<SmsTestResult> {
+    let endpoint: string;
+    try {
+      endpoint = this.hubtelBase(sms) + '/send';
+    } catch {
+      return { ok: false, code: 'INVALID_ENDPOINT' };
+    }
+    try {
+      const response = await this.request(endpoint, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization:
+            'Basic ' +
+            Buffer.from(`${sms.clientId}:${sms.clientSecret}`).toString('base64'),
+        },
+        body: JSON.stringify({ from: sms.senderId, to, content: text }),
+      });
+      if (!response.ok) {
+        const status = response.status;
+        return {
+          ok: false,
+          providerStatus: status,
+          code:
+            status === 401 || status === 403
+              ? 'CREDENTIALS_REJECTED'
+              : status === 429
+                ? 'RATE_LIMITED'
+                : status >= 500
+                  ? 'PROVIDER_ERROR'
+                  : 'REJECTED',
+        };
+      }
+      const data = (await response.json()) as { data?: { messageId?: unknown } };
+      const messageId = data.data?.messageId;
+      if (typeof messageId !== 'string' || messageId.length < 1 || messageId.length > 200)
+        return { ok: false, code: 'BAD_RESPONSE' };
+      return { ok: true, messageId };
+    } catch {
+      return { ok: false, code: 'UNREACHABLE' };
     }
   }
   async smsStatus(

@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -17,6 +20,32 @@ import {
   decryptSchoolSms,
   encryptSchoolSms,
 } from './school-sms-crypto.js';
+import {
+  DeliveryProvider,
+  ghanaPhone,
+  type SmsTestFailure,
+  type SmsTestResult,
+} from './delivery-provider.js';
+/** One short segment, so a test costs the same as a real alert. */
+const TEST_SMS_TEXT = 'SchoolHub: test message. Your school SMS account is working.';
+/** A test spends the school's own Hubtel credit, so it is capped per school. */
+const TEST_LIMIT_PER_HOUR = 5;
+const FAILURE_MESSAGES: Record<SmsTestFailure, (status?: number) => string> = {
+  INVALID_ENDPOINT: () =>
+    'The saved Hubtel address is not valid. Reconnect the account and choose one of the listed addresses.',
+  CREDENTIALS_REJECTED: (status) =>
+    `Hubtel rejected the Client ID or Client secret (HTTP ${status}). Check them in your Hubtel dashboard and reconnect the account.`,
+  REJECTED: (status) =>
+    `Hubtel did not accept the message (HTTP ${status}). Check that the sender ID is approved on your Hubtel account and that the account has credit.`,
+  RATE_LIMITED: () => 'Hubtel is limiting requests right now. Wait a minute and try again.',
+  PROVIDER_ERROR: (status) => `Hubtel had a problem on its side (HTTP ${status}). Try again shortly.`,
+  BAD_RESPONSE: () =>
+    'Hubtel replied, but not with a message ID, so it is unclear whether the message was sent. Check your Hubtel dashboard before trying again.',
+  UNREACHABLE: () =>
+    'Could not reach Hubtel, or it did not answer in time. The message may or may not have been sent. Check your Hubtel dashboard before trying again.',
+};
+/** "+233 ••••••567": enough to recognise your own number, not enough to reveal it. */
+export const maskPhone = (phone: string) => '+233 ' + '•'.repeat(6) + phone.slice(-3);
 export async function storeSchoolSmsConnection(
   tx: Prisma.TransactionClient,
   schoolId: string,
@@ -69,6 +98,9 @@ export async function storeSchoolSmsConnection(
 }
 @Injectable()
 export class SchoolSmsService {
+  /** What actually talks to Hubtel; replaced in tests. */
+  transport: { testSms(sms: SchoolHubtelConnectionInput, to: string, text: string): Promise<SmsTestResult> } =
+    new DeliveryProvider();
   constructor(private readonly prisma: PrismaService) {}
   encryptionReady() {
     return canReadSchoolSms();
@@ -136,6 +168,76 @@ export class SchoolSmsService {
       storeSchoolSmsConnection(tx, schoolId, actor, input),
     );
     return this.status(schoolId);
+  }
+  /**
+   * Sends one message through the school's saved Hubtel account to the signed-in administrator's own
+   * mobile number, so a bad Client ID, secret or sender ID shows up now and not when a real alert fails.
+   * It never takes a number from the request, is capped per school per hour, and is audited without
+   * the number or any secret.
+   */
+  async sendTest(schoolId: string, actor: AuditActor) {
+    const profile = await this.prisma.client.userProfile.findUnique({
+      where: { userId: actor.id },
+      select: { phone: true },
+    });
+    const to = ghanaPhone(profile?.phone ?? '');
+    if (!to)
+      throw new BadRequestException(
+        'Add a Ghana mobile number to your profile first. The test message is sent to your own number.',
+      );
+    const settings = await this.prisma.client.schoolNotificationSettings.findUnique({
+      where: { schoolId },
+      select: { smsConnectionId: true },
+    });
+    const account = await this.resolve(schoolId, settings?.smsConnectionId);
+    if (!account || !settings?.smsConnectionId)
+      throw new BadRequestException('Connect a Hubtel account before sending a test message.');
+    const connectionId = settings.smsConnectionId;
+
+    // Reserve one of this hour's attempts before sending, under a lock so two clicks cannot both pass.
+    await this.prisma.client.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('school-sms-test'),hashtext(${schoolId}))`;
+      const recent = await tx.auditLog.count({
+        where: {
+          schoolId,
+          entityType: 'school.sms.test.requested',
+          createdAt: { gte: new Date(Date.now() - 3600000) },
+        },
+      });
+      if (recent >= TEST_LIMIT_PER_HOUR)
+        throw new HttpException(
+          `Test messages are limited to ${TEST_LIMIT_PER_HOUR} an hour for each school. Try again later.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      await writeAudit(tx, actor, {
+        action: 'CREATE',
+        entityType: 'school.sms.test.requested',
+        entityId: connectionId,
+        schoolId,
+        newValues: { senderId: account.senderId },
+      });
+    });
+
+    const result = await this.transport.testSms(account, to, TEST_SMS_TEXT);
+    await writeAudit(this.prisma.client, actor, {
+      action: 'CREATE',
+      entityType: 'school.sms.test.result',
+      entityId: connectionId,
+      schoolId,
+      newValues: result.ok
+        ? { ok: true }
+        : { ok: false, code: result.code, providerStatus: result.providerStatus ?? null },
+    });
+    const sentTo = maskPhone(to);
+    return result.ok
+      ? { ok: true as const, sentTo, messageId: result.messageId, senderId: account.senderId }
+      : {
+          ok: false as const,
+          sentTo,
+          code: result.code,
+          providerStatus: result.providerStatus ?? null,
+          message: FAILURE_MESSAGES[result.code](result.providerStatus),
+        };
   }
   async disconnect(schoolId: string, actor: AuditActor) {
     await this.prisma.client.$transaction(async (tx) => {

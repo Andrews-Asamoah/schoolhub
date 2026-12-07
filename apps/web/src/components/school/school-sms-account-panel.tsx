@@ -17,6 +17,10 @@ type SmsStatus = {
   apiBaseUrl: SchoolHubtelConnectionInput["apiBaseUrl"];
   updatedAt: string | null;
 };
+/** What the API says about a test message: Hubtel accepted it, or why it did not. */
+type SmsTestResult =
+  | { ok: true; sentTo: string; messageId: string; senderId: string }
+  | { ok: false; sentTo: string; code: string; providerStatus: number | null; message: string };
 const button =
   "rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50";
 export function SchoolSmsAccountPanel({
@@ -57,6 +61,10 @@ function SchoolSmsAccountWorkspace({
     retry: false,
     enabled: !!scopeKey,
   });
+  const testEndpoint =
+    endpoint === "/notifications/delivery/sms-account"
+      ? endpoint + "/test?organizationId=" + encodeURIComponent(scopeKey)
+      : endpoint + "/test";
   const refresh = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ["school-sms-account"] }),
@@ -75,11 +83,19 @@ function SchoolSmsAccountWorkspace({
       setDraft(emptySchoolSms());
       setEditing(false);
       setNotice(
-        "School Hubtel account saved. Enable SMS and a daily limit in the school's Notifications settings when ready.",
+        "School Hubtel account saved. Send a test message to check it, then enable SMS and a daily limit in the school's Notifications settings.",
       );
+      test.reset();
       save.reset();
       await refresh();
     },
+  });
+  // Sends one message to the signed-in person's own number. A problem with the account comes back as a
+  // result to explain; only a problem with the request itself (no profile number, too many tests) is an error.
+  const test = useMutation({
+    meta: { silent: true },
+    gcTime: 0,
+    mutationFn: () => apiFetch<SmsTestResult>(testEndpoint, { method: "POST" }),
   });
   const remove = useMutation({
     meta: { silent: true },
@@ -88,6 +104,7 @@ function SchoolSmsAccountWorkspace({
       setConfirmDisconnect(false);
       setEditing(false);
       setDraft(emptySchoolSms());
+      test.reset();
       setNotice(
         "School SMS disconnected. Stored keys were erased and SMS was disabled.",
       );
@@ -153,6 +170,7 @@ function SchoolSmsAccountWorkspace({
             </p>
           )}
           {!editing ? (
+            <>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -173,6 +191,16 @@ function SchoolSmsAccountWorkspace({
                   ? "Replace Hubtel connection"
                   : "Connect Hubtel account"}
               </button>
+              {query.data.configured && query.data.ready && (
+                <button
+                  type="button"
+                  className={button}
+                  disabled={test.isPending || remove.isPending}
+                  onClick={() => { setNotice(""); test.reset(); test.mutate(); }}
+                >
+                  {test.isPending ? "Sending test…" : "Send test message"}
+                </button>
+              )}
               {query.data.configured && (
                 <button
                   type="button"
@@ -183,13 +211,28 @@ function SchoolSmsAccountWorkspace({
                 </button>
               )}
             </div>
+            {query.data.configured && query.data.ready && (
+              <p className="text-xs text-muted-foreground">
+                The test message goes to your own mobile number from your profile, through this school's Hubtel account and
+                sender name. It uses one SMS of the school's credit.
+              </p>
+            )}
+            {test.data?.ok && (
+              <p role="status" className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs leading-5 text-success">
+                Hubtel accepted the test message for {test.data.sentTo} as “{test.data.senderId}” (message ID {test.data.messageId}).
+                It should arrive shortly. If it does not, check the sender name and credit in your Hubtel dashboard.
+              </p>
+            )}
+            {test.data && !test.data.ok && <InlineError message={test.data.message} />}
+            <InlineError error={test.error} />
+            </>
           ) : (
             <form onSubmit={submit} className="space-y-4">
               <p className="text-xs leading-5 text-muted-foreground">
                 Enter the full Client ID and secret for this school's account.
                 Existing secrets are never displayed. Saving disables school SMS
-                until it is explicitly enabled again. No test message is sent
-                when saving.
+                until it is explicitly enabled again. Saving does not send a
+                message; use Send test message afterwards to check the account.
               </p>
               <SchoolSmsFields
                 value={draft}
