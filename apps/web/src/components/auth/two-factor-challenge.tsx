@@ -36,10 +36,18 @@ export function TwoFactorChallenge({ onVerified, onCancel, allowTrustDevice = fa
     setBusy(true);
     setError(null);
     try {
-      const trustOption = allowTrustDevice && trustDevice ? { trustDevice: true as const } : {};
-      const result = useBackup
-        ? await authClient.twoFactor.verifyBackupCode({ code: cleaned, ...trustOption })
-        : await authClient.twoFactor.verifyTotp({ code: cleaned, ...trustOption });
+      const verify = (trust: boolean) => {
+        const trustOption = trust ? { trustDevice: true as const } : {};
+        return useBackup
+          ? authClient.twoFactor.verifyBackupCode({ code: cleaned, ...trustOption })
+          : authClient.twoFactor.verifyTotp({ code: cleaned, ...trustOption });
+      };
+      const wantsTrust = allowTrustDevice && trustDevice;
+      let result = await verify(wantsTrust);
+      // The server limits trusted devices to platform administrators and refuses
+      // that request before it checks the code, so the same code is still valid.
+      // Sign the person in without trust rather than ending their sign-in.
+      if (wantsTrust && result.error?.status === 403) result = await verify(false);
       if (result.error) {
         const tooMany = result.error.status === 429;
         setError(
@@ -118,7 +126,7 @@ export function TwoFactorChallenge({ onVerified, onCancel, allowTrustDevice = fa
             <span>
               <span className="block font-semibold">Trust this device for 30 days</span>
               <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
-                Only select this on a private device you control. You can revoke trusted devices from Account &amp; security.
+                Available to platform administrators only. Only select this on a private device you control. You can revoke trusted devices from Account &amp; security.
               </span>
             </span>
           </label>

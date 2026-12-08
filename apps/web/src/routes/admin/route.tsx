@@ -1,5 +1,6 @@
 import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { AssignedSchools } from "@/components/superadmin/assigned-schools";
+import { StaffSupportRequests } from "@/components/superadmin/staff-support-requests";
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useSession } from "@/lib/auth-client";
 import { useEffect } from "react";
@@ -22,7 +23,13 @@ function AdminLayout() {
   const routerState = useRouterState();
   const staff = session?.user?.role === PLATFORM_STAFF_ROLE;
   const platformAccount = staff || session?.user?.role === "superAdmin";
-  const assignedRoute = routerState.location.pathname.replace(/\/$/, "") === "/admin/schools";
+  // Platform-team members get three screens; every other /admin page needs superadmin APIs.
+  const staffPath = routerState.location.pathname.replace(/\/$/, "");
+  const staffPage =
+    staffPath === "/admin/schools" ? "schools"
+    : staffPath === "/admin/support" ? "support"
+    : staffPath === "/admin/profile" ? "profile"
+    : null;
 
   // Bootstrap credentials must be replaced before the portal can render.
   // The API independently blocks business endpoints until the password is changed.
@@ -42,10 +49,10 @@ function AdminLayout() {
       void navigate({ to: "/change-password", replace: true });
     } else if (needsTwoFactor) {
       void navigate({ to: "/two-factor-setup", search: { audience: "super-admin" }, replace: true });
-    } else if (staff && !assignedRoute) {
+    } else if (staff && !staffPage) {
       void navigate({ to: "/admin/schools", replace: true });
     }
-  }, [session, isPending, navigate, platformAccount, needsPasswordChange, needsTwoFactor, staff, assignedRoute]);
+  }, [session, isPending, navigate, platformAccount, needsPasswordChange, needsTwoFactor, staff, staffPage]);
 
   if (isPending) {
     return (
@@ -68,7 +75,23 @@ function AdminLayout() {
     return null;
   }
 
-  if (staff) return assignedRoute ? <AssignedSchools /> : null;
+  if (staff) {
+    if (!staffPage) return null;
+    const staffBreadcrumb = { schools: "Assigned schools", support: "Support requests", profile: "Account & security" }[staffPage];
+    return (
+      <SuperAdminLayout
+        variant="staff"
+        activePage={staffPage}
+        userName={session.user.name}
+        userEmail={session.user.email}
+        breadcrumb={staffBreadcrumb}
+      >
+        {staffPage === "schools" ? <AssignedSchools />
+          : staffPage === "support" ? <StaffSupportRequests />
+          : <Outlet />}
+      </SuperAdminLayout>
+    );
+  }
 
   // Derive active page from live router location
   const pathname = routerState.location.pathname;

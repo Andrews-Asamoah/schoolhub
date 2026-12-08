@@ -14,6 +14,8 @@ interface SuperAdminLayoutProps {
   userName?: string;
   userEmail?: string;
   breadcrumb?: string;
+  /** "staff" is a platform-team member: no superadmin-only widgets, own navigation. */
+  variant?: "admin" | "staff";
 }
 
 export function SuperAdminLayout({
@@ -22,7 +24,9 @@ export function SuperAdminLayout({
   userName,
   userEmail,
   breadcrumb,
+  variant = "admin",
 }: SuperAdminLayoutProps) {
+  const staff = variant === "staff";
   return (
     <SidebarProvider>
       <div className="superadmin-app-shell min-h-screen md:flex">
@@ -30,6 +34,7 @@ export function SuperAdminLayout({
           activePage={activePage}
           userName={userName}
           userEmail={userEmail}
+          variant={variant}
         />
         <div className="min-w-0 flex-1">
           {/* Top bar */}
@@ -47,12 +52,12 @@ export function SuperAdminLayout({
             </div>
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
               {activePage === "dashboard" && <SchoolSwitcher />}
-              <PlatformNotificationsMenu />
+              {!staff && <PlatformNotificationsMenu />}
               <ThemeToggle className="superadmin-button-secondary" />
               <span className="hidden h-6 w-px bg-border sm:block" />
               <Badge variant="default" className="rounded-full px-2.5 py-1 text-[11px] sm:text-xs">
                 <span className="size-1.5 rounded-full bg-primary" />
-                <span className="hidden sm:inline">Super Admin</span>
+                <span className="hidden sm:inline">{staff ? "Platform team" : "Super Admin"}</span>
                 <ShieldCheck className="size-3.5 sm:hidden" />
               </Badge>
             </div>

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert, Eye, EyeOff, KeyRound, Laptop, LoaderCircle, LogOut, Mail, ShieldCheck, Smartphone, Trash2, UserCircle, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { PASSWORD_MIN_LENGTH, changePasswordSchema } from "@schoolhub/shared";
+import { PASSWORD_MIN_LENGTH, PLATFORM_STAFF_ROLE, changePasswordSchema } from "@schoolhub/shared";
 import { ApiError, apiFetch } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
 import { formatDateTime } from "@/lib/subscription";
@@ -252,17 +252,19 @@ function TrustedDevicesCard() {
 function AccountSecurityPage() {
   const { data: session } = useSession();
   const user = session?.user;
+  // Trusted devices are limited to platform administrators, so the platform team never sees them.
+  const staff = user?.role === PLATFORM_STAFF_ROLE;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Personal" title="Account & security" description="Your platform administrator account, password and signed-in devices." />
+      <PageHeader eyebrow="Personal" title="Account & security" description={staff ? "Your platform team account, password and signed-in devices." : "Your platform administrator account, password and signed-in devices."} />
 
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex items-center gap-4 bg-brand p-6 text-brand-foreground sm:p-8">
           <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-foreground/10 ring-1 ring-brand-foreground/20"><UserCircle className="size-8" /></span>
           <div className="min-w-0">
-            <h2 className="truncate text-xl font-bold">{user?.name ?? "Super Admin"}</h2>
-            <p className="mt-1 text-sm text-brand-accent">SchoolHub platform administrator</p>
+            <h2 className="truncate text-xl font-bold">{user?.name ?? (staff ? "Platform team" : "Super Admin")}</h2>
+            <p className="mt-1 text-sm text-brand-accent">{staff ? "SchoolHub platform team" : "SchoolHub platform administrator"}</p>
           </div>
         </div>
         <dl className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
@@ -283,9 +285,9 @@ function AccountSecurityPage() {
 
       <SessionsCard currentToken={session?.session?.token} />
 
-      <TrustedDevicesCard />
+      {!staff && <TrustedDevicesCard />}
 
-      <Card title="Two-factor authentication" description="Required for platform administrators. New or untrusted devices need your password and an authenticator code; trusted devices can skip routine codes for up to 30 days.">
+      <Card title="Two-factor authentication" description={staff ? "Required for platform team members. Every sign-in needs your password and an authenticator code." : "Required for platform administrators. New or untrusted devices need your password and an authenticator code; trusted devices can skip routine codes for up to 30 days."}>
         <TwoFactorPanel required />
       </Card>
     </div>

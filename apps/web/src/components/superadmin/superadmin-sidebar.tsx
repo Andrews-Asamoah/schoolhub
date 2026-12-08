@@ -14,14 +14,28 @@ interface SuperAdminSidebarProps {
   activePage: string;
   userName?: string;
   userEmail?: string;
+  variant?: "admin" | "staff";
 }
 
-const navSections: Array<{
+type NavSection = {
   title: string; icon: LucideIcon;
   items: Array<{ id: string; label: string; icon: LucideIcon; to:
     "/admin/dashboard" | "/admin/schools" | "/admin/users" |
     "/admin/subscriptions" | "/admin/plans" | "/admin/support" | "/admin/student-deletions" | "/admin/audit" | "/admin/profile" }>;
-}> = [
+};
+
+/** Platform-team members only get the pages their API access supports. */
+const staffSections: NavSection[] = [
+  { title: "My schools", icon: School, items: [
+    { id: "schools", label: "Assigned schools", icon: School, to: "/admin/schools" },
+    { id: "support", label: "Support requests", icon: LifeBuoy, to: "/admin/support" },
+  ] },
+  { title: "Personal", icon: UserCircle, items: [
+    { id: "profile", label: "Account & security", icon: UserCircle, to: "/admin/profile" },
+  ] },
+];
+
+const navSections: NavSection[] = [
   { title: "Platform management", icon: School, items: [
     { id: "schools", label: "Schools directory", icon: School, to: "/admin/schools" },
     { id: "users", label: "Platform team", icon: Users, to: "/admin/users" },
@@ -38,26 +52,29 @@ const navSections: Array<{
   ] },
 ];
 
-export function SuperAdminSidebar({ activePage, userName, userEmail }: SuperAdminSidebarProps) {
-  const activeSection = navSections.find(group => group.items.some(item => item.id === activePage))?.title ?? null;
+export function SuperAdminSidebar({ activePage, userName, userEmail, variant = "admin" }: SuperAdminSidebarProps) {
+  const staff = variant === "staff";
+  const sections = staff ? staffSections : navSections;
+  const activeSection = sections.find(group => group.items.some(item => item.id === activePage))?.title ?? null;
   const [expandedSection, setExpandedSection] = useState<string | null>(activeSection);
   useEffect(() => { setExpandedSection(activeSection); }, [activeSection]);
 
   return (
     <Sidebar className="superadmin-sidebar-shell border-r border-sidebar-border">
       <SidebarHeader className="superadmin-sidebar-panel">
-        <Link to="/admin/dashboard" aria-label="schoolHub platform dashboard"
+        <Link to={staff ? "/admin/schools" : "/admin/dashboard"} aria-label={staff ? "schoolHub platform team" : "schoolHub platform dashboard"}
           className="flex min-w-0 w-full items-center gap-2.5 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
             <img src="/schoolhub.webp" alt="" className="size-full rounded-lg object-contain" />
           </span>
           <span className="sidebar-expanded min-w-0 flex-1">
             <span className="superadmin-brand-title block truncate text-[14px] font-bold tracking-tight">schoolHub</span>
-            <span className="block text-[10px] font-bold tracking-[0.12em] text-muted-foreground">PLATFORM ADMIN</span>
+            <span className="block text-[10px] font-bold tracking-[0.12em] text-muted-foreground">{staff ? "PLATFORM TEAM" : "PLATFORM ADMIN"}</span>
           </span>
         </Link>
       </SidebarHeader>
       <SidebarContent className="superadmin-sidebar-panel">
+        {!staff && (
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarMenuButton asChild tooltip="Dashboard" active={activePage === "dashboard"} className="superadmin-nav-item">
@@ -67,7 +84,8 @@ export function SuperAdminSidebar({ activePage, userName, userEmail }: SuperAdmi
             </Link>
           </SidebarMenuButton>
         </SidebarGroup>
-        {navSections.map(section => (
+        )}
+        {sections.map(section => (
           <SidebarNavSection key={section.title} id={section.title} label={section.title}
             icon={section.icon} active={section.title === activeSection}
             expanded={expandedSection === section.title}
@@ -85,8 +103,8 @@ export function SuperAdminSidebar({ activePage, userName, userEmail }: SuperAdmi
         ))}
       </SidebarContent>
       <SidebarFooter className="superadmin-sidebar-panel">
-        <SidebarUserMenu name={userName ?? "Super Admin"} email={userEmail}
-          roleLabel="Platform admin"
+        <SidebarUserMenu name={userName ?? (staff ? "Platform team" : "Super Admin")} email={userEmail}
+          roleLabel={staff ? "Platform team" : "Platform admin"}
           profileLink={({ className, onClick, children }) => (
             <Link to="/admin/profile" role="menuitem" className={className} onClick={onClick}>{children}</Link>
           )}
