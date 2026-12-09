@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { rolloverHash as hash } from "./rollover-hash.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { withSerializableRetry } from "../finance/finance.helpers.js";
+import { verifyRuleRunForPlan } from './promotion-run-verification.js';
 import type { RolloverPlan } from "./rollover-policy.js";
 const day=(date:Date)=>date.toISOString().slice(0,10);
 const json=(value:unknown)=>JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -28,6 +29,7 @@ export class AcademicRolloverService{
   if(!source.isCurrent||target.isCurrent)throw new ConflictException('The source year must still be current; the target must not be current.');
   const cohort=await tx.enrollment.findMany({where:{academicYearId:source.id,termId:plan.fromTermId,status:{in:['ACTIVE','COMPLETED']},student:{schoolId,status:'ACTIVE',deletedAt:null}},include:{student:{include:{profile:{select:{firstName:true,lastName:true}}}},class:true},orderBy:{studentId:'asc'}});
   if(cohort.length>2000||cohort.length!==plan.decisions.length||cohort.some(enrollment=>!plan.decisions.some(row=>row.studentId===enrollment.studentId)))throw new ConflictException('Provide one reviewed decision for every active final-term enrolment (maximum 2000 per rollover).');
+  await verifyRuleRunForPlan(tx,schoolId,plan);
   if(cohort.some(row=>row.class.schoolId!==schoolId||(row.class.academicYearId&&row.class.academicYearId!==source.id)))throw new ConflictException('Source class ownership or academic-year scope is inconsistent.');
   const ids=cohort.map(row=>row.studentId);
   if(await tx.promotionRecord.count({where:{schoolId,fromYearId:source.id,studentId:{in:ids},reversedAt:null}}))throw new ConflictException('Unreversed progression history already exists for a selected student in the source year. Reconcile it first.');

@@ -63,6 +63,9 @@ model AcademicYear {
   @@index([schoolId, isCurrent])
   @@index([startDate, endDate])
   @@map("academic_years")
+  promotionRuleRunsFrom PromotionRuleRun[] @relation("PromotionRuleRun_fromYear")
+  promotionRuleRunsTo PromotionRuleRun[] @relation("PromotionRuleRun_toYear")
+  examSchedules ExamSchedule[] @relation("ExamSchedule_year")
 }
 
 model Term {
@@ -105,6 +108,8 @@ model Term {
   @@index([isCurrent])
   @@index([startDate, endDate])
   @@map("terms")
+  promotionRuleRuns PromotionRuleRun[] @relation("PromotionRuleRun_fromTerm")
+  examSchedules ExamSchedule[] @relation("ExamSchedule_term")
 }
 
 model Department {
@@ -189,6 +194,7 @@ model Class {
   @@index([academicYearId])
   @@index([schoolId, deletedAt])
   @@map("classes")
+  examSessionClasses ExamSessionClass[] @relation("ExamSessionClass_class")
 }
 
 model ClassTeacherAssignment {
@@ -267,6 +273,7 @@ model Subject {
   @@index([schoolId, isActive])
   @@index([schoolId, deletedAt])
   @@map("subjects")
+  examSessions ExamSession[] @relation("ExamSession_subject")
 }
 
 model ClassSubject {
@@ -327,6 +334,7 @@ model SubjectStrand {
 
   @@unique([subjectId, name])
   @@index([subjectId, isActive, sortOrder])
+  @@index([teacherId])
   @@map("subject_strands")
 }
 
@@ -389,6 +397,7 @@ model Classroom {
 
   @@unique([name, schoolId])
   @@map("classrooms")
+  examSessions ExamSession[] @relation("ExamSession_venue")
 }
 
 model PeriodTemplate {

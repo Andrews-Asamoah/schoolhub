@@ -1,0 +1,161 @@
+/// Boarding and residency: dormitories, effective-dated residency placements, exeat (leave)
+/// requests with a sign-out/return trail, and dormitory roll calls.
+enum DormitoryGender {
+  BOYS
+  GIRLS
+  MIXED
+}
+
+enum ResidencyType {
+  BOARDER
+  DAY
+}
+
+enum ExeatType {
+  EXEAT
+  WEEKEND_LEAVE
+  MEDICAL
+  OTHER
+}
+
+enum ExeatStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  SIGNED_OUT
+  RETURNED
+  CANCELLED
+}
+
+enum RollCallSession {
+  MORNING
+  EVENING
+  NIGHT
+}
+
+enum RollCallStatus {
+  PRESENT
+  ABSENT
+  ON_EXEAT
+  SICKBAY
+}
+
+model Dormitory {
+  id              String          @id @default(cuid())
+  schoolId        String
+  name            String
+  gender          DormitoryGender
+  capacity        Int
+  wardenTeacherId String?
+  notes           String?
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  school        School               @relation("Dormitory_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  wardenTeacher Teacher?             @relation("Dormitory_warden", fields: [wardenTeacherId], references: [id], onDelete: SetNull)
+  placements    ResidencyPlacement[] @relation("ResidencyPlacement_dormitory")
+  rollCalls     BoardingRollCall[]   @relation("BoardingRollCall_dormitory")
+
+  @@unique([schoolId, name], map: "dormitories_school_name_key")
+  @@index([schoolId, isActive])
+  @@index([wardenTeacherId])
+  @@map("dormitories")
+}
+
+/// Where a pupil lives, for a date range. History is kept: a change ends the open placement and
+/// starts another. A BOARDER always has a dormitory; a DAY pupil never does.
+model ResidencyPlacement {
+  id            String        @id @default(cuid())
+  schoolId      String
+  studentId     String
+  type          ResidencyType
+  dormitoryId   String?
+  bedLabel      String?
+  effectiveFrom DateTime      @db.Date
+  effectiveTo   DateTime?     @db.Date
+  notes         String?
+  createdById   String
+  createdAt     DateTime      @default(now())
+
+  school    School     @relation("ResidencyPlacement_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  student   Student    @relation("ResidencyPlacement_student", fields: [studentId], references: [id], onDelete: Cascade)
+  dormitory Dormitory? @relation("ResidencyPlacement_dormitory", fields: [dormitoryId], references: [id], onDelete: Restrict)
+  createdBy user       @relation("ResidencyPlacement_createdBy", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([schoolId, studentId, effectiveFrom])
+  @@index([dormitoryId, effectiveTo])
+  @@map("residency_placements")
+}
+
+model BoardingExeat {
+  id                  String      @id @default(cuid())
+  schoolId            String
+  studentId           String
+  type                ExeatType
+  reason              String
+  departAt            DateTime
+  expectedReturnAt    DateTime
+  status              ExeatStatus @default(REQUESTED)
+  requestedById       String
+  decidedById         String?
+  decidedAt           DateTime?
+  decisionNote        String?
+  /// The pupil's guardian confirmed the leave (for example by phone) before sign-out.
+  guardianConfirmedAt DateTime?
+  escortName          String?
+  escortPhone         String?
+  signedOutAt         DateTime?
+  signedOutById       String?
+  returnedAt          DateTime?
+  receivedById        String?
+  returnNote          String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  school      School  @relation("BoardingExeat_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  student     Student @relation("BoardingExeat_student", fields: [studentId], references: [id], onDelete: Cascade)
+  requestedBy user    @relation("BoardingExeat_requestedBy", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedBy   user?   @relation("BoardingExeat_decidedBy", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  signedOutBy user?   @relation("BoardingExeat_signedOutBy", fields: [signedOutById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  receivedBy  user?   @relation("BoardingExeat_receivedBy", fields: [receivedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([schoolId, status, departAt])
+  @@index([studentId, departAt])
+  @@map("boarding_exeats")
+}
+
+model BoardingRollCall {
+  id          String          @id @default(cuid())
+  schoolId    String
+  dormitoryId String
+  date        DateTime        @db.Date
+  session     RollCallSession
+  takenById   String
+  takenAt     DateTime        @default(now())
+  notes       String?
+
+  school    School                   @relation("BoardingRollCall_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  dormitory Dormitory                @relation("BoardingRollCall_dormitory", fields: [dormitoryId], references: [id], onDelete: Cascade)
+  takenBy   user                     @relation("BoardingRollCall_takenBy", fields: [takenById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  entries   BoardingRollCallEntry[]  @relation("BoardingRollCallEntry_rollCall")
+
+  @@unique([dormitoryId, date, session], map: "boarding_roll_calls_dorm_date_session_key")
+  @@index([schoolId, date])
+  @@map("boarding_roll_calls")
+}
+
+model BoardingRollCallEntry {
+  id         String         @id @default(cuid())
+  rollCallId String
+  studentId  String
+  status     RollCallStatus
+  note       String?
+
+  rollCall BoardingRollCall @relation("BoardingRollCallEntry_rollCall", fields: [rollCallId], references: [id], onDelete: Cascade)
+  student  Student          @relation("BoardingRollCallEntry_student", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([rollCallId, studentId], map: "boarding_roll_call_entries_roll_call_student_key")
+  @@index([studentId])
+  @@map("boarding_roll_call_entries")
+}

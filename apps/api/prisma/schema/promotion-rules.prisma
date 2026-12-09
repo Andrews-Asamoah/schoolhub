@@ -1,0 +1,68 @@
+/// Versioned, school-defined promotion rules. A rule set is edited only while DRAFT; once ACTIVE its
+/// configuration is immutable (a change is a new version) so every recommendation can be traced to
+/// the exact rules that produced it.
+enum PromotionRuleStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+model PromotionRuleSet {
+  id            String              @id @default(cuid())
+  schoolId      String
+  name          String
+  version       Int
+  status        PromotionRuleStatus @default(DRAFT)
+  description   String?
+  config        Json
+  configHash    String?
+  createdById   String
+  activatedById String?
+  activatedAt   DateTime?
+  retiredAt     DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  school      School             @relation("PromotionRuleSet_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  createdBy   user               @relation("PromotionRuleSet_createdBy", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  activatedBy user?              @relation("PromotionRuleSet_activatedBy", fields: [activatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  runs        PromotionRuleRun[] @relation("PromotionRuleRun_ruleSet")
+
+  @@unique([schoolId, name, version], map: "promotion_rule_sets_school_name_version_key")
+  @@index([schoolId, status])
+  @@map("promotion_rule_sets")
+}
+
+/// One dry run of a rule set over a final-term cohort. It is immutable: the per-student
+/// recommendations and a hash of the exact inputs (results, attendance, class set-up) are kept so a
+/// rollover that relies on it can prove the evidence has not changed since.
+model PromotionRuleRun {
+  id             String   @id @default(cuid())
+  schoolId       String
+  ruleSetId      String
+  ruleSetName    String
+  ruleSetVersion Int
+  configHash     String
+  /// True when the rule set was still a DRAFT: a preview that a rollover may not rely on.
+  preview        Boolean  @default(false)
+  fromYearId     String
+  fromTermId     String
+  toYearId       String
+  inputHash      String
+  studentCount   Int
+  summary        Json
+  results        Json
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  school    School           @relation("PromotionRuleRun_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  ruleSet   PromotionRuleSet @relation("PromotionRuleRun_ruleSet", fields: [ruleSetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fromYear  AcademicYear     @relation("PromotionRuleRun_fromYear", fields: [fromYearId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fromTerm  Term             @relation("PromotionRuleRun_fromTerm", fields: [fromTermId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  toYear    AcademicYear     @relation("PromotionRuleRun_toYear", fields: [toYearId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy user             @relation("PromotionRuleRun_createdBy", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([schoolId, createdAt])
+  @@index([ruleSetId])
+  @@map("promotion_rule_runs")
+}

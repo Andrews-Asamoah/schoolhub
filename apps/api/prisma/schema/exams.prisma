@@ -1,0 +1,105 @@
+/// Internal exam timetables and invigilation rosters. A schedule is built as a DRAFT, validated for
+/// clashes, then PUBLISHED; once published only the invigilator roster may change.
+enum ExamKind {
+  MID_TERM
+  END_OF_TERM
+  MOCK
+  OTHER
+}
+
+enum ExamScheduleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InvigilatorRole {
+  CHIEF
+  INVIGILATOR
+  RELIEF
+}
+
+model ExamSchedule {
+  id                       String             @id @default(cuid())
+  schoolId                 String
+  academicYearId           String
+  termId                   String
+  name                     String
+  kind                     ExamKind
+  startDate                DateTime           @db.Date
+  endDate                  DateTime           @db.Date
+  status                   ExamScheduleStatus @default(DRAFT)
+  /// Candidates one invigilator can supervise; drives the staffing requirement per paper.
+  candidatesPerInvigilator Int                @default(30)
+  publishedAt              DateTime?
+  publishedById            String?
+  createdById              String
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  school       School        @relation("ExamSchedule_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear  @relation("ExamSchedule_year", fields: [academicYearId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  term         Term          @relation("ExamSchedule_term", fields: [termId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy    user          @relation("ExamSchedule_createdBy", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  publishedBy  user?         @relation("ExamSchedule_publishedBy", fields: [publishedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessions     ExamSession[] @relation("ExamSession_schedule")
+
+  @@unique([schoolId, termId, name], map: "exam_schedules_school_term_name_key")
+  @@index([schoolId, status])
+  @@map("exam_schedules")
+}
+
+/// One paper sitting: a subject on a date and time, in a venue, for one or more classes.
+model ExamSession {
+  id           String   @id @default(cuid())
+  scheduleId   String
+  schoolId     String
+  date         DateTime @db.Date
+  /// "HH:mm", 24-hour. Same-format strings compare correctly as text.
+  startTime    String
+  endTime      String
+  subjectId    String
+  venueId      String?
+  paperName    String?
+  instructions String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  schedule     ExamSchedule       @relation("ExamSession_schedule", fields: [scheduleId], references: [id], onDelete: Cascade)
+  school       School             @relation("ExamSession_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  subject      Subject            @relation("ExamSession_subject", fields: [subjectId], references: [id], onDelete: Restrict)
+  venue        Classroom?         @relation("ExamSession_venue", fields: [venueId], references: [id], onDelete: SetNull)
+  classes      ExamSessionClass[] @relation("ExamSessionClass_session")
+  invigilators ExamInvigilator[]  @relation("ExamInvigilator_session")
+
+  @@index([scheduleId, date])
+  @@index([schoolId, date, venueId])
+  @@map("exam_sessions")
+}
+
+model ExamSessionClass {
+  sessionId String
+  classId   String
+
+  session ExamSession @relation("ExamSessionClass_session", fields: [sessionId], references: [id], onDelete: Cascade)
+  class   Class       @relation("ExamSessionClass_class", fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, classId])
+  @@index([classId])
+  @@map("exam_session_classes")
+}
+
+model ExamInvigilator {
+  id        String          @id @default(cuid())
+  sessionId String
+  teacherId String
+  role      InvigilatorRole @default(INVIGILATOR)
+  createdAt DateTime        @default(now())
+
+  session ExamSession @relation("ExamInvigilator_session", fields: [sessionId], references: [id], onDelete: Cascade)
+  teacher Teacher     @relation("ExamInvigilator_teacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, teacherId], map: "exam_invigilators_session_teacher_key")
+  @@index([teacherId])
+  @@map("exam_invigilators")
+}

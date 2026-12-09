@@ -87,3 +87,36 @@ describe("teacher payroll navigation", () => {
     }
   });
 });
+
+describe("boarding navigation", () => {
+  it.each(["owner", "admin", "headteacher", "teacher"])("opens boarding for %s", (role) => {
+    expect(canRoleAccessPage(role, "boarding")).toBe(true);
+    expect(getSchoolNavGroupsForRole(role).flatMap((group) => group.items.map((item) => item.id))).toContain("boarding");
+  });
+
+  it.each(["accountant", "staff", "student", "guardian"])("keeps boarding out of %s's menu and direct access", (role) => {
+    expect(canRoleAccessPage(role, "boarding")).toBe(false);
+  });
+});
+
+describe("sickbay navigation", () => {
+  it.each(["owner", "headteacher", "teacher", "staff"])("offers sickbay & health to %s", (role) => {
+    expect(canRoleAccessPage(role, "sickbay")).toBe(true);
+  });
+
+  it.each(["admin", "accountant", "student", "guardian"])("keeps health records away from %s", (role) => {
+    expect(canRoleAccessPage(role, "sickbay")).toBe(false);
+    expect(getSchoolNavGroupsForRole(role).flatMap((group) => group.items.map((item) => item.id))).not.toContain("sickbay");
+  });
+});
+
+describe("exam timetable navigation", () => {
+  it.each(["owner", "admin", "headteacher", "teacher", "student"])("opens the exam timetable for %s", (role) => {
+    expect(canRoleAccessPage(role, "exam-timetable")).toBe(true);
+    expect(getSchoolNavGroupsForRole(role).flatMap((group) => group.items.map((item) => item.id))).toContain("exam-timetable");
+  });
+
+  it.each(["accountant", "staff"])("does not offer it to %s", (role) => {
+    expect(canRoleAccessPage(role, "exam-timetable")).toBe(false);
+  });
+});

@@ -1,0 +1,135 @@
+/// Pupil health records and the sickbay log. Clinical content lives only in these tables; the audit
+/// log records who opened a record, never what it contained.
+enum HealthConditionKind {
+  ALLERGY
+  CONDITION
+  MEDICATION
+  DIETARY
+}
+
+enum HealthSeverity {
+  MILD
+  MODERATE
+  SEVERE
+}
+
+enum SickbayOutcome {
+  RETURNED_TO_CLASS
+  RESTED_IN_SICKBAY
+  SENT_HOME
+  REFERRED
+  EMERGENCY
+}
+
+enum SickbayVisitStatus {
+  OPEN
+  CLOSED
+}
+
+model StudentHealthProfile {
+  id                  String    @id @default(cuid())
+  schoolId            String
+  studentId           String    @unique
+  bloodGroup          String?
+  physicianName       String?
+  physicianPhone      String?
+  /// Guardian consent for first aid and for sending the pupil for medical care.
+  consentFirstAid     Boolean   @default(false)
+  consentReferral     Boolean   @default(false)
+  consentRecordedAt   DateTime?
+  consentRecordedById String?
+  notes               String?
+  updatedById         String
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  school            School  @relation("StudentHealthProfile_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  student           Student @relation("StudentHealthProfile_student", fields: [studentId], references: [id], onDelete: Cascade)
+  consentRecordedBy user?   @relation("StudentHealthProfile_consentBy", fields: [consentRecordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  updatedBy         user    @relation("StudentHealthProfile_updatedBy", fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([schoolId])
+  @@map("student_health_profiles")
+}
+
+model StudentHealthCondition {
+  id             String              @id @default(cuid())
+  schoolId       String
+  studentId      String
+  kind           HealthConditionKind
+  name           String
+  severity       HealthSeverity
+  /// What staff should do (for example "use the inhaler, call the nurse").
+  actionPlan     String?
+  /// Whether this appears, with its action plan, on the alerts list of the pupil's teachers.
+  showToTeachers Boolean             @default(false)
+  isActive       Boolean             @default(true)
+  endedAt        DateTime?
+  recordedById   String
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  school     School  @relation("StudentHealthCondition_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  student    Student @relation("StudentHealthCondition_student", fields: [studentId], references: [id], onDelete: Cascade)
+  recordedBy user    @relation("StudentHealthCondition_recordedBy", fields: [recordedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([schoolId, studentId, isActive])
+  @@index([schoolId, showToTeachers, isActive])
+  @@map("student_health_conditions")
+}
+
+model SickbayVisit {
+  id                  String             @id @default(cuid())
+  schoolId            String
+  studentId           String
+  visitedAt           DateTime           @default(now())
+  complaint           String
+  symptoms            String?
+  temperatureC        Decimal?           @db.Decimal(4, 1)
+  pulseBpm            Int?
+  weightKg            Decimal?           @db.Decimal(5, 2)
+  assessment          String?
+  treatment           String?
+  outcome             SickbayOutcome?
+  status              SickbayVisitStatus @default(OPEN)
+  attendedById        String
+  closedAt            DateTime?
+  closedById          String?
+  guardianNotifiedAt  DateTime?
+  guardianNotifiedById String?
+  guardianNotifiedVia String?
+  followUpOn          DateTime?          @db.Date
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  school             School              @relation("SickbayVisit_school", fields: [schoolId], references: [id], onDelete: Cascade)
+  student            Student             @relation("SickbayVisit_student", fields: [studentId], references: [id], onDelete: Cascade)
+  attendedBy         user                @relation("SickbayVisit_attendedBy", fields: [attendedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  closedBy           user?               @relation("SickbayVisit_closedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  guardianNotifiedBy user?               @relation("SickbayVisit_guardianNotifiedBy", fields: [guardianNotifiedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  medications        SickbayMedication[] @relation("SickbayMedication_visit")
+
+  @@index([schoolId, visitedAt])
+  @@index([schoolId, status])
+  @@index([studentId, visitedAt])
+  @@map("sickbay_visits")
+}
+
+model SickbayMedication {
+  id             String   @id @default(cuid())
+  visitId        String
+  drugName       String
+  dose           String
+  route          String?
+  givenAt        DateTime @default(now())
+  givenById      String
+  /// Set when the dose was given despite a recorded allergy or missing first-aid consent.
+  overrideReason String?
+  createdAt      DateTime @default(now())
+
+  visit   SickbayVisit @relation("SickbayMedication_visit", fields: [visitId], references: [id], onDelete: Cascade)
+  givenBy user         @relation("SickbayMedication_givenBy", fields: [givenById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([visitId])
+  @@map("sickbay_medications")
+}

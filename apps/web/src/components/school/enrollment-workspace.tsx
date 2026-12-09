@@ -1,4 +1,5 @@
 import { AcademicRolloverWorkspace } from "./academic-rollover-workspace";
+import { PromotionRulesWorkspace } from "./promotion-rules-workspace";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   CalendarDays,
@@ -228,6 +229,7 @@ export function EnrollmentWorkspace({
 
   return (
     <div className="space-y-6">
+      <PromotionRulesWorkspace />
       <AcademicRolloverWorkspace />
       <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
         <div className="border-b border-border bg-gradient-to-br from-primary/10 via-card to-info/5 px-5 py-6 sm:px-7">

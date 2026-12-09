@@ -120,6 +120,17 @@ model School {
   @@index([subdomain])
   @@index([organizationId])
   @@map("schools")
+  promotionRuleSets PromotionRuleSet[] @relation("PromotionRuleSet_school")
+  promotionRuleRuns PromotionRuleRun[] @relation("PromotionRuleRun_school")
+  dormitories Dormitory[] @relation("Dormitory_school")
+  residencyPlacements ResidencyPlacement[] @relation("ResidencyPlacement_school")
+  boardingExeats BoardingExeat[] @relation("BoardingExeat_school")
+  boardingRollCalls BoardingRollCall[] @relation("BoardingRollCall_school")
+  studentHealthProfiles StudentHealthProfile[] @relation("StudentHealthProfile_school")
+  studentHealthConditions StudentHealthCondition[] @relation("StudentHealthCondition_school")
+  sickbayVisits SickbayVisit[] @relation("SickbayVisit_school")
+  examSchedules ExamSchedule[] @relation("ExamSchedule_school")
+  examSessions ExamSession[] @relation("ExamSession_school")
 }
 
 model UserProfile {
@@ -231,6 +242,12 @@ model Student {
   reportCardVersions ReportCardVersion[]
   reportRecommendationDrafts ReportRecommendationDraft[]
   externalExamCandidates ExternalExamCandidate[]
+  residencyPlacements ResidencyPlacement[] @relation("ResidencyPlacement_student")
+  boardingExeats BoardingExeat[] @relation("BoardingExeat_student")
+  boardingRollCallEntries BoardingRollCallEntry[] @relation("BoardingRollCallEntry_student")
+  healthProfile StudentHealthProfile? @relation("StudentHealthProfile_student")
+  healthConditions StudentHealthCondition[] @relation("StudentHealthCondition_student")
+  sickbayVisits SickbayVisit[] @relation("SickbayVisit_student")
 }
 
 model Teacher {
@@ -288,6 +305,8 @@ model Teacher {
   @@index([invitationEmail])
   @@index([schoolId, deletedAt])
   @@map("teachers")
+  wardenOfDormitories Dormitory[] @relation("Dormitory_warden")
+  examInvigilations ExamInvigilator[] @relation("ExamInvigilator_teacher")
 }
 
 model Staff {

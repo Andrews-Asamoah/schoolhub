@@ -25,6 +25,9 @@ const SchoolSupportHub = lazy(() => import("@/components/support/school-support-
 const AcademicYearSetup = lazy(() => import("@/components/school/academic-year-setup").then((m) => ({ default: m.AcademicYearSetup })));
 const SchoolSettingsWorkspace = lazy(() => import("@/components/school/school-settings-workspace").then((m) => ({ default: m.SchoolSettingsWorkspace })));
 const SubjectsWorkspace = lazy(() => import("@/components/school/subjects-workspace").then((m) => ({ default: m.SubjectsWorkspace })));
+const ExamTimetableWorkspace = lazy(() => import("@/components/school/exam-timetable-workspace").then((m) => ({ default: m.ExamTimetableWorkspace })));
+const HealthWorkspace = lazy(() => import("@/components/school/health-workspace").then((m) => ({ default: m.HealthWorkspace })));
+const BoardingWorkspace = lazy(() => import("@/components/school/boarding-workspace").then((m) => ({ default: m.BoardingWorkspace })));
 const TimetableWorkspace = lazy(() => import("@/components/school/timetable-workspace").then((m) => ({ default: m.TimetableWorkspace })));
 const ReportCardArchiveWorkspace = lazy(() => import("@/components/school/report-card-archive-workspace").then((m) => ({ default: m.ReportCardArchiveWorkspace })));
 const HeadteacherReportApprovalsWorkspace = lazy(() => import("@/components/school/headteacher-report-approvals-workspace").then((m) => ({ default: m.HeadteacherReportApprovalsWorkspace })));
@@ -307,6 +310,9 @@ function WorkspaceContent({ pageId }: { pageId: string }) {
           {pageId === "timetable" && (
             activeRole === "student" ? <StudentPortalWorkspace page="timetable" /> : <TimetableWorkspace />
           )}
+          {pageId === "boarding" && <BoardingWorkspace />}
+          {pageId === "sickbay" && <HealthWorkspace />}
+          {pageId === "exam-timetable" && <ExamTimetableWorkspace />}
           {pageId === "students" && <StudentDirectoryWorkspace />}
           {pageId === "admissions" && <AdmissionsWorkspace />}
           {pageId === "teachers" && <PeopleWorkspace kind="teachers" />}

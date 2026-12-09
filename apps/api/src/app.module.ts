@@ -18,6 +18,9 @@ import { SchoolsModule } from "./modules/schools/schools.module.js";
 import { StudentsModule } from "./modules/students/students.module.js";
 import { StudentDeletionModule } from "./modules/student-deletion/student-deletion.module.js";
 import { AcademicsModule } from "./modules/academics/academics.module.js";
+import { BoardingModule } from "./modules/boarding/boarding.module.js";
+import { ExamTimetableModule } from "./modules/exams/exams.module.js";
+import { HealthModule } from "./modules/health/health.module.js";
 import { AttendanceModule } from "./modules/attendance/attendance.module.js";
 import { TeachingModule } from "./modules/teaching/teaching.module.js";
 import { AssessmentsModule } from "./modules/assessments/assessments.module.js";
@@ -59,6 +62,9 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
     StudentsModule,
     StudentDeletionModule,
     AcademicsModule,
+    BoardingModule,
+    HealthModule,
+    ExamTimetableModule,
     AttendanceModule,
     TeachingModule,
     AssessmentsModule,

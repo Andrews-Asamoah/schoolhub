@@ -2393,6 +2393,10 @@ export function commonWeight(weights: readonly (number | null | undefined)[]): n
 }
 
 export * from "./sync";
+export * from "./promotion-rules";
+export * from "./boarding";
+export * from "./health";
+export * from "./exams";
 export const externalResultStatusSchema = z.enum(["GRADED", "ABSENT", "WITHHELD", "CANCELLED"]);
 
 const externalResultRowSchema=z.object({

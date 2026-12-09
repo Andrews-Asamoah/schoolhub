@@ -6,6 +6,9 @@ import {
   AlertCircle,
   BadgeDollarSign,
   BadgeCheck,
+  BedDouble,
+  Stethoscope,
+  CalendarClock,
   BusFront,
   Bell,
   BookOpen,
@@ -145,6 +148,14 @@ export const schoolNavGroups: SchoolNavGroup[] = [
         apiStatus: "available",
       },
       {
+        id: "exam-timetable",
+        label: "Exam timetable",
+        icon: CalendarClock,
+        description: "Exam papers, venues and invigilation duties.",
+        section: "Academics",
+        apiStatus: "available",
+      },
+      {
         id: "assessments",
         label: "Assessments",
         icon: ClipboardCheck,
@@ -263,6 +274,22 @@ export const schoolNavGroups: SchoolNavGroup[] = [
         label: "Inventory",
         icon: Package,
         description: "Track school supplies, stock levels, and transactions.",
+        section: "School operations",
+        apiStatus: "available",
+      },
+      {
+        id: "sickbay",
+        label: "Sickbay & health",
+        icon: Stethoscope,
+        description: "Pupil health records, sickbay visits and medical alerts.",
+        section: "School operations",
+        apiStatus: "available",
+      },
+      {
+        id: "boarding",
+        label: "Boarding",
+        icon: BedDouble,
+        description: "Dormitories, residents, leave (exeat) and roll calls.",
         section: "School operations",
         apiStatus: "available",
       },
@@ -593,14 +620,17 @@ const personalPages = new Set(["guardian-portal", "guardian-attendance", "guardi
  */
 const headteacherPages = new Set([
   "students", "admissions", "enrollments", "teachers", "staff", "guardians",
-  "classes", "subjects", "academic-years", "timetable",
+  "classes", "subjects", "academic-years", "timetable", "exam-timetable",
   "assessments", "assessment-tracking", "mock-analysis", "external-exams", "assignments", "reports", "report-cards",
-  "attendance", "houses", "clubs",
+  "attendance", "houses", "boarding", "sickbay", "clubs",
   "fees", "outstanding", "inventory",
   "announcements", "messages", "notifications", "documents",
   "team", "signatures", "settings", "support", "profile",
   "accountant-portal",
 ]);
+
+/** Health records: the API refuses the admin role, so the menu does not offer the page either. */
+const clinicalPages = new Set(["sickbay"]);
 
 /** Pages only the headteacher may use: the API refuses everyone else, so the menu does not offer them. */
 const headteacherOnlyPages = new Set(["report-approvals"]);
@@ -613,7 +643,7 @@ const rolePages: Record<string, string[]> = {
   owner: managementPages,
   headteacher: [...managementPages.filter((id) => headteacherPages.has(id)), ...headteacherOnlyPages],
   admin: schoolNavItems
-    .filter((item) => !adminRestrictedFinancePages.has(item.id) && !personalPages.has(item.id) && !headteacherOnlyPages.has(item.id))
+    .filter((item) => !adminRestrictedFinancePages.has(item.id) && !clinicalPages.has(item.id) && !personalPages.has(item.id) && !headteacherOnlyPages.has(item.id))
     .map((item) => item.id),
   teacher: [
     "teacher-payroll",
@@ -623,9 +653,12 @@ const rolePages: Record<string, string[]> = {
     "classes",
     "subjects",
     "timetable",
+    "exam-timetable",
     "assessments",
     "assignments",
     "attendance",
+    "boarding",
+    "sickbay",
     "reports",
     "report-cards",
     "documents",
@@ -667,6 +700,7 @@ const rolePages: Record<string, string[]> = {
     "attendance",
     "inventory",
     "houses",
+    "sickbay",
     "clubs",
     "documents",
     "messages",
@@ -676,6 +710,7 @@ const rolePages: Record<string, string[]> = {
   student: [
     "subjects",
     "timetable",
+    "exam-timetable",
     "assessments",
     "assignments",
     "attendance",
