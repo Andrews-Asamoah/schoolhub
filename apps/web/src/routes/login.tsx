@@ -24,7 +24,14 @@ import { studentLoginEmail } from "@schoolhub/shared";
 import { apiFetch, getClientSubdomain } from "@/lib/api";
 import { ThemeToggle } from "@/components/school/theme-toggle";
 import { consumeLogoutNotice } from "@/hooks/use-logout";
-import { signIn, useSession } from "@/lib/auth-client";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
+import {
+  confirmSession,
+  signedInDestination,
+  signInErrorMessage,
+  twoFactorStart,
+  type SignedInUser,
+} from "@/lib/sign-in-outcome";
 import { TwoFactorChallenge } from "@/components/auth/two-factor-challenge";
 import {
   SchoolEntryLoading,
@@ -144,38 +151,19 @@ function LoginPage() {
       ? value
       : null;
   });
+  // Set when someone is signed in but cannot be sent anywhere sensible (for example a misspelled role).
+  const [accountProblem, setAccountProblem] = useState<string | null>(null);
   const finishSignIn = useCallback(
-    (
-      user:
-        | { role?: string | null; mustChangePassword?: boolean | null }
-        | undefined,
-    ) => {
+    (user: SignedInUser | undefined) => {
       // Session refresh can remount the sign-in screen while navigation is still settling.
       if (window.location.pathname.replace(/\/+$/, "") !== "/login") return;
-      if (user?.mustChangePassword) {
-        return navigate({ to: "/change-password", replace: true });
+      const destination = signedInDestination(user, { returnTo, feesSchool });
+      if (destination.kind === "problem") {
+        setAccountProblem(destination.message);
+        return;
       }
-      if (user?.role === PLATFORM_STAFF_ROLE) {
-        return navigate({ to: "/admin/schools", replace: true });
-      }
-      // Privileged accounts must always enter the platform portal, even when
-      // login was triggered by an expired-session redirect from a school page.
-      if (user?.role === "superAdmin") {
-        // Resume an /admin deep link, but never a school page.
-        return returnTo && /^\/admin(?:[/?#]|$)/.test(returnTo)
-          ? navigate({ href: returnTo, replace: true })
-          : navigate({ to: "/admin/dashboard", replace: true });
-      }
-      if (returnTo) {
-        return navigate({ href: returnTo, replace: true });
-      }
-      if (feesSchool) {
-        return navigate({
-          href: `/guardian-fees?school=${encodeURIComponent(feesSchool)}`,
-          replace: true,
-        });
-      }
-      return navigate({ to: "/dashboard", replace: true });
+      if (destination.kind === "href") return navigate({ href: destination.href, replace: true });
+      return navigate({ to: destination.to, replace: true });
     },
     [feesSchool, navigate, returnTo],
   );
@@ -237,6 +225,26 @@ function LoginPage() {
     if (notice) setLogoutNotice(notice);
   }, [session, sessionPending]);
 
+  if (accountProblem && session?.user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-6">
+        <div className="w-full max-w-md space-y-5 text-center">
+          <h1 className="text-xl font-bold text-foreground">We couldn’t open your account</h1>
+          <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-left text-sm leading-6 text-destructive">
+            {accountProblem}
+          </p>
+          <button
+            type="button"
+            className="h-11 rounded-xl border border-border px-5 text-sm font-semibold text-foreground hover:bg-muted"
+            onClick={() => void signOut().then(() => setAccountProblem(null))}
+          >
+            Sign out
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   // The 2FA challenge is valid even though the session endpoint correctly
   // returns null until its code is verified. Don't let a session refresh hide it.
   if ((sessionPending && !needsTwoFactor) || session?.user) {
@@ -267,10 +275,20 @@ function LoginPage() {
     );
   }
 
-  async function finishInteractiveSignIn(
-    user: Parameters<typeof finishSignIn>[0],
-  ) {
+  /**
+   * Once the server has accepted the sign-in (and any code): confirm the browser really holds the session,
+   * then go where that session's user belongs. A failure here returns to the form with the reason, because
+   * the error line only exists there.
+   */
+  async function finishInteractiveSignIn(user: SignedInUser | undefined) {
     clearPendingTwoFactorChallenge();
+    const confirmed = await confirmSession(() => authClient.getSession({ query: { disableCookieCache: true } }), user);
+    if (!confirmed.ok) {
+      setNeedsTwoFactor(false);
+      setPassword("");
+      setError(confirmed.message);
+      return;
+    }
     if (rememberDevice && platform.rememberSession) {
       try {
         await platform.rememberSession();
@@ -278,7 +296,7 @@ function LoginPage() {
         platform.savedSignInWarning?.();
       }
     }
-    await finishSignIn(user);
+    await finishSignIn(confirmed.user);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -307,12 +325,7 @@ function LoginPage() {
       if (subdomain) await platform.prepareSignIn?.(subdomain);
       const result = await signIn.email({ email: loginEmail, password });
       if (result.error) {
-        setError(
-          result.error.status >= 500
-            ? "The school server couldn’t complete sign-in. Try again or contact your administrator."
-            : (result.error.message ??
-                "Sign-in failed. Check your details and try again."),
-        );
+        setError(signInErrorMessage(result.error));
         setLoading(false);
         return;
       }
@@ -334,7 +347,13 @@ function LoginPage() {
 
       // The password was right but this account uses two-factor authentication:
       // no session exists yet, so ask for the code instead of navigating.
-      if (signInData.twoFactorRedirect) {
+      const twoFactor = twoFactorStart(signInData);
+      if (twoFactor.kind === "unavailable") {
+        setError(twoFactor.message);
+        setPassword("");
+        return;
+      }
+      if (twoFactor.kind === "challenge") {
         // Keep the challenge across a page refresh. The session endpoint is
         // expected to return null until this second factor is verified.
         try {

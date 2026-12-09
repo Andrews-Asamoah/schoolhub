@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
 import { getPlatformSupportAccess } from "@/lib/platform-support-access";
 import { getTenantSubdomain } from "@/lib/tenant-subdomain";
+import { signedInDestination } from "@/lib/sign-in-outcome";
 import {
   useSchoolOrganization,
 } from "@/components/school/school-organization";
@@ -77,6 +78,8 @@ function DashboardPage() {
   }, [session, sessionLoading, navigate, inSupportSession]);
 
   const isPlatformAccount = platformRole && !inSupportSession;
+  // A role spelled differently from "superAdmin" is not recognised as a platform account anywhere, so say so.
+  const destination = session?.user ? signedInDestination(session.user) : null;
 
   if (sessionLoading || !session?.user || isPlatformAccount) {
     return (
@@ -107,7 +110,12 @@ function DashboardPage() {
         />
         <div className="min-w-0 flex-1">
           <DashboardHeader />
-          {organizationLoading ? (
+          {destination?.kind === "problem" ? (
+            <div role="alert" className="mx-auto mt-8 max-w-3xl rounded-2xl border border-destructive/20 bg-destructive/10 p-6 text-sm leading-6 text-destructive shadow-sm">
+              <h1 className="text-lg font-bold">We couldn’t place your account</h1>
+              <p className="mt-1">{destination.message}</p>
+            </div>
+          ) : organizationLoading ? (
             <div className="mx-auto mt-8 flex max-w-3xl items-center gap-2 rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-sm">
               <span className="size-2 animate-pulse rounded-full bg-primary" />
               Loading your school workspace…

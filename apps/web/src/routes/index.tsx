@@ -1,14 +1,14 @@
-import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSession } from "@/lib/auth-client";
+import { signedInDestination } from "@/lib/sign-in-outcome";
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 /**
- * Index route — smart redirect based on session role.
+ * Index route — smart redirect based on session role (see signedInDestination).
  * superAdmin → /admin/dashboard
  * logged in  → /dashboard
- * no session → /login
+ * no session → /login, which also explains an account it cannot place
  */
 export const Route = createFileRoute("/")({
   component: IndexRedirect,
@@ -22,13 +22,11 @@ function IndexRedirect() {
     if (isPending) return;
     if (!session?.user) {
       void navigate({ to: "/login" });
-    } else if (session.user.role === PLATFORM_STAFF_ROLE) {
-      void navigate({ to: "/admin/schools" });
-    } else if (session.user.role === "superAdmin") {
-      void navigate({ to: "/admin/dashboard" });
-    } else {
-      void navigate({ to: "/dashboard" });
+      return;
     }
+    const destination = signedInDestination(session.user);
+    // An account that cannot be placed goes to the sign-in page, which says why.
+    void navigate({ to: destination.kind === "route" ? destination.to : "/login" });
   }, [session, isPending, navigate]);
 
   return (
