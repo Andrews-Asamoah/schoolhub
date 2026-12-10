@@ -91,6 +91,31 @@ export class ExamTimetableService {
     if (issues.length) throw new ConflictException(issues.map((issue) => issue.detail).join(" "));
   }
 
+  // ---------------------------------------------------------------- lookups
+
+  /** The lists the timetable builder needs, and nothing else: five small selects, no joins. */
+  async options(schoolId: string) {
+    const [classes, subjects, classrooms, teachers, classSubjects] = await Promise.all([
+      this.prisma.client.class.findMany({ where: { schoolId, deletedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
+      this.prisma.client.subject.findMany({ where: { schoolId, deletedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.client.classroom.findMany({ where: { schoolId }, select: { id: true, name: true, capacity: true }, orderBy: { name: "asc" } }),
+      this.prisma.client.teacher.findMany({
+        where: { schoolId, deletedAt: null, isActive: true },
+        select: { id: true, firstName: true, lastName: true, profile: { select: { firstName: true, lastName: true } } },
+      }),
+      this.prisma.client.classSubject.findMany({
+        where: { class: { schoolId, deletedAt: null, isActive: true }, subject: { deletedAt: null, isActive: true } },
+        select: { classId: true, subjectId: true },
+      }),
+    ]);
+    return {
+      classes, subjects, classrooms, classSubjects,
+      teachers: teachers
+        .map((row) => ({ id: row.id, name: row.profile ? formatPersonName(row.profile) : `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim() }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  }
+
   // ---------------------------------------------------------------- schedules
 
   listSchedules(schoolId: string, query: { status?: "DRAFT" | "PUBLISHED" | "ARCHIVED" }) {

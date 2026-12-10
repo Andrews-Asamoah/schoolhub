@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FormField, FormInput, FormSelect } from "@/components/forms/form-controls";
 import { InlineError } from "@/components/ui/inline-error";
 import { apiFetch } from "@/lib/api";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 type Found = { id: string; admissionNumber: string | null; firstName: string; otherNames?: string | null; lastName: string; currentClass?: { name: string } | null };
 export type PickedStudent = { id: string; label: string };
@@ -10,7 +11,8 @@ export type PickedStudent = { id: string; label: string };
 /** Find a pupil by name or admission number, then choose from the matches. */
 export function StudentSearchPicker({ id, label = "Pupil", value, onChange }: { id: string; label?: string; value: PickedStudent | null; onChange: (student: PickedStudent | null) => void }) {
   const [term, setTerm] = useState("");
-  const trimmed = term.trim();
+  // Search once the person pauses typing, not on every keystroke.
+  const trimmed = useDebouncedValue(term.trim());
   const matches = useQuery({
     queryKey: ["student-search", trimmed],
     enabled: trimmed.length >= 2,

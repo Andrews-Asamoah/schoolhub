@@ -183,6 +183,20 @@ describe.skipIf(!enabled)("promotion rules (PostgreSQL)", { timeout: 60000 }, ()
     expect(again.inputHash).toBe(result.inputHash);
   });
 
+  it("serves a run one filtered page at a time instead of all pupils at once", async () => {
+    const promoted = await rules.getRun(ids.school, activeRunId, { outcome: "PROMOTE" });
+    expect(promoted).toMatchObject({ resultCount: 1, offset: 0 });
+    expect(outcomes(promoted.results)).toEqual({ [pupils.strong]: "PROMOTE" });
+    const second = await rules.getRun(ids.school, activeRunId, { limit: 2, offset: 2 });
+    expect(second.results).toHaveLength(2);
+    expect(second.resultCount).toBe(4);
+    // The page size is capped, and an offset past the end is simply empty.
+    expect((await rules.getRun(ids.school, activeRunId, { limit: 100_000 })).limit).toBe(500);
+    expect((await rules.getRun(ids.school, activeRunId, { offset: 50 })).results).toEqual([]);
+    // The summary is always whole-run, whatever page is requested.
+    expect(promoted.summary).toMatchObject({ total: 4 });
+  });
+
   it("builds a rollover draft that leaves undecided pupils for a person", async () => {
     const draft = await rules.rolloverDraft(ids.school, activeRunId);
     expect(draft.policy.ruleRunId).toBe(activeRunId);
@@ -190,6 +204,9 @@ describe.skipIf(!enabled)("promotion rules (PostgreSQL)", { timeout: 60000 }, ()
     expect(draft.decisions.map((row) => row.studentId).sort()).toEqual([pupils.strong, pupils.weak, pupils.graduate].sort());
     expect(draft.decisions.find((row) => row.studentId === pupils.graduate)).toMatchObject({ action: "GRADUATED", toClassId: null });
     expect(draft.unresolved.map((row) => row.studentId)).toEqual([pupils.missing]);
+    expect(draft.recommendations).toHaveLength(4);
+    expect(draft.recommendations.find((row) => row.studentId === pupils.missing)?.outcome).toBe("REVIEW");
+    expect(JSON.stringify(draft.recommendations)).not.toMatch(/Meets every rule|reasons|checks/);
     for (const row of draft.decisions) expect(row.reason.length).toBeGreaterThanOrEqual(10);
   });
 

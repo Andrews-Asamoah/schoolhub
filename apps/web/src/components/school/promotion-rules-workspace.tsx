@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   STARTER_PROMOTION_RULE_CONFIG,
   promotionRuleConfigSchema,
@@ -28,7 +28,9 @@ type RuleSet = {
   _count: { runs: number };
 };
 type RunListItem = { id: string; ruleSetName: string; ruleSetVersion: number; preview: boolean; studentCount: number; createdAt: string; summary: PromotionRunSummary };
-type RunDetail = RunListItem & { results: PromotionRecommendation[] };
+/** One page of a run: the server filters by outcome and slices, so a 2,000-pupil run is never downloaded whole. */
+type RunDetail = RunListItem & { results: PromotionRecommendation[]; resultCount: number; offset: number; limit: number };
+const PAGE_SIZE = 100;
 type Years = { years: { id: string; name: string; isCurrent: boolean; terms: { id: string; name: string }[] }[] };
 type Draft = { id?: string; name: string; description: string; config: PromotionRuleConfig };
 
@@ -50,6 +52,7 @@ function RulesManager({ canApprove }: { canApprove: boolean }) {
   const [toYearId, setToYearId] = useState("");
   const [runId, setRunId] = useState("");
   const [filter, setFilter] = useState<PromotionOutcome | "ALL">("ALL");
+  const [page, setPage] = useState(0);
 
   const ruleSets = useQuery({ queryKey: ["promotion-rules"], queryFn: () => apiFetch<RuleSet[]>("/academics/promotion-rules") });
   const subjects = useQuery({
@@ -59,9 +62,10 @@ function RulesManager({ canApprove }: { canApprove: boolean }) {
   const years = useQuery({ queryKey: ["academic-rollover-options"], queryFn: () => apiFetch<Years>("/academics/rollovers/options") });
   const runs = useQuery({ queryKey: ["promotion-rule-runs"], queryFn: () => apiFetch<RunListItem[]>("/academics/promotion-rules/runs") });
   const run = useQuery({
-    queryKey: ["promotion-rule-run", runId],
+    queryKey: ["promotion-rule-run", runId, filter, page],
     enabled: !!runId,
-    queryFn: () => apiFetch<RunDetail>(`/academics/promotion-rules/runs/${runId}`),
+    placeholderData: keepPreviousData,
+    queryFn: () => apiFetch<RunDetail>(`/academics/promotion-rules/runs/${runId}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}${filter === "ALL" ? "" : `&outcome=${filter}`}`),
   });
 
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["promotion-rules"] }), client.invalidateQueries({ queryKey: ["promotion-rule-runs"] })]);
@@ -84,16 +88,13 @@ function RulesManager({ canApprove }: { canApprove: boolean }) {
     onSuccess: async (result) => {
       setRunId(result.id);
       setFilter("ALL");
+      setPage(0);
       await refresh();
       toast.success(`Evaluated ${result.studentCount} pupils.`);
     },
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const visible = useMemo(
-    () => (run.data?.results ?? []).filter((row) => filter === "ALL" || row.outcome === filter),
-    [run.data, filter],
-  );
   const error = ruleSets.error ?? subjects.error ?? years.error ?? runs.error ?? run.error;
   const runnable = (ruleSets.data ?? []).filter((row) => row.status !== "RETIRED");
 
@@ -202,7 +203,7 @@ function RulesManager({ canApprove }: { canApprove: boolean }) {
           <Button disabled={dryRun.isPending || !runRuleSetId || !fromYearId || !toYearId} onClick={() => dryRun.mutate()}>
             {dryRun.isPending ? "Evaluating…" : "Run dry run"}
           </Button>
-          <FormSelect aria-label="Earlier runs" className="max-w-xs" value={runId} onChange={(event) => setRunId(event.target.value)}>
+          <FormSelect aria-label="Earlier runs" className="max-w-xs" value={runId} onChange={(event) => { setRunId(event.target.value); setFilter("ALL"); setPage(0); }}>
             <option value="">Earlier runs</option>
             {(runs.data ?? []).map((item) => (
               <option key={item.id} value={item.id}>
@@ -213,12 +214,15 @@ function RulesManager({ canApprove }: { canApprove: boolean }) {
         </div>
       </div>
 
-      {run.data ? <RunResults run={run.data} rows={visible} filter={filter} onFilter={setFilter} /> : null}
+      {run.data ? <RunResults run={run.data} filter={filter} onFilter={(value) => { setFilter(value); setPage(0); }} page={page} onPage={setPage} /> : null}
     </section>
   );
 }
 
-function RunResults({ run, rows, filter, onFilter }: { run: RunDetail; rows: PromotionRecommendation[]; filter: PromotionOutcome | "ALL"; onFilter: (value: PromotionOutcome | "ALL") => void }) {
+function RunResults({ run, filter, onFilter, page, onPage }: { run: RunDetail; filter: PromotionOutcome | "ALL"; onFilter: (value: PromotionOutcome | "ALL") => void; page: number; onPage: (page: number) => void }) {
+  const rows = run.results;
+  const first = run.resultCount === 0 ? 0 : run.offset + 1;
+  const last = run.offset + rows.length;
   return (
     <div className="space-y-3" aria-live="polite">
       <p className="text-sm">
@@ -245,7 +249,7 @@ function RunResults({ run, rows, filter, onFilter }: { run: RunDetail; rows: Pro
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.slice(0, 200).map((row) => (
+            {rows.map((row) => (
               <TableRow key={row.studentId}>
                 <TableCell>{row.studentName}<span className="block text-xs text-muted-foreground">{row.admissionNumber}</span></TableCell>
                 <TableCell>{row.className}</TableCell>
@@ -265,7 +269,11 @@ function RunResults({ run, rows, filter, onFilter }: { run: RunDetail; rows: Pro
           </TableBody>
         </Table>
       </div>
-      {rows.length > 200 ? <p className="text-xs text-muted-foreground">Showing the first 200 of {rows.length}. Filter by outcome to narrow the list.</p> : null}
+      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <span aria-live="polite">{run.resultCount === 0 ? "No pupils match." : `Showing ${first}–${last} of ${run.resultCount}`}</span>
+        <Button size="sm" variant="outline" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</Button>
+        <Button size="sm" variant="outline" disabled={last >= run.resultCount} onClick={() => onPage(page + 1)}>Next</Button>
+      </div>
     </div>
   );
 }

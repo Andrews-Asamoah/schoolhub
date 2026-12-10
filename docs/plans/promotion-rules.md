@@ -54,6 +54,13 @@ policy is built in: a school defines every threshold and adopts one version.
 `POST /:id/activate`, `POST /:id/retire`, `POST /:id/dry-run`, `GET /runs`, `GET /runs/:id`,
 `GET /runs/:id/rollover-draft`.
 
+`GET /runs/:id` returns the run's summary plus **one page** of per-pupil results
+(`?outcome=PROMOTE|GRADUATE|REPEAT|REVIEW&offset=0&limit=100`, at most 500 per page). A 2,000-pupil
+run is about 2 MB of explanations, so no screen downloads it whole; the dry-run response is a
+summary and first page too. `GET /runs/:id/rollover-draft` carries a compact `recommendations`
+list (id, name, outcome) so the rollover screen can tell an override from a deferred decision
+without the full run.
+
 ## Not included (follow-ups)
 
 - Per-class or per-level rule overrides (one rule set applies to the whole cohort).

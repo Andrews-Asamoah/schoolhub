@@ -172,7 +172,7 @@ function NewScheduleForm({ onCreated }: { onCreated: (id: string) => void }) {
 
 function ScheduleDetail({ id, onGone }: { id: string; onGone: () => void }) {
   const detail = useQuery({ queryKey: ["exam-schedule", id], queryFn: () => apiFetch<Detail>(`/exam-timetable/schedules/${id}`) });
-  const setup = useQuery({ queryKey: ["timetable-setup-exams"], queryFn: () => apiFetch<Setup>("/timetable/setup") });
+  const setup = useQuery({ queryKey: ["exam-options"], queryFn: () => apiFetch<Setup>("/exam-timetable/options"), staleTime: 60_000 });
   const command = useCommand(["exam-schedule", "exam-schedules", "exam-published"]);
   const data = detail.data;
   const draft = data?.status === "DRAFT";

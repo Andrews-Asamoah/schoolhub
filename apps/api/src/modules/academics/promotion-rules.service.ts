@@ -15,6 +15,15 @@ import { collectPromotionEvidence } from "./promotion-evidence.js";
 import { evaluateStudent, rolloverActionFor } from "./promotion-rules.js";
 import { rolloverHash } from "./rollover-hash.js";
 
+/** Largest page of per-pupil results one request returns. A run can hold 2,000 pupils (about 2 MB). */
+export const MAX_RUN_PAGE = 500;
+export const DEFAULT_RUN_PAGE = 100;
+export interface RunPageQuery {
+  outcome?: PromotionOutcome;
+  offset?: number;
+  limit?: number;
+}
+
 const OUTCOMES: PromotionOutcome[] = ["PROMOTE", "GRADUATE", "REPEAT", "REVIEW"];
 const asJson = (value: unknown) => value as Prisma.InputJsonValue;
 
@@ -211,7 +220,7 @@ export class PromotionRulesService {
           },
         });
         await this.audit(tx, schoolId, actorId, run.id, "RULE_RUN_CREATED", { ruleSetId, version: ruleSet.version, preview, summary: { total: summary.total, byOutcome } });
-        return run;
+        return this.pageOf(run, {});
       },
       { timeout: 60_000 },
     );
@@ -226,10 +235,23 @@ export class PromotionRulesService {
     });
   }
 
-  async getRun(schoolId: string, id: string) {
+  private async loadRun(schoolId: string, id: string) {
     const run = await this.prisma.client.promotionRuleRun.findFirst({ where: { id, schoolId } });
     if (!run) throw new NotFoundException("Promotion-rule run not found.");
     return run;
+  }
+
+  /** A run with one filtered page of its per-pupil results, so a screen never downloads all 2,000. */
+  private pageOf<T extends { results: unknown }>(run: T, query: RunPageQuery) {
+    const all = run.results as PromotionRecommendation[];
+    const matching = query.outcome ? all.filter((row) => row.outcome === query.outcome) : all;
+    const limit = Math.min(Math.max(query.limit ?? DEFAULT_RUN_PAGE, 1), MAX_RUN_PAGE);
+    const offset = Math.max(query.offset ?? 0, 0);
+    return { ...run, results: matching.slice(offset, offset + limit), resultCount: matching.length, offset, limit };
+  }
+
+  async getRun(schoolId: string, id: string, query: RunPageQuery = {}) {
+    return this.pageOf(await this.loadRun(schoolId, id), query);
   }
 
   /**
@@ -237,7 +259,7 @@ export class PromotionRulesService {
    * destination cannot be determined) are left out: a person must decide those.
    */
   async rolloverDraft(schoolId: string, runId: string) {
-    const run = await this.getRun(schoolId, runId);
+    const run = await this.loadRun(schoolId, runId);
     if (run.preview) throw new ConflictException("This run used a draft rule set. Activate the rule set and run it again before preparing a rollover.");
     const toYear = await this.prisma.client.academicYear.findFirst({
       where: { id: run.toYearId, schoolId },
@@ -268,6 +290,8 @@ export class PromotionRulesService {
       },
       decisions,
       unresolved,
+      /** Every pupil's firm-or-deferred outcome, so a client can tell an override from a REVIEW decision. */
+      recommendations: results.map((row) => ({ studentId: row.studentId, studentName: row.studentName, outcome: row.outcome })),
     };
   }
 }

@@ -45,6 +45,11 @@ export class ExamTimetableController {
     return this.service.publishedTimetable(school.id, this.actor(user, role), query.classId);
   }
 
+  @Get("options")
+  options(@CurrentSchool() school: School) {
+    return this.service.options(school.id);
+  }
+
   @Get("schedules")
   schedules(@CurrentSchool() school: School, @Query(new ZodValidationPipe(listQuery)) query: z.infer<typeof listQuery>) {
     return this.service.listSchedules(school.id, query);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { PromotionOutcome, PromotionRecommendation } from "@schoolhub/shared";
+import type { PromotionOutcome } from "@schoolhub/shared";
 import { FormSelect } from "@/components/forms/form-controls";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
@@ -16,10 +16,11 @@ export type RolloverDraft = {
   policy: { name: string; version: string; basis: string; requiresPublishedReport: boolean; ruleRunId: string };
   decisions: { studentId: string; action: Exclude<RolloverAction, "SKIPPED">; toClassId: string | null; reason: string }[];
   unresolved: { studentId: string; studentName: string; outcome: PromotionOutcome; why: string }[];
+  recommendations: { studentId: string; studentName: string; outcome: PromotionOutcome }[];
 };
 export type LoadedRuleRun = {
   draft: RolloverDraft;
-  recommendations: Map<string, Pick<PromotionRecommendation, "outcome" | "reasons" | "studentName">>;
+  recommendations: Map<string, { outcome: PromotionOutcome; studentName: string }>;
 };
 
 /** The rollover action a rules outcome corresponds to; REVIEW defers to a person. */
@@ -51,11 +52,8 @@ export function PromotionRuleRunLoader({ onLoad }: { onLoad: (loaded: LoadedRule
   async function load() {
     setLoading(true);
     try {
-      const [draft, run] = await Promise.all([
-        apiFetch<RolloverDraft>(`/academics/promotion-rules/runs/${runId}/rollover-draft`),
-        apiFetch<{ results: PromotionRecommendation[] }>(`/academics/promotion-rules/runs/${runId}`),
-      ]);
-      onLoad({ draft, recommendations: new Map(run.results.map((row) => [row.studentId, row])) });
+      const draft = await apiFetch<RolloverDraft>(`/academics/promotion-rules/runs/${runId}/rollover-draft`);
+      onLoad({ draft, recommendations: new Map(draft.recommendations.map((row) => [row.studentId, row])) });
       toast.success(`Loaded ${draft.decisions.length} recommended decisions; ${draft.unresolved.length} need a person.`);
     } catch (error) {
       toast.error((error as Error).message);

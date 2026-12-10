@@ -41,7 +41,9 @@ after its start, a sensible invigilation ratio. Names are unique per term.
 `/exam-timetable` — `GET|POST schedules`, `GET|PATCH|DELETE schedules/:id`,
 `GET schedules/:id/validation`, `POST schedules/:id/{publish,unpublish,archive}`,
 `POST schedules/:id/sessions`, `PATCH|DELETE sessions/:id`, `PUT sessions/:id/invigilators`,
-`GET my-duties` (teacher), `GET published` (managers, teachers, pupils).
+`GET my-duties` (teacher), `GET published` (managers, teachers, pupils), `GET options`
+(the builder's lookup lists: classes, subjects, rooms, active teachers and which subjects each
+class takes: five small queries, about 24 KB for a 20-class school).
 
 ## Not included (follow-ups)
 

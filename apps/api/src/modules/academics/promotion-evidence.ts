@@ -37,6 +37,13 @@ export interface CollectedEvidence {
   classes: { id: string; name: string }[];
 }
 
+/** Appends to a list in a map without copying it (copying per push is quadratic across a large cohort). */
+function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
 const mean = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -81,11 +88,9 @@ async function termAttendanceRates(
   ]);
   const overrides = days.map((row) => ({ date: dateString(row.date), isInstructional: row.isInstructional }));
   const excludedByStudent = new Map<string, string[]>();
-  for (const row of exclusions) excludedByStudent.set(row.studentId, [...(excludedByStudent.get(row.studentId) ?? []), dateString(row.date)]);
+  for (const row of exclusions) pushTo(excludedByStudent, row.studentId, dateString(row.date));
   const marksByStudent = new Map<string, { date: string; status: AttendanceMark }[]>();
-  for (const row of rows) {
-    marksByStudent.set(row.studentId, [...(marksByStudent.get(row.studentId) ?? []), { date: dateString(row.date), status: row.status as AttendanceMark }]);
-  }
+  for (const row of rows) pushTo(marksByStudent, row.studentId, { date: dateString(row.date), status: row.status as AttendanceMark });
   const asOf = dateString(new Date());
   for (const pupil of pupils) {
     const enrollment = pupil.enrollment;
@@ -165,7 +170,7 @@ export async function collectPromotionEvidence(db: Db, params: EvidenceParams): 
   const slots = new Map<string, number[]>();
   for (const row of scores) {
     const key = `${row.studentId}|${row.subjectId}|${row.termId}`;
-    slots.set(key, [...(slots.get(key) ?? []), Number(row.percentage)]);
+    pushTo(slots, key, Number(row.percentage));
   }
   const resultFor = (studentId: string, subjectId: string): number | null => {
     const perTerm = termIds.flatMap((termId) => {
@@ -183,22 +188,24 @@ export async function collectPromotionEvidence(db: Db, params: EvidenceParams): 
     where: { studentId: { in: ids }, termId: { in: termIds } },
     select: { studentId: true, termId: true, status: true, effectiveFrom: true, effectiveTo: true },
   });
+  const enrollmentByPupilTerm = new Map(enrollmentsByTerm.map((item) => [`${item.studentId}|${item.termId}`, item]));
   for (const term of termRows) {
     const pupils = cohort.map((row) => ({
       studentId: row.studentId,
       admissionDate: row.student.admissionDate,
-      enrollment: enrollmentsByTerm.find((item) => item.studentId === row.studentId && item.termId === term.id) ?? null,
+      enrollment: enrollmentByPupilTerm.get(`${row.studentId}|${term.id}`) ?? null,
     }));
     ratesByTerm.push(await termAttendanceRates(db, schoolId, term, school.attendancePolicyActiveFrom, pupils));
   }
 
   const classRows: ClassRow[] = classes;
+  const classById = new Map(classRows.map((row) => [row.id, row]));
   const subjectsByClass = new Map<string, typeof classSubjects>();
-  for (const row of classSubjects) subjectsByClass.set(row.classId, [...(subjectsByClass.get(row.classId) ?? []), row]);
+  for (const row of classSubjects) pushTo(subjectsByClass, row.classId, row);
 
   const students: CollectedStudent[] = cohort.map((row) => {
-    const sourceClass = classRows.find((item) => item.id === row.classId)!;
-    const promoteTo = sourceClass.nextPromotionClassId && receivesInYear(classRows.find((item) => item.id === sourceClass.nextPromotionClassId), toYearId)
+    const sourceClass = classById.get(row.classId)!;
+    const promoteTo = sourceClass.nextPromotionClassId && receivesInYear(classById.get(sourceClass.nextPromotionClassId), toYearId)
       ? sourceClass.nextPromotionClassId : null;
     const repeatTo = repeatDestination(sourceClass, classRows, toYearId);
     const perTerm = ratesByTerm.map((rates) => rates.get(row.studentId) ?? null);

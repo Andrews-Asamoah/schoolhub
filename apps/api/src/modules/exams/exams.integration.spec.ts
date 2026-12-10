@@ -98,6 +98,21 @@ describe.skipIf(!enabled)("exam timetable (PostgreSQL)", { timeout: 90000 }, () 
 
   const paper = (patch: Record<string, unknown> = {}) => ({ date: day(12), startTime: "09:00", endTime: "11:00", subjectId: ids.maths, classIds: [ids.jhs1], venueId: ids.hall, ...patch }) as never;
 
+  describe("lookups", () => {
+    it("lists only what the builder needs, with active teachers and the subjects each class takes", async () => {
+      const options = await service.options(schoolId);
+      expect(options.classes.map((row) => row.name).sort()).toEqual(["JHS 1", "JHS 2"]);
+      expect(options.subjects.map((row) => row.name).sort()).toEqual(["Art", "English", "Mathematics"]);
+      expect(options.classrooms.find((row) => row.name === "Mystery room")).toMatchObject({ capacity: null });
+      expect(options.classrooms.find((row) => row.name === "Hall")).toMatchObject({ capacity: 40 });
+      // The inactive teacher is not offered; names come from the profile.
+      expect(options.teachers.map((row) => row.name)).toEqual(["Teacher T1", "Teacher T2", "Teacher T3"]);
+      // Art is taught in neither class, Mathematics and English in both.
+      expect(options.classSubjects).toHaveLength(4);
+      expect(options.classSubjects.some((row) => row.subjectId === ids.art)).toBe(false);
+    });
+  });
+
   describe("schedules", () => {
     it("creates a schedule inside the academic year and term, and refuses duplicates", async () => {
       const base = { academicYearId: ids.year, termId: ids.term, name: "End of Term 1", kind: "END_OF_TERM" as const, startDate: day(10), endDate: day(20), candidatesPerInvigilator: 10 };

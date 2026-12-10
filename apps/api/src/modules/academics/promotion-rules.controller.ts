@@ -12,9 +12,14 @@ import { Roles } from "../../common/decorators/roles.decorator.js";
 import { RolesGuard } from "../../common/guards/roles.guard.js";
 import { SchoolTenantGuard } from "../../common/guards/school-tenant.guard.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
-import { PromotionRulesService } from "./promotion-rules.service.js";
+import { MAX_RUN_PAGE, PromotionRulesService } from "./promotion-rules.service.js";
 
 const runsQuery = z.object({ ruleSetId: z.string().min(1).optional() });
+const runPageQuery = z.object({
+  outcome: z.enum(["PROMOTE", "GRADUATE", "REPEAT", "REVIEW"]).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_RUN_PAGE).optional(),
+});
 
 @Controller("academics/promotion-rules")
 @UseGuards(SchoolTenantGuard, RolesGuard, ThrottlerGuard)
@@ -39,8 +44,8 @@ export class PromotionRulesController {
   }
 
   @Get("runs/:runId")
-  run(@CurrentSchool() school: School, @Param("runId") runId: string) {
-    return this.service.getRun(school.id, runId);
+  run(@CurrentSchool() school: School, @Param("runId") runId: string, @Query(new ZodValidationPipe(runPageQuery)) query: z.infer<typeof runPageQuery>) {
+    return this.service.getRun(school.id, runId, query);
   }
 
   @Get("runs/:runId/rollover-draft")
