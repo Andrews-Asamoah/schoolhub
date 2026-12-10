@@ -253,7 +253,14 @@ export type CreateStudentInput = z.infer<typeof createStudentSchema>;
 // Class placement is changed through enrollments (it is per term), not here.
 export const updateStudentSchema = createStudentSchema
   .omit({ guardians: true, classId: true, academicYearId: true, termId: true })
-  .partial();
+  .partial()
+  // Zod 4 keeps the create-time defaults through `.partial()`, so an update that
+  // omitted these would silently reset them to MALE / Ghanaian. An update must
+  // only change what it is given.
+  .extend({
+    gender: z.enum(["MALE", "FEMALE", "OTHER"]).optional(),
+    nationality: z.string().optional(),
+  });
 export const updateStudentRecordSchema = updateStudentSchema.extend({
   status: z
     .enum([

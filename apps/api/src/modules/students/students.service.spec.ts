@@ -96,3 +96,47 @@ describe("StudentsService.getProfileView student photo", () => {
     expect(profile.profile).not.toHaveProperty("user");
   });
 });
+
+describe("StudentsService.updateStudent", () => {
+  function fakeUpdate() {
+    const profileUpdate = vi.fn().mockResolvedValue({});
+    const studentUpdate = vi.fn().mockResolvedValue({ id: "student-1" });
+    const tx = { userProfile: { update: profileUpdate }, student: { update: studentUpdate } };
+    const fakeService = {
+      prisma: {
+        client: {
+          student: { findFirst: vi.fn().mockResolvedValue({ id: "student-1", profileId: "profile-1", houseId: null, departmentId: null }) },
+          $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
+        },
+      },
+    };
+    return { fakeService, profileUpdate };
+  }
+
+  it("saves the nationality that the edit form sends", async () => {
+    const { fakeService, profileUpdate } = fakeUpdate();
+    await StudentsService.prototype.updateStudent.call(fakeService as never, "school-1", "student-1", {
+      firstName: "Ama",
+      nationality: "Togolese",
+    } as never);
+    expect(profileUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ nationality: "Togolese" }) }),
+    );
+  });
+});
+
+describe("updateStudentRecordSchema partial updates", () => {
+  it("does not reset gender or nationality when they are not sent", async () => {
+    const { updateStudentRecordSchema } = await import("@schoolhub/shared");
+    expect(updateStudentRecordSchema.parse({ firstName: "Ama" })).toEqual({ firstName: "Ama" });
+  });
+
+  it("still accepts and validates the fields when they are sent", async () => {
+    const { updateStudentRecordSchema } = await import("@schoolhub/shared");
+    expect(updateStudentRecordSchema.parse({ gender: "FEMALE", nationality: "Togolese" })).toEqual({
+      gender: "FEMALE",
+      nationality: "Togolese",
+    });
+    expect(() => updateStudentRecordSchema.parse({ gender: "UNKNOWN" })).toThrow();
+  });
+});

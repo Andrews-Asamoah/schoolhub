@@ -1,6 +1,8 @@
 import { sessionPreferences } from "@/lib/browser-storage";
 import { toast } from "@/components/ui/toaster";
 import { PersonPhotoPicker, uploadPersonPhoto } from "./person-photo-picker";
+import { parseStudentPayload, studentFormValuesFrom } from "@/lib/student-form";
+import type { StudentProfileData } from "@/components/school/student-profile-panel";
 import { StudentProfileModal } from "@/components/school/student-profile-panel";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,8 +21,6 @@ import {
 import { useRef, useState } from "react";
 import {
   formatPersonName,
-  createStudentSchema,
-  updateStudentRecordSchema,
   type CreateStudentInput,
   type IssuedCredentials,
   type StudentGuardianInput,
@@ -33,7 +33,7 @@ import {
 import { useSchoolRole } from "@/components/school/school-role-switcher";
 import { StudentImportWizard } from "@/components/school/student-import-wizard";
 import { StudentPhotoBulkUpload } from "@/components/school/student-photo-bulk-upload";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorText } from "@/lib/api";
 import { loadDirectoryPages } from "@/lib/directory-pages";
 import {
   CredentialsDialog,
@@ -438,7 +438,7 @@ export function StudentDirectoryWorkspace() {
           houses={housesQuery.data ?? []}
           canManagePhotos={canImport}
           onIssued={setIssued}
-          onNotice={(text) => { if (text) toast.success(text); }}
+          onNotice={(text, tone) => { if (text) (tone === "error" ? toast.error : toast.success)(text); }}
           onCancel={() => {
             setShowForm(false);
             setEditing(null);
@@ -517,8 +517,47 @@ export function StudentDirectoryWorkspace() {
   );
 }
 
-function StudentEditor({
+/** Loads the student's full record before showing the edit form, so no stored detail starts blank. */
+function StudentEditor(props: Omit<Parameters<typeof StudentEditorForm>[0], "detail">) {
+  const { student, onCancel } = props;
+  const detail = useQuery({
+    queryKey: ["students", "edit-detail", student?.id],
+    queryFn: () => apiFetch<StudentProfileData>(`/students/${student!.id}/profile`),
+    enabled: Boolean(student),
+    retry: false,
+    // Fetched fresh each time the editor opens and left alone while it is open, so a
+    // background refresh can never replace the form and discard what was typed.
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  if (!student) return <StudentEditorForm {...props} detail={null} />;
+  if (detail.isPending) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading student record…
+        </p>
+      </section>
+    );
+  }
+  if (detail.isError) {
+    return (
+      <section className="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/10 p-5 text-sm text-destructive">
+        <p role="alert">The student record could not be loaded, so it cannot be edited safely. {errorText(detail.error)}</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void detail.refetch()} className="h-8 rounded-lg border border-destructive/30 px-3 text-xs font-semibold hover:bg-destructive/10">Retry</button>
+          <button type="button" onClick={onCancel} className="h-8 rounded-lg px-3 text-xs font-semibold hover:bg-destructive/10">Close</button>
+        </div>
+      </section>
+    );
+  }
+  return <StudentEditorForm {...props} detail={detail.data} />;
+}
+
+function StudentEditorForm({
   student,
+  detail,
   classes,
   departments,
   houses,
@@ -529,12 +568,14 @@ function StudentEditor({
   onNotice,
 }: {
   student: Student | null;
+  /** The student's full record; the form starts from this, never from the sparse list row. */
+  detail: StudentProfileData | null;
   classes: SchoolClass[];
   departments: DepartmentOption[];
   houses: HouseOption[];
   canManagePhotos: boolean;
   onIssued: (entries: CredentialEntry[]) => void;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: string | null, tone?: "error") => void;
   onCancel: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -544,9 +585,7 @@ function StudentEditor({
   const mutation = useMutation({
     meta: { silent: true },
     mutationFn: async (values: StudentFormValues) => {
-      const payload = student
-        ? updateStudentRecordSchema.parse(values)
-        : createStudentSchema.parse(values);
+      const payload = parseStudentPayload(Boolean(student), values);
       return apiFetch<
         Student & {
           credentials?: IssuedCredentials;
@@ -576,7 +615,7 @@ function StudentEditor({
         try {
           await uploadPersonPhoto("student", saved.id, photo);
         } catch (error) {
-          onNotice(`Student saved, but the photo upload failed: ${error instanceof Error ? error.message : "unknown error"}. Edit the student to try again.`);
+          onNotice(`Student saved, but the photo upload failed: ${error instanceof Error ? error.message : "unknown error"}. Edit the student to try again.`, "error");
         }
       }
       if (saved.credentials) {
@@ -596,18 +635,8 @@ function StudentEditor({
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
-  const defaultValues: StudentFormValues = student
-    ? {
-        ...emptyStudent,
-        firstName: student.profile.firstName,
-        lastName: student.profile.lastName,
-        otherNames: student.profile.otherNames ?? "",
-        gender: student.profile.gender as CreateStudentInput["gender"],
-        dateOfBirth: student.profile.dateOfBirth.slice(0, 10),
-        departmentId: student.department?.id ?? "",
-        houseId: student.house?.id ?? "",
-        status: student.status,
-      }
+  const defaultValues: StudentFormValues = detail
+    ? { ...emptyStudent, ...studentFormValuesFrom(detail), status: detail.status as StudentStatus }
     : { ...emptyStudent, status: "ACTIVE" };
   const form = useForm({
     defaultValues,
@@ -653,7 +682,7 @@ function StudentEditor({
         }}
       >
         {canManagePhotos ? (
-          <PersonPhotoPicker file={photo} onChange={setPhoto} />
+          <PersonPhotoPicker file={photo} onChange={setPhoto} currentImage={detail?.profile.image ?? student?.profile.user?.image} />
         ) : (
           <p role="note" className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
             Only school owners, administrators, and headteachers can add or change a student photo.
@@ -820,7 +849,7 @@ function StudentEditor({
                 }}>
                   <SelectTrigger aria-label="Department" className={labeledInputClasses}><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">No department</SelectItem>
+                    {!detail?.department && <SelectItem value="__none__">No department</SelectItem>}
                     {departments.map((department) => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}
                   </SelectContent>
                 </Select>

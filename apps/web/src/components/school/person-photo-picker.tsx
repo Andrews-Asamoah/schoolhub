@@ -7,9 +7,10 @@ export async function uploadPersonPhoto(kind: "teacher" | "student", id: string,
   return apiFetch(`/schools/current/photos/${kind}/${id}`, { method: "PUT", body });
 }
 
-export function PersonPhotoPicker({ file, onChange }: { file: File | null; onChange: (file: File | null) => void }) {
+export function PersonPhotoPicker({ file, onChange, currentImage }: { file: File | null; onChange: (file: File | null) => void; currentImage?: string | null }) {
   const [preview, setPreview] = useState<string>();
   const [error, setError] = useState("");
+  const [currentFailed, setCurrentFailed] = useState(false);
   useEffect(() => {
     if (!file) { setPreview(undefined); return; }
     const url = URL.createObjectURL(file);
@@ -29,6 +30,7 @@ export function PersonPhotoPicker({ file, onChange }: { file: File | null; onCha
       }} />
     </label>
     <p className="text-xs text-muted-foreground">JPEG, PNG or WebP, up to 2 MB. Saved when you submit this form. Leave blank to keep the existing photo.</p>
+    {!preview && currentImage && !currentFailed && <div className="flex items-center gap-3"><img src={currentImage} alt="Current profile photo" onError={() => setCurrentFailed(true)} className="size-20 rounded-lg object-cover object-top" /><span className="text-xs text-muted-foreground">Current photo</span></div>}
     {preview && <div className="flex items-center gap-3"><img src={preview} alt="Selected profile photo" className="size-20 rounded-lg object-cover" /><button type="button" className="text-sm text-muted-foreground" onClick={() => onChange(null)}>Clear selection</button></div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </div>;

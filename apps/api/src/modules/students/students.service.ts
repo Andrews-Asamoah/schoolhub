@@ -1412,6 +1412,7 @@ export class StudentsService {
             dateOfBirth: input.dateOfBirth
               ? new Date(input.dateOfBirth)
               : undefined,
+            nationality: input.nationality,
             residentialAddress: input.residentialAddress,
             city: input.city,
             region: input.region,

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { FormModal } from "@/components/ui/form-modal";
 import { useSchoolRole } from "@/components/school/school-role-switcher";
@@ -18,6 +18,8 @@ export interface StudentProfileData {
     firstName: string;
     lastName: string;
     otherNames: string | null;
+    /** Account photo URL; the API already returns it. */
+    image?: string | null;
     gender: string | null;
     dateOfBirth: string | null;
     nationality: string | null;
@@ -82,16 +84,34 @@ function CopyField({ label, value }: { label: string; value: string | null }) {
 const card = "rounded-2xl border border-border bg-card p-4";
 const heading = "mb-3 text-xs font-bold uppercase tracking-wide text-muted-foreground";
 
+/** The student's photo, or their initials when there is none (or it cannot be loaded). */
+function ProfilePhoto({ image, initials }: { image?: string | null; initials: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [image]);
+  if (image && !failed) {
+    return (
+      <img
+        src={image}
+        alt=""
+        onError={() => setFailed(true)}
+        className="size-14 shrink-0 rounded-2xl object-cover object-top"
+      />
+    );
+  }
+  return (
+    <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
+      {initials}
+    </div>
+  );
+}
+
 export function StudentProfileCard({ data, showSubjects = true }: { data: StudentProfileData; showSubjects?: boolean }) {
   const p = data.profile;
   const fullName = [p.firstName, p.otherNames, p.lastName].filter(Boolean).join(" ");
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
-          {p.firstName.charAt(0)}
-          {p.lastName.charAt(0)}
-        </div>
+        <ProfilePhoto image={p.image} initials={`${p.firstName.charAt(0)}${p.lastName.charAt(0)}`} />
         <div className="min-w-0">
           <h3 className="break-words text-lg font-bold text-foreground">{fullName}</h3>
           <p className="text-xs text-muted-foreground">

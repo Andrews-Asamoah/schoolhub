@@ -27,7 +27,7 @@ export function UserAvatar({
           alt=""
           loading="lazy"
           onError={() => setFailed(true)}
-          className="size-full object-cover"
+          className="size-full object-cover object-top"
         />
       ) : (
         (name?.trim().charAt(0).toUpperCase() || "S")
