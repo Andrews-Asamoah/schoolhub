@@ -125,8 +125,6 @@ jest.mock("@/theme/theme", () => ({
     },
     schemePreference: "system",
     setSchemePreference: jest.fn(),
-    blurPreference: "auto",
-    setBlurPreference: jest.fn(),
   }),
 }));
 jest.mock("@/components/Screen", () => {

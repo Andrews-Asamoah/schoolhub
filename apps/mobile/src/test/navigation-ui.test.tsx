@@ -26,8 +26,6 @@ jest.mock("@/theme/theme", () => {
       scheme: "light",
       colors: lightTokens,
       reduceMotion: true,
-      glass: { border: "#ddd", fallbackSurface: "#fff", highlight: "#fff" },
-      blurEnabled: false,
     }),
   };
 });

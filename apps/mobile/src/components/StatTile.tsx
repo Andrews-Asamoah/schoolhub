@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import {} from "react-native";
-import { Text } from "./Typography";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { Pressable, View } from "react-native";
 import type { Hue } from "@/theme/palette";
 import { fonts, type, useTheme } from "@/theme/theme";
-import { Card } from "./Surface";
 import { IconChip, StatusPill } from "./ModulePrimitives";
-const AnimatedText = Animated.createAnimatedComponent(Text);
+import { Card } from "./Surface";
+import { Text } from "./Typography";
+
 type Tone = "neutral" | "success" | "warning" | "destructive" | "info";
 const tones: Record<Tone, Hue> = {
   neutral: "indigo",
@@ -15,6 +14,8 @@ const tones: Record<Tone, Hue> = {
   destructive: "rose",
   info: "sky",
 };
+
+/** Compact KPI tile: icon, optional status pill, a big number and its label. */
 export function StatTile({
   label,
   value,
@@ -24,6 +25,7 @@ export function StatTile({
   hue,
   delta,
   sparkline,
+  onPress,
 }: {
   label: string;
   value: string;
@@ -33,38 +35,68 @@ export function StatTile({
   hue?: Hue;
   delta?: string;
   sparkline?: ReactNode;
+  onPress?: () => void;
 }) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors } = useTheme();
   const colour = hue ?? tones[tone];
   return (
-    <Card style={{ flex: 1, gap: 12 }}>
-      {icon ? <IconChip hue={colour}>{icon}</IconChip> : null}
-      <Text
-        style={[
-          type.caption,
-          { color: colors.mutedForeground, fontFamily: fonts.semibold },
-        ]}
-      >
-        {label}
-      </Text>
-      <AnimatedText
-        key={value}
-        entering={reduceMotion ? undefined : FadeIn.duration(200)}
-        accessibilityLabel={`${label}: ${value}`}
-        style={[
-          type.display,
-          { color: colors.foreground, fontVariant: ["tabular-nums"] },
-        ]}
-      >
-        {value}
-      </AnimatedText>
-      {delta ? <StatusPill label={delta} hue={colour} /> : null}
-      {hint ? (
-        <Text style={[type.caption, { color: colors.mutedForeground }]}>
-          {hint}
-        </Text>
-      ) : null}
-      {sparkline}
-    </Card>
+    <Pressable
+      accessible
+      accessibilityRole={onPress ? "button" : "summary"}
+      accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ""}`}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        minWidth: 140,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+      })}
+    >
+      <Card padding={14} style={{ flex: 1, gap: 10 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          {icon ? (
+            <IconChip hue={colour} size={36}>
+              {icon}
+            </IconChip>
+          ) : null}
+          {delta ? <StatusPill label={delta} hue={colour} /> : null}
+        </View>
+        <View style={{ gap: 2 }}>
+          <Text
+            style={[
+              type.largeTitle,
+              {
+                color: colors.foreground,
+                fontFamily: fonts.extrabold,
+                fontVariant: ["tabular-nums"],
+              },
+            ]}
+          >
+            {value}
+          </Text>
+          <Text
+            style={[
+              type.caption,
+              { color: colors.mutedForeground, fontFamily: fonts.semibold },
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+        {hint ? (
+          <Text style={[type.caption, { color: colors.mutedForeground }]}>
+            {hint}
+          </Text>
+        ) : null}
+        {sparkline}
+      </Card>
+    </Pressable>
   );
 }

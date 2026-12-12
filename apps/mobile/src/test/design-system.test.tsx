@@ -6,16 +6,17 @@ import {
   ProgressRing,
   Sparkline,
 } from "@/components/Charts";
-import {
-  FilterChips,
-  ModuleTile,
-  Timeline,
-} from "@/components/ModulePrimitives";
+import { FilterChips, ModuleTile } from "@/components/ModulePrimitives";
 import { OtpInput, DatePickerField, SearchBar } from "@/components/Fields";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { ConfirmDialog, ActionSheet } from "@/components/Dialogs";
 import { OfflineBanner } from "@/components/OfflineBanner";
-import { GlassSurface } from "@/components/GlassSurface";
+import {
+  entriesForToday,
+  lessonStates,
+  TodaySchedule,
+  type ScheduleEntry,
+} from "@/components/TodaySchedule";
 jest.mock("@/theme/theme", () => {
   const actual = jest.requireActual("@/theme/theme");
   const { lightTokens } = jest.requireActual("@/theme/tokens.generated");
@@ -25,14 +26,6 @@ jest.mock("@/theme/theme", () => {
       colors: lightTokens,
       scheme: "light",
       reduceMotion: true,
-      blurEnabled: true,
-      glass: {
-        surface: "#fff",
-        border: "#ddd",
-        highlight: "#fff",
-        blur: 40,
-        fallbackSurface: "#fff",
-      },
       heroGradient: ["#4338CA", "#6D28D9"],
     }),
   };
@@ -197,34 +190,66 @@ test("cancel never confirms; busy confirmation is disabled", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Open" }));
   expect(confirm).toHaveBeenCalledTimes(1);
 });
-test("offline information and timeline remain readable without a chart", async () => {
+const lesson = (
+  id: string,
+  startTime: string,
+  endTime: string,
+  dayOfWeek = "MONDAY",
+): ScheduleEntry => ({
+  id,
+  label: id,
+  startTime,
+  endTime,
+  dayOfWeek,
+  subject: { name: id },
+  classroom: { name: "Room 2" },
+});
+test("lessons are ordered for today and classified as done, now, next, later", () => {
+  const monday10 = new Date(2026, 11, 14, 10, 15);
+  const today = entriesForToday(
+    [
+      lesson("Science", "11:00", "11:40"),
+      lesson("Maths", "08:00", "08:40"),
+      lesson("English", "10:00", "10:40"),
+      lesson("Art", "13:00", "13:40"),
+      lesson("Tuesday only", "09:00", "09:40", "TUESDAY"),
+    ],
+    monday10,
+  );
+  expect(today.map((e) => e.id)).toEqual([
+    "Maths",
+    "English",
+    "Science",
+    "Art",
+  ]);
+  expect(lessonStates(today, monday10)).toEqual([
+    "done",
+    "now",
+    "next",
+    "later",
+  ]);
+});
+test("offline information and today's schedule remain readable without a chart", async () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 14, 7, 0));
   await render(
     <>
       <OfflineBanner />
-      <Timeline
-        items={[
-          {
-            id: "a",
-            time: "08:00",
-            title: "Mathematics",
-            detail: "Room 2",
-            status: "Next",
-          },
-        ]}
-      />
+      <TodaySchedule entries={[lesson("Mathematics", "08:00", "08:40")]} />
     </>,
   );
   expect(screen.getByText(/You’re offline/)).toBeVisible();
   expect(screen.getByText("08:00")).toBeVisible();
   expect(screen.getByText("Mathematics")).toBeVisible();
+  expect(screen.getByText("Next")).toBeVisible();
+  jest.useRealTimers();
 });
-test("a third nested glass surface falls back to opaque fill", async () => {
-  await render(
-    <GlassSurface>
-      <GlassSurface>
-        <GlassSurface />
-      </GlassSurface>
-    </GlassSurface>,
+test("an empty or failed schedule explains itself and offers retry", async () => {
+  const retry = jest.fn();
+  const r = await render(<TodaySchedule entries={[]} />);
+  expect(screen.getByText("No classes are scheduled for today.")).toBeVisible();
+  await r.rerender(
+    <TodaySchedule entries={undefined} failed onRetry={retry} />,
   );
-  expect(screen.getAllByTestId("glass-blur")).toHaveLength(2);
+  await fireEvent.press(screen.getByRole("button", { name: "Retry" }));
+  expect(retry).toHaveBeenCalledTimes(1);
 });

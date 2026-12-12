@@ -18,7 +18,6 @@ jest.mock("@/theme/theme", () => {
       colors: lightTokens,
       accent: lightTokens.primary,
       accentSecondary: lightTokens.primary,
-      glass: { border: lightTokens.border, surfaceStrong: lightTokens.card },
       reduceMotion: true,
     }),
   };

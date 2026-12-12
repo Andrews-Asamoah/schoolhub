@@ -79,14 +79,6 @@ function Shell() {
         <Stack.Protected guard={canEnterRole(session, "guardian")}>
           <Stack.Screen name="(guardian)" />
         </Stack.Protected>
-        {__DEV__ ? (
-          <Stack.Protected guard={true}>
-            <Stack.Screen name="dev-gallery" />
-            <Stack.Screen name="dev-tabs" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(workspace)" />
-          </Stack.Protected>
-        ) : null}
       </Stack>
     </PortalDrawerProvider>
   );

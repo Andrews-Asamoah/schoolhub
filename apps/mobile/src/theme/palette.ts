@@ -238,18 +238,3 @@ export function brandPalette(
     onSolid: "#FFFFFF",
   };
 }
-/** Deterministic rendering decisions, also tested with a synthetic low-memory profile. */
-export function shouldBlur(
-  platform: string,
-  memory: number | null,
-  preference: "auto" | "on" | "off",
-  reduceTransparency: boolean,
-) {
-  return (
-    !reduceTransparency &&
-    preference !== "off" &&
-    (preference === "on" ||
-      platform !== "android" ||
-      (typeof memory === "number" && memory >= 3 * 1024 ** 3))
-  );
-}

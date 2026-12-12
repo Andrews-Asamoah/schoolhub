@@ -1,23 +1,29 @@
 import { openPortalTool } from "@/lib/portal-tools";
 import { router, type Href } from "expo-router";
 import {
-  ArrowRight,
   BookOpen,
   CalendarDays,
+  ClipboardList,
   Clock3,
-  GraduationCap,
+  FileText,
+  Megaphone,
+  MessageSquare,
 } from "lucide-react-native";
+import { useState } from "react";
 import { View } from "react-native";
-import { Card } from "@/components/Surface";
-import { EmptyState, ErrorState } from "@/components/States";
+import { ProgressRing } from "@/components/Charts";
 import { HeroCard } from "@/components/HeroCard";
 import { ListRow } from "@/components/ListRow";
-import { StatusPill } from "@/components/ModulePrimitives";
-import { ProgressRing } from "@/components/Charts";
+import { SectionHeader, StatusPill } from "@/components/ModulePrimitives";
+import { QuickActions } from "@/components/QuickActions";
 import { Screen } from "@/components/Screen";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeleton";
+import { EmptyState, ErrorState } from "@/components/States";
+import { Card } from "@/components/Surface";
+import { entriesForToday, TodaySchedule } from "@/components/TodaySchedule";
 import { Text } from "@/components/Typography";
 import { useAnnouncementsQuery } from "@/features/announcements/queries";
+import { formatDateTime } from "@/features/shared/format";
 import {
   useMyAssignmentsQuery,
   useMyAttendanceQuery,
@@ -25,20 +31,11 @@ import {
   useMyStudentProfileQuery,
   useMyTimetableQuery,
 } from "@/features/student/queries";
-import { formatDateTime } from "@/features/shared/format";
 import { spacing, type, useTheme } from "@/theme/theme";
 
-const days = [
-  "SUNDAY",
-  "MONDAY",
-  "TUESDAY",
-  "WEDNESDAY",
-  "THURSDAY",
-  "FRIDAY",
-  "SATURDAY",
-];
-const greetingName = (firstName: string) =>
-  firstName.trim().split(/\s+/)[0] || "Student";
+const go = (href: string) => () => router.push(href as Href);
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || "Student";
+const feeHue = { FULLY_PAID: "emerald", UNKNOWN: "indigo" } as const;
 
 export default function StudentHomeScreen() {
   const profile = useMyStudentProfileQuery();
@@ -48,53 +45,45 @@ export default function StudentHomeScreen() {
   const assignments = useMyAssignmentsQuery();
   const announcements = useAnnouncementsQuery();
   const { colors } = useTheme();
+  const queries = [
+    profile,
+    fees,
+    timetable,
+    attendance,
+    assignments,
+    announcements,
+  ];
+  const [now, setNow] = useState(() => Date.now());
   const refresh = () => {
-    void Promise.all([
-      profile.refetch(),
-      fees.refetch(),
-      timetable.refetch(),
-      attendance.refetch(),
-      assignments.refetch(),
-      announcements.refetch(),
-    ]);
+    setNow(Date.now());
+    void Promise.all(queries.map((q) => q.refetch()));
   };
-  const today = days[new Date().getDay()];
-  const todayEntries = (timetable.data?.entries ?? [])
-    .filter((entry) => entry.dayOfWeek.toUpperCase() === today)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  const latestAssignment = assignments.data?.assignments.find(
-    (assignment) =>
-      assignment.submission?.status !== "GRADED" &&
-      assignment.submission?.status !== "SUBMITTED",
+
+  const open = (assignments.data?.assignments ?? []).filter(
+    (a) =>
+      a.submission?.status !== "GRADED" && a.submission?.status !== "SUBMITTED",
   );
-  const latestNotice = (announcements.data ?? [])
-    .filter((notice) => notice.status === "PUBLISHED")
+  const overdue = open.filter((a) => a.dueAt && Date.parse(a.dueAt) < now);
+  const notice = (announcements.data ?? [])
+    .filter((n) => n.status === "PUBLISHED")
     .sort(
       (a, b) =>
         Number(b.isPinned) - Number(a.isPinned) ||
         b.createdAt.localeCompare(a.createdAt),
     )[0];
-  const loading = profile.isPending;
-  const failed = profile.isError;
+  const rate = attendance.data?.attendanceRate;
 
   return (
     <Screen
       title="Home"
       subtitle="Your school day at a glance"
-      refreshing={
-        profile.isRefetching ||
-        fees.isRefetching ||
-        timetable.isRefetching ||
-        attendance.isRefetching ||
-        assignments.isRefetching ||
-        announcements.isRefetching
-      }
+      refreshing={queries.some((q) => q.isRefetching)}
       onRefresh={refresh}
     >
-      <View style={{ gap: spacing.lg }}>
-        {loading ? (
+      <View style={{ gap: spacing.xl }}>
+        {profile.isPending ? (
           <SkeletonHero />
-        ) : failed ? (
+        ) : profile.isError ? (
           <ErrorState
             title="Unable to load your profile"
             message="Check your connection and try again."
@@ -104,237 +93,257 @@ export default function StudentHomeScreen() {
         ) : profile.data ? (
           <>
             <HeroCard
-              greeting={`Hello, ${greetingName(profile.data.profile.firstName)}`}
+              greeting={`Hello, ${firstName(profile.data.profile.firstName)}`}
               detail={
                 [profile.data.class?.name, profile.data.house?.name]
                   .filter(Boolean)
                   .join(" · ") || "Your student dashboard"
               }
+              stats={[
+                {
+                  label: "Attendance",
+                  value:
+                    typeof rate === "number" ? `${Math.round(rate)}%` : "—",
+                },
+                {
+                  label: "To do",
+                  value: assignments.data ? String(open.length) : "—",
+                },
+                {
+                  label: "Classes today",
+                  value: timetable.data
+                    ? String(entriesForToday(timetable.data.entries).length)
+                    : "—",
+                },
+              ]}
             />
 
-            <Card>
-              <ListRow
-                title="Today's timetable"
-                subtitle={
-                  timetable.data?.class?.name ??
-                  profile.data.class?.name ??
-                  "Class schedule"
-                }
-                leading={<CalendarDays size={20} color={colors.primary} />}
-                trailing={
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                }
-                onPress={() => router.push("/(student)/my-timetable" as Href)}
-                divider
-              />
-              {timetable.isPending ? (
-                <SkeletonRow />
-              ) : timetable.isError ? (
-                <ErrorState
-                  title="Timetable unavailable"
-                  message="Your timetable could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => void timetable.refetch()}
-                  hue="violet"
-                />
-              ) : todayEntries.length ? (
-                todayEntries
-                  .slice(0, 3)
-                  .map((entry) => (
-                    <ListRow
-                      key={entry.id}
-                      title={entry.subject?.name ?? entry.label}
-                      subtitle={`${entry.startTime}–${entry.endTime}${entry.classroom?.name ? ` · ${entry.classroom.name}` : ""}`}
-                    />
-                  ))
-              ) : (
-                <Text
-                  style={[
-                    type.body,
-                    {
-                      color: colors.mutedForeground,
-                      paddingVertical: spacing.md,
-                    },
-                  ]}
-                >
-                  No classes are scheduled for today.
-                </Text>
-              )}
-            </Card>
+            <QuickActions
+              actions={[
+                {
+                  label: "Timetable",
+                  hue: "violet",
+                  icon: <CalendarDays size={22} color={colors.primary} />,
+                  onPress: go("/(student)/my-timetable"),
+                },
+                {
+                  label: "Work",
+                  hue: "orange",
+                  icon: <BookOpen size={22} color={colors.primary} />,
+                  onPress: go("/(student)/my-learning"),
+                },
+                {
+                  label: "Reports",
+                  hue: "emerald",
+                  icon: <FileText size={22} color={colors.primary} />,
+                  onPress: go("/(student)/student-reports"),
+                },
+                {
+                  label: "Messages",
+                  hue: "sky",
+                  icon: <MessageSquare size={22} color={colors.primary} />,
+                  onPress: go("/(student)/student-messages"),
+                },
+              ]}
+            />
 
-            <Card>
-              <ListRow
+            <TodaySchedule
+              entries={timetable.data?.entries}
+              loading={timetable.isPending}
+              failed={timetable.isError}
+              onRetry={() => void timetable.refetch()}
+              onOpen={go("/(student)/my-timetable")}
+            />
+
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
                 title="Assignments"
-                subtitle={assignments.data?.term?.name ?? "Current term"}
-                leading={<BookOpen size={20} color={colors.primary} />}
-                trailing={
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                }
-                onPress={() => router.push("/(student)/my-learning" as Href)}
-                divider
+                onPress={go("/(student)/my-learning")}
               />
-              {assignments.isPending ? (
-                <SkeletonRow />
-              ) : assignments.isError ? (
-                <ErrorState
-                  title="Assignments unavailable"
-                  message="Your assignments could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => void assignments.refetch()}
-                  hue="orange"
-                />
-              ) : latestAssignment ? (
-                <ListRow
-                  title={latestAssignment.title}
-                  subtitle={`${latestAssignment.subject.name}${latestAssignment.dueAt ? ` · Due ${new Date(latestAssignment.dueAt).toLocaleDateString()}` : ""}`}
-                  leading={<Clock3 size={18} color={colors.primary} />}
-                  onPress={() =>
-                    router.push(
-                      `/(student)/assignment/${encodeURIComponent(latestAssignment.id)}` as Href,
-                    )
-                  }
-                />
-              ) : (
-                <Text
-                  style={[
-                    type.body,
-                    {
-                      color: colors.mutedForeground,
-                      paddingVertical: spacing.md,
-                    },
-                  ]}
-                >
-                  No assignments need your attention.
-                </Text>
-              )}
-            </Card>
-
-            <Card>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.lg,
-                }}
-              >
-                {attendance.isPending ? (
-                  <View style={{ flex: 1 }}>
-                    <SkeletonRow />
-                  </View>
-                ) : attendance.isError ? (
-                  <View style={{ flex: 1 }}>
-                    <ErrorState
-                      title="Attendance unavailable"
-                      message="Your summary could not be loaded."
-                      actionLabel="Retry"
-                      onAction={() => void attendance.refetch()}
-                      hue="emerald"
-                    />
-                  </View>
-                ) : attendance.data?.attendanceRate !== null &&
-                  attendance.data ? (
-                  <ProgressRing
-                    label="Attendance"
-                    value={attendance.data.attendanceRate}
-                    hue="emerald"
+              <Card>
+                {assignments.isPending ? (
+                  <SkeletonRow />
+                ) : assignments.isError ? (
+                  <ErrorState
+                    title="Assignments unavailable"
+                    message="Your assignments could not be loaded."
+                    actionLabel="Retry"
+                    onAction={() => void assignments.refetch()}
+                    hue="orange"
                   />
-                ) : (
-                  <Text
-                    style={[
-                      type.caption,
-                      { color: colors.mutedForeground, textAlign: "center" },
-                    ]}
-                  >
-                    Attendance rate unavailable
-                  </Text>
-                )}
-                <View style={{ flex: 1, gap: spacing.sm }}>
-                  <Text style={[type.headline, { color: colors.foreground }]}>
-                    This term
-                  </Text>
-                  {attendance.data ? (
-                    <Text
-                      style={[type.body, { color: colors.mutedForeground }]}
-                    >
-                      {attendance.data.recordedDays} days recorded
-                    </Text>
-                  ) : null}
-                  {fees.isPending ? (
-                    <SkeletonRow />
-                  ) : fees.isError ? (
-                    <ListRow
-                      title="Fee status unavailable"
-                      subtitle="Tap to retry"
-                      onPress={() => void fees.refetch()}
-                    />
-                  ) : fees.data ? (
-                    <View style={{ gap: spacing.xs }}>
+                ) : open.length ? (
+                  <>
+                    {open.slice(0, 2).map((a, i, list) => (
+                      <ListRow
+                        key={a.id}
+                        title={a.title}
+                        subtitle={`${a.subject.name}${a.dueAt ? ` · Due ${new Date(a.dueAt).toLocaleDateString()}` : ""}`}
+                        leading={<Clock3 size={18} color={colors.primary} />}
+                        hue={overdue.includes(a) ? "rose" : "orange"}
+                        status={overdue.includes(a) ? "Overdue" : undefined}
+                        divider={i < list.length - 1}
+                        onPress={go(
+                          `/(student)/assignment/${encodeURIComponent(a.id)}`,
+                        )}
+                      />
+                    ))}
+                    {open.length > 2 ? (
                       <Text
                         style={[
                           type.caption,
                           { color: colors.mutedForeground },
                         ]}
                       >
-                        Fee status
+                        +{open.length - 2} more to do
                       </Text>
-                      <StatusPill
-                        label={fees.data.label}
-                        hue={
-                          fees.data.status === "FULLY_PAID"
-                            ? "emerald"
-                            : fees.data.status === "UNKNOWN"
-                              ? "indigo"
-                              : "amber"
-                        }
+                    ) : null}
+                  </>
+                ) : (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.md,
+                    }}
+                  >
+                    <ClipboardList size={22} color={colors.mutedForeground} />
+                    <Text
+                      style={[type.body, { color: colors.mutedForeground }]}
+                    >
+                      No assignments need your attention.
+                    </Text>
+                  </View>
+                )}
+              </Card>
+            </View>
+
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title="This term"
+                actionLabel="Details"
+                onPress={go("/(student)/my-attendance")}
+              />
+              <Card>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xl,
+                  }}
+                >
+                  {attendance.isPending ? (
+                    <View style={{ flex: 1 }}>
+                      <SkeletonRow />
+                    </View>
+                  ) : attendance.isError ? (
+                    <View style={{ flex: 1 }}>
+                      <ErrorState
+                        title="Attendance unavailable"
+                        message="Your summary could not be loaded."
+                        actionLabel="Retry"
+                        onAction={() => void attendance.refetch()}
+                        hue="emerald"
                       />
                     </View>
-                  ) : null}
+                  ) : typeof rate === "number" ? (
+                    <ProgressRing
+                      label="Attendance"
+                      value={rate}
+                      hue="emerald"
+                    />
+                  ) : (
+                    <Text
+                      style={[
+                        type.caption,
+                        { color: colors.mutedForeground, flex: 1 },
+                      ]}
+                    >
+                      Attendance rate unavailable
+                    </Text>
+                  )}
+                  <View style={{ flex: 1, gap: spacing.md }}>
+                    {attendance.data ? (
+                      <View style={{ gap: 2 }}>
+                        <Text
+                          style={[type.title, { color: colors.foreground }]}
+                        >
+                          {attendance.data.recordedDays}
+                        </Text>
+                        <Text
+                          style={[
+                            type.caption,
+                            { color: colors.mutedForeground },
+                          ]}
+                        >
+                          days recorded
+                        </Text>
+                      </View>
+                    ) : null}
+                    {fees.isPending ? (
+                      <SkeletonRow />
+                    ) : fees.isError ? (
+                      <ListRow
+                        title="Fee status unavailable"
+                        subtitle="Tap to retry"
+                        onPress={() => void fees.refetch()}
+                      />
+                    ) : fees.data ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <Text
+                          style={[
+                            type.caption,
+                            { color: colors.mutedForeground },
+                          ]}
+                        >
+                          Fee status
+                        </Text>
+                        <StatusPill
+                          label={fees.data.label}
+                          hue={
+                            feeHue[fees.data.status as keyof typeof feeHue] ??
+                            "amber"
+                          }
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            </Card>
+              </Card>
+            </View>
 
-            <Card>
-              <ListRow
-                title="Latest school notice"
-                leading={<GraduationCap size={20} color={colors.primary} />}
-                trailing={
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                }
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title="Latest notice"
                 onPress={() => openPortalTool("/announcements")}
-                divider
               />
-              {announcements.isPending ? (
-                <SkeletonRow />
-              ) : announcements.isError ? (
-                <ErrorState
-                  title="Notices unavailable"
-                  message="School announcements could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => void announcements.refetch()}
-                  hue="amber"
-                />
-              ) : latestNotice ? (
-                <ListRow
-                  title={latestNotice.title}
-                  subtitle={`${latestNotice.category} · ${formatDateTime(latestNotice.createdAt)}`}
-                  onPress={() =>
-                    openPortalTool(`/announcements/${latestNotice.id}`)
-                  }
-                />
-              ) : (
-                <Text
-                  style={[
-                    type.body,
-                    {
-                      color: colors.mutedForeground,
-                      paddingVertical: spacing.md,
-                    },
-                  ]}
-                >
-                  No published notices yet.
-                </Text>
-              )}
-            </Card>
+              <Card>
+                {announcements.isPending ? (
+                  <SkeletonRow />
+                ) : announcements.isError ? (
+                  <ErrorState
+                    title="Notices unavailable"
+                    message="School announcements could not be loaded."
+                    actionLabel="Retry"
+                    onAction={() => void announcements.refetch()}
+                    hue="amber"
+                  />
+                ) : notice ? (
+                  <ListRow
+                    title={notice.title}
+                    subtitle={`${notice.category} · ${formatDateTime(notice.createdAt)}`}
+                    leading={<Megaphone size={20} color={colors.primary} />}
+                    hue="amber"
+                    onPress={() =>
+                      openPortalTool(`/announcements/${notice.id}`)
+                    }
+                  />
+                ) : (
+                  <Text style={[type.body, { color: colors.mutedForeground }]}>
+                    No published notices yet.
+                  </Text>
+                )}
+              </Card>
+            </View>
           </>
         ) : (
           <EmptyState

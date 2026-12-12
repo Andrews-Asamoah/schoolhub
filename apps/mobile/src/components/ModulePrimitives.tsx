@@ -8,9 +8,11 @@ import { Card } from "./Surface";
 
 export function IconChip({
   hue = "indigo",
+  size = 48,
   children,
 }: {
   hue?: Hue;
+  size?: number;
   children: ReactNode;
 }) {
   const { scheme } = useTheme();
@@ -20,9 +22,9 @@ export function IconChip({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={{
-        width: 48,
-        height: 48,
-        borderRadius: 17,
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.35),
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: p.tint,
@@ -278,79 +280,5 @@ export function SectionHeader({
         </Pressable>
       ) : null}
     </View>
-  );
-}
-export type TimelineItem = {
-  id: string;
-  time: string;
-  title: string;
-  detail?: string;
-  status?: string;
-  hue?: Hue;
-};
-export function Timeline({ items }: { items: readonly TimelineItem[] }) {
-  const { colors, scheme } = useTheme();
-  return (
-    <Card style={{ gap: 20 }}>
-      {items.map((item, i) => (
-        <View key={item.id} style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ alignItems: "center", width: 20 }}>
-            <View
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 10,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: modulePalette(item.hue ?? "violet", scheme)
-                  .tint,
-              }}
-            >
-              <View
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 5,
-                  backgroundColor: modulePalette(item.hue ?? "violet", scheme)
-                    .ink,
-                }}
-              />
-            </View>
-            {i < items.length - 1 ? (
-              <View
-                style={{
-                  width: 2,
-                  flex: 1,
-                  borderRadius: 1,
-                  backgroundColor: colors.border,
-                  marginTop: 6,
-                }}
-              />
-            ) : null}
-          </View>
-          <View style={{ flex: 1, gap: 4, paddingBottom: 8 }}>
-            <Text style={[type.caption, { color: colors.mutedForeground }]}>
-              {item.time}
-            </Text>
-            <Text
-              style={[
-                type.headline,
-                { color: colors.foreground, fontFamily: fonts.bold },
-              ]}
-            >
-              {item.title}
-            </Text>
-            {item.detail ? (
-              <Text style={[type.body, { color: colors.mutedForeground }]}>
-                {item.detail}
-              </Text>
-            ) : null}
-            {item.status ? (
-              <StatusPill label={item.status} hue={item.hue} />
-            ) : null}
-          </View>
-        </View>
-      ))}
-    </Card>
   );
 }

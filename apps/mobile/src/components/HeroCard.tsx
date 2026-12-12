@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { elevation, fonts, radius, type, useTheme } from "@/theme/theme";
 
@@ -18,6 +18,7 @@ export function HeroCard({
   logoUrl,
   metric,
   detail,
+  stats,
   children,
 }: {
   greeting: string;
@@ -25,6 +26,8 @@ export function HeroCard({
   logoUrl?: string | null;
   metric?: string;
   detail?: string;
+  /** Up to four headline figures shown in a frosted strip along the bottom. */
+  stats?: readonly { label: string; value: string }[];
   children?: ReactNode;
 }) {
   const { heroGradient, tenant, scheme } = useTheme();
@@ -137,6 +140,46 @@ export function HeroCard({
             <Text style={[type.bodyStrong, { color: "#FFFFFF" }]}>
               {detail}
             </Text>
+          ) : null}
+          {stats?.length ? (
+            <View
+              style={{
+                flexDirection: "row",
+                borderRadius: radius.lg,
+                backgroundColor: WHITE_GLASS,
+                paddingVertical: 12,
+              }}
+            >
+              {stats.slice(0, 4).map((s, i) => (
+                <View
+                  key={s.label}
+                  accessible
+                  accessibilityLabel={`${s.label}: ${s.value}`}
+                  style={{
+                    flex: 1,
+                    alignItems: "center",
+                    gap: 2,
+                    borderLeftWidth: i ? StyleSheet.hairlineWidth : 0,
+                    borderLeftColor: "rgba(255,255,255,0.45)",
+                  }}
+                >
+                  <Text
+                    style={[
+                      type.title,
+                      {
+                        color: "#FFFFFF",
+                        fontVariant: ["tabular-nums"],
+                      },
+                    ]}
+                  >
+                    {s.value}
+                  </Text>
+                  <Text style={[type.caption, { color: "#FFFFFF" }]}>
+                    {s.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
           ) : null}
           {children}
         </LinearGradient>

@@ -1,40 +1,36 @@
 import { openPortalTool } from "@/lib/portal-tools";
 import { router, type Href } from "expo-router";
 import {
-  ArrowRight,
   CalendarDays,
   CircleDollarSign,
+  FileText,
   Megaphone,
+  UserCheck,
 } from "lucide-react-native";
 import { View } from "react-native";
-import { Card } from "@/components/Surface";
-import { EmptyState, ErrorState } from "@/components/States";
+import { ProgressRing } from "@/components/Charts";
 import { HeroCard } from "@/components/HeroCard";
 import { ListRow } from "@/components/ListRow";
-import { ProgressRing } from "@/components/Charts";
+import { SectionHeader } from "@/components/ModulePrimitives";
+import { QuickActions } from "@/components/QuickActions";
 import { Screen } from "@/components/Screen";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeleton";
+import { EmptyState, ErrorState } from "@/components/States";
+import { Card } from "@/components/Surface";
+import { entriesForToday, TodaySchedule } from "@/components/TodaySchedule";
 import { Text } from "@/components/Typography";
 import { useAnnouncementsQuery } from "@/features/announcements/queries";
 import { useGuardian } from "@/features/guardian/context";
-import { WardSwitcher } from "@/features/guardian/WardSwitcher";
 import {
   useWardAttendanceQuery,
   useWardFeesQuery,
   useWardTimetableQuery,
 } from "@/features/guardian/queries";
+import { WardSwitcher } from "@/features/guardian/WardSwitcher";
 import { formatDateTime } from "@/features/shared/format";
 import { spacing, type, useTheme } from "@/theme/theme";
 
-const days = [
-  "SUNDAY",
-  "MONDAY",
-  "TUESDAY",
-  "WEDNESDAY",
-  "THURSDAY",
-  "FRIDAY",
-  "SATURDAY",
-];
+const go = (href: string) => () => router.push(href as Href);
 const money = (value: string | undefined) => {
   const amount = Number(value);
   return Number.isFinite(amount)
@@ -63,42 +59,27 @@ export default function GuardianHomeScreen() {
   const timetable = useWardTimetableQuery(activeWard?.id ?? "");
   const notices = useAnnouncementsQuery();
   const { colors } = useTheme();
-  const refresh = () => {
-    void Promise.all([
-      refetch(),
-      attendance.refetch(),
-      fees.refetch(),
-      timetable.refetch(),
-      notices.refetch(),
-    ]);
-  };
-  const publishedNotices = (notices.data ?? [])
-    .filter((item) => item.status === "PUBLISHED")
+  const queries = [attendance, fees, timetable, notices];
+  const refresh = () =>
+    void Promise.all([refetch(), ...queries.map((q) => q.refetch())]);
+
+  const notice = (notices.data ?? [])
+    .filter((n) => n.status === "PUBLISHED")
     .sort(
       (a, b) =>
         Number(b.isPinned) - Number(a.isPinned) ||
         b.createdAt.localeCompare(a.createdAt),
-    );
-  const latestNotice = publishedNotices[0];
-  const today = days[new Date().getDay()];
-  const todayEntries = (timetable.data?.entries ?? [])
-    .filter((entry) => entry.dayOfWeek.toUpperCase() === today)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    )[0];
 
   return (
     <Screen
       title="Family"
       subtitle="Your child's school day at a glance"
       right={<WardSwitcher />}
-      refreshing={
-        attendance.isRefetching ||
-        fees.isRefetching ||
-        timetable.isRefetching ||
-        notices.isRefetching
-      }
+      refreshing={queries.some((q) => q.isRefetching)}
       onRefresh={refresh}
     >
-      <View style={{ gap: spacing.lg }}>
+      <View style={{ gap: spacing.xl }}>
         {wardsPending ? (
           <SkeletonHero />
         ) : wardsError ? (
@@ -119,178 +100,183 @@ export default function GuardianHomeScreen() {
             <HeroCard
               greeting={childName(activeWard)}
               detail={activeWard.class?.name ?? "Class not assigned"}
+              stats={[
+                {
+                  label: "Attendance",
+                  value: attendance.data
+                    ? `${Math.round(attendance.data.attendanceRate)}%`
+                    : "—",
+                },
+                {
+                  label: "Balance",
+                  value: fees.data ? money(fees.data.closingBalance) : "—",
+                },
+                {
+                  label: "Classes today",
+                  value: timetable.data
+                    ? String(entriesForToday(timetable.data.entries).length)
+                    : "—",
+                },
+              ]}
             />
 
-            <Card>
-              <ListRow
-                title="Today's timetable"
-                subtitle={timetable.data?.class?.name ?? "Class schedule"}
-                leading={<CalendarDays size={20} color={colors.primary} />}
-                trailing={
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                }
-                onPress={() => router.push("/(guardian)/timetable" as Href)}
-                divider
-              />
-              {timetable.isPending ? (
-                <SkeletonRow />
-              ) : timetable.isError ? (
-                <ErrorState
-                  title="Timetable unavailable"
-                  message="The timetable could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => void timetable.refetch()}
-                  hue="violet"
-                />
-              ) : todayEntries.length ? (
-                todayEntries
-                  .slice(0, 3)
-                  .map((entry) => (
-                    <ListRow
-                      key={entry.id}
-                      title={entry.subject?.name ?? entry.label}
-                      subtitle={`${entry.startTime}–${entry.endTime}${entry.classroom?.name ? ` · ${entry.classroom.name}` : ""}`}
-                    />
-                  ))
-              ) : (
-                <Text
-                  style={[
-                    type.body,
-                    {
-                      color: colors.mutedForeground,
-                      paddingVertical: spacing.md,
-                    },
-                  ]}
-                >
-                  No classes are scheduled for today.
-                </Text>
-              )}
-            </Card>
+            <QuickActions
+              actions={[
+                {
+                  label: "Timetable",
+                  hue: "violet",
+                  icon: <CalendarDays size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/timetable"),
+                },
+                {
+                  label: "Attendance",
+                  hue: "emerald",
+                  icon: <UserCheck size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/attendance-history"),
+                },
+                {
+                  label: "Fees",
+                  hue: "amber",
+                  icon: <CircleDollarSign size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/account-fees"),
+                },
+                {
+                  label: "Reports",
+                  hue: "sky",
+                  icon: <FileText size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/reports"),
+                },
+              ]}
+            />
 
-            {attendance.isPending ? (
-              <Card>
-                <SkeletonRow />
-              </Card>
-            ) : attendance.isError ? (
-              <ErrorState
-                title="Attendance unavailable"
-                message="Your child's attendance could not be loaded."
-                actionLabel="Retry"
-                onAction={() => void attendance.refetch()}
-                hue="emerald"
+            <TodaySchedule
+              entries={timetable.data?.entries}
+              loading={timetable.isPending}
+              failed={timetable.isError}
+              onRetry={() => void timetable.refetch()}
+              onOpen={go("/(guardian)/timetable")}
+            />
+
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title="This term"
+                actionLabel="History"
+                onPress={go("/(guardian)/attendance-history")}
               />
-            ) : (
               <Card>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.lg,
-                  }}
-                >
-                  <ProgressRing
-                    label="Attendance"
-                    value={attendance.data.attendanceRate}
+                {attendance.isPending ? (
+                  <SkeletonRow />
+                ) : attendance.isError ? (
+                  <ErrorState
+                    title="Attendance unavailable"
+                    message="Your child's attendance could not be loaded."
+                    actionLabel="Retry"
+                    onAction={() => void attendance.refetch()}
                     hue="emerald"
                   />
-                  <View style={{ flex: 1, gap: spacing.xs }}>
-                    <Text style={[type.headline, { color: colors.foreground }]}>
-                      This term
-                    </Text>
-                    <Text
-                      style={[type.body, { color: colors.mutedForeground }]}
-                    >
-                      {attendance.data.totalDays} recorded{" "}
-                      {attendance.data.totalDays === 1 ? "day" : "days"}
-                    </Text>
-                    <ListRow
-                      title="Attendance history"
-                      leading={
-                        <CalendarDays size={18} color={colors.primary} />
-                      }
-                      onPress={() =>
-                        router.push("/(guardian)/attendance-history" as Href)
-                      }
+                ) : (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.xl,
+                    }}
+                  >
+                    <ProgressRing
+                      label="Attendance"
+                      value={attendance.data.attendanceRate}
+                      hue="emerald"
                     />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[type.title, { color: colors.foreground }]}>
+                        {attendance.data.totalDays}
+                      </Text>
+                      <Text
+                        style={[
+                          type.caption,
+                          { color: colors.mutedForeground },
+                        ]}
+                      >
+                        recorded{" "}
+                        {attendance.data.totalDays === 1 ? "day" : "days"}
+                      </Text>
+                    </View>
                   </View>
-                </View>
+                )}
               </Card>
-            )}
+            </View>
 
-            {fees.isPending ? (
-              <Card>
-                <SkeletonRow />
-              </Card>
-            ) : fees.isError ? (
-              <ErrorState
-                title="Fee balance unavailable"
-                message="The fee statement could not be loaded."
-                actionLabel="Retry"
-                onAction={() => void fees.refetch()}
-                hue="emerald"
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
+                title="Fees"
+                actionLabel="Statement"
+                onPress={go("/(guardian)/account-fees")}
               />
-            ) : (
               <Card>
-                <ListRow
-                  title="Fee balance"
-                  subtitle="View-only statement"
-                  leading={
-                    <CircleDollarSign size={20} color={colors.primary} />
-                  }
-                  trailing={
-                    <Text style={[type.headline, { color: colors.foreground }]}>
-                      {money(fees.data.closingBalance)}
-                    </Text>
-                  }
-                  onPress={() =>
-                    router.push("/(guardian)/account-fees" as Href)
-                  }
-                />
+                {fees.isPending ? (
+                  <SkeletonRow />
+                ) : fees.isError ? (
+                  <ErrorState
+                    title="Fee balance unavailable"
+                    message="The fee statement could not be loaded."
+                    actionLabel="Retry"
+                    onAction={() => void fees.refetch()}
+                    hue="emerald"
+                  />
+                ) : (
+                  <ListRow
+                    title="Fee balance"
+                    subtitle="View-only statement"
+                    leading={
+                      <CircleDollarSign size={20} color={colors.primary} />
+                    }
+                    hue="amber"
+                    trailing={
+                      <Text
+                        style={[type.headline, { color: colors.foreground }]}
+                      >
+                        {money(fees.data.closingBalance)}
+                      </Text>
+                    }
+                    onPress={go("/(guardian)/account-fees")}
+                  />
+                )}
               </Card>
-            )}
+            </View>
 
-            <Card>
-              <ListRow
+            <View style={{ gap: spacing.sm }}>
+              <SectionHeader
                 title="Latest notice"
-                leading={<Megaphone size={20} color={colors.primary} />}
-                trailing={
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                }
-                onPress={() => router.push("/(guardian)/notices" as Href)}
-                divider
+                onPress={go("/(guardian)/notices")}
               />
-              {notices.isPending ? (
-                <SkeletonRow />
-              ) : notices.isError ? (
-                <ErrorState
-                  title="Notices unavailable"
-                  message="School announcements could not be loaded."
-                  actionLabel="Retry"
-                  onAction={() => void notices.refetch()}
-                  hue="amber"
-                />
-              ) : latestNotice ? (
-                <ListRow
-                  title={latestNotice.title}
-                  subtitle={`${latestNotice.category} · ${formatDateTime(latestNotice.createdAt)}`}
-                  onPress={() =>
-                    openPortalTool(`/announcements/${latestNotice.id}`)
-                  }
-                />
-              ) : (
-                <Text
-                  style={[
-                    type.body,
-                    {
-                      color: colors.mutedForeground,
-                      paddingVertical: spacing.md,
-                    },
-                  ]}
-                >
-                  No published notices yet.
-                </Text>
-              )}
-            </Card>
+              <Card>
+                {notices.isPending ? (
+                  <SkeletonRow />
+                ) : notices.isError ? (
+                  <ErrorState
+                    title="Notices unavailable"
+                    message="School announcements could not be loaded."
+                    actionLabel="Retry"
+                    onAction={() => void notices.refetch()}
+                    hue="amber"
+                  />
+                ) : notice ? (
+                  <ListRow
+                    title={notice.title}
+                    subtitle={`${notice.category} · ${formatDateTime(notice.createdAt)}`}
+                    leading={<Megaphone size={20} color={colors.primary} />}
+                    hue="amber"
+                    onPress={() =>
+                      openPortalTool(`/announcements/${notice.id}`)
+                    }
+                  />
+                ) : (
+                  <Text style={[type.body, { color: colors.mutedForeground }]}>
+                    No published notices yet.
+                  </Text>
+                )}
+              </Card>
+            </View>
           </>
         )}
       </View>

@@ -119,6 +119,12 @@ jest.mock("@/components/Charts", () => ({
       jest.requireActual<typeof import("react-native")>("react-native");
     return React.createElement(Text, null, label);
   },
+  DonutChart: ({ label }: { label: string }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { Text } =
+      jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(Text, null, label);
+  },
 }));
 jest.mock("@/components/Button", () => {
   const React = jest.requireActual<typeof import("react")>("react");

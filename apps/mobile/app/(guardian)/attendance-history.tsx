@@ -6,6 +6,7 @@ import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
 import { ProgressRing } from "@/components/Charts";
+import { AttendanceBreakdown } from "@/features/shared/AttendanceBreakdown";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
@@ -82,32 +83,7 @@ export default function GuardianAttendanceScreen() {
                 </Text>
               </View>
             </Card>
-            <Card>
-              <Text
-                style={[
-                  type.headline,
-                  { color: colors.foreground, marginBottom: spacing.sm },
-                ]}
-              >
-                Summary
-              </Text>
-              {Object.entries(query.data.summary).map(
-                ([status, count], index, entries) => (
-                  <ListRow
-                    key={status}
-                    title={status.replaceAll("_", " ")}
-                    trailing={
-                      <Text
-                        style={[type.bodyStrong, { color: colors.foreground }]}
-                      >
-                        {count}
-                      </Text>
-                    }
-                    divider={index < entries.length - 1}
-                  />
-                ),
-              )}
-            </Card>
+            <AttendanceBreakdown summary={query.data.summary} />
             <Card>
               <Text
                 style={[

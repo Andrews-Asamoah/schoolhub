@@ -85,7 +85,7 @@ export function TeacherHome() {
     "THURSDAY",
     "FRIDAY",
     "SATURDAY",
-  ][new Date(now).getUTCDay()];
+  ][new Date(now).getDay()];
   const lessons =
     timetable.data?.entries
       .filter((e) => e.dayOfWeek === today)
@@ -112,8 +112,21 @@ export function TeacherHome() {
       >
         <HeroCard
           greeting={teaching.data?.teacher?.name ?? "Your teaching day"}
-          metric={`${teaching.data?.classes.length ?? 0} classes`}
           detail={teaching.data?.term?.name ?? "Current term"}
+          stats={[
+            { label: "Classes", value: String(classes.length) },
+            {
+              label: "Pupils",
+              value: String(
+                classes.reduce((sum, item) => sum + item.studentCount, 0),
+              ),
+            },
+            {
+              label: "To grade",
+              value: assignments.data ? String(toGrade) : "—",
+            },
+            { label: "Lessons today", value: String(lessons.length) },
+          ]}
         />
       </QueryState>
       <View style={{ flexDirection: "row", gap: spacing.sm }}>

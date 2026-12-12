@@ -7,7 +7,6 @@ import {
   hueValues,
   modulePalette,
   neutrals,
-  shouldBlur,
   safeHex,
 } from "@/theme/palette";
 for (const scheme of ["light", "dark"] as const) {
@@ -44,13 +43,6 @@ for (const scheme of ["light", "dark"] as const) {
 test("colour validation excludes CSS injection and accepts short hex", () => {
   expect(safeHex("url(secret)", "#4338CA")).toBe("#4338CA");
   expect(safeHex(" #abc ", "#4338CA")).toBe("#abc");
-});
-test("low-memory or unknown Android uses fallback, including reduce transparency", () => {
-  expect(shouldBlur("android", 2 * 1024 ** 3, "auto", false)).toBe(false);
-  expect(shouldBlur("android", null, "auto", false)).toBe(false);
-  expect(shouldBlur("android", 4 * 1024 ** 3, "auto", false)).toBe(true);
-  expect(shouldBlur("ios", null, "on", true)).toBe(false);
-  expect(shouldBlur("ios", null, "off", false)).toBe(false);
 });
 test("avatar hues are stable per name and always a known hue", () => {
   const known = Object.keys(hueValues);

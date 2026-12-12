@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Timetable } from "@/features/shared/Timetable";
 import { outputTable } from "@/features/shared/exports";
 
@@ -49,8 +50,13 @@ const entries = [
 ];
 
 test("timetable can show a weekend day and still share the full week", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   await render(
-    <Timetable entries={entries} title="Teaching timetable" showClass />,
+    <QueryClientProvider client={client}>
+      <Timetable entries={entries} title="Teaching timetable" showClass />
+    </QueryClientProvider>,
   );
 
   await fireEvent.press(screen.getByRole("tab", { name: "Saturday" }));
@@ -73,6 +79,7 @@ test("timetable can show a weekend day and still share the full week", async () 
         ["SATURDAY", "09:00–10:00", "Revision", "JHS 1", "Room 4"],
       ],
       "pdf",
+      undefined,
     ),
   );
 });
