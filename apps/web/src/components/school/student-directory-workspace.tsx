@@ -6,7 +6,7 @@ import type { StudentProfileData } from "@/components/school/student-profile-pan
 import { StudentProfileModal } from "@/components/school/student-profile-panel";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleAlert,
@@ -16,9 +16,8 @@ import {
   SquarePen,
   Trash2,
   UserRound,
-  X,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   formatPersonName,
   type CreateStudentInput,
@@ -42,6 +41,8 @@ import {
 import { BulkImportButton } from "@/components/bulk-import/bulk-import-button";
 import { LabeledTextField, labeledInputClasses } from "@/components/forms/labeled-controls";
 import { confirmAction } from "@/components/ui/confirm-host";
+import { FormModal } from "@/components/ui/form-modal";
+import { Skeleton } from "@/components/ui/skeleton";
 import { QueryError } from "@/components/ui/query-error";
 
 interface Student {
@@ -446,7 +447,8 @@ export function StudentDirectoryWorkspace() {
           onSaved={async () => {
             setShowForm(false);
             setEditing(null);
-            await queryClient.invalidateQueries({ queryKey: ["students"] });
+            // The list refreshes behind the closed modal instead of holding it open.
+            void queryClient.invalidateQueries({ queryKey: ["students"] });
           }}
         />
       )}
@@ -534,22 +536,24 @@ function StudentEditor(props: Omit<Parameters<typeof StudentEditorForm>[0], "det
   if (!student) return <StudentEditorForm {...props} detail={null} />;
   if (detail.isPending) {
     return (
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Loading student record…
-        </p>
-      </section>
+      <FormModal title="Edit student" description="Loading the student's full record…" size="3xl" onClose={onCancel}>
+        <div role="status" aria-label="Loading student record" className="space-y-5">
+          <Skeleton className="h-28 rounded-xl" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 9 }, (_, index) => <Skeleton key={index} className="h-14" />)}
+          </div>
+        </div>
+      </FormModal>
     );
   }
   if (detail.isError) {
     return (
-      <section className="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/10 p-5 text-sm text-destructive">
-        <p role="alert">The student record could not be loaded, so it cannot be edited safely. {errorText(detail.error)}</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => void detail.refetch()} className="h-8 rounded-lg border border-destructive/30 px-3 text-xs font-semibold hover:bg-destructive/10">Retry</button>
-          <button type="button" onClick={onCancel} className="h-8 rounded-lg px-3 text-xs font-semibold hover:bg-destructive/10">Close</button>
+      <FormModal title="Edit student" size="3xl" onClose={onCancel}>
+        <div role="alert" className="space-y-3 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+          <p>The student record could not be loaded, so it cannot be edited safely. {errorText(detail.error)}</p>
+          <button type="button" onClick={() => void detail.refetch()} className="h-8 rounded-lg border border-destructive/30 px-3 text-xs font-semibold hover:bg-destructive/10">Try again</button>
         </div>
-      </section>
+      </FormModal>
     );
   }
   return <StudentEditorForm {...props} detail={detail.data} />;
@@ -603,36 +607,43 @@ function StudentEditorForm({
         },
       );
     },
-    onSuccess: async (saved) => {
-      // Staff or administrators registered as a parent keep their own login.
-      const linked = (saved.guardianCredentials ?? []).filter((g) => g.accountLinked);
-      onNotice(
-        linked.length
-          ? `${linked.map((g) => g.name).join(", ")} already ${linked.length === 1 ? "has" : "have"} an account at this school. ${linked.length === 1 ? "It now also has" : "They now also have"} the parent role and sign in with the existing password, so no new parent password was created.`
-          : null,
-      );
+    onSuccess: async (saved, values) => {
+      const name = formatPersonName(values);
+      let photoFailed = false;
       if (photo && canManagePhotos) {
         try {
           await uploadPersonPhoto("student", saved.id, photo);
         } catch (error) {
-          onNotice(`Student saved, but the photo upload failed: ${error instanceof Error ? error.message : "unknown error"}. Edit the student to try again.`, "error");
+          photoFailed = true;
+          onNotice(`${name} was saved, but the photo upload failed: ${error instanceof Error ? error.message : "unknown error"}. Edit the student to try again.`, "error");
         }
       }
+      if (!photoFailed) onNotice(student ? `${name} was updated.` : `${name} was added.`);
+      // Staff or administrators registered as a parent keep their own login.
+      const linked = (saved.guardianCredentials ?? []).filter((g) => g.accountLinked);
+      if (linked.length) {
+        onNotice(
+          `${linked.map((g) => g.name).join(", ")} already ${linked.length === 1 ? "has" : "have"} an account at this school. ${linked.length === 1 ? "It now also has" : "They now also have"} the parent role and sign in with the existing password, so no new parent password was created.`,
+        );
+      }
       if (saved.credentials) {
-        const name = formatPersonName(saved.profile);
+        const studentName = formatPersonName(saved.profile);
         onIssued([
-          { label: `${name} (student)`, credentials: saved.credentials },
+          { label: `${studentName} (student)`, credentials: saved.credentials },
           ...(saved.guardianCredentials ?? [])
             .filter((g) => g.credentials)
             .map((g) => ({
-              label: `${g.name} (guardian of ${name})`,
+              label: `${g.name} (guardian of ${studentName})`,
               credentials: g.credentials!,
             })),
         ]);
       }
       await onSaved();
-      await queryClient.invalidateQueries({ queryKey: ["academics"] });
-      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      // Related views refresh in the background; nobody should wait on them to see the result.
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["academics"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
     },
   });
   const defaultValues: StudentFormValues = detail
@@ -648,403 +659,316 @@ function StudentEditorForm({
       });
     },
   });
+  // Save stays off until there is something to save, and closing with edits asks first.
+  const untouched = useStore(form.store, (state) => state.isDefaultValue);
+  const hasChanges = !untouched || photo !== null || guardians.length > 0;
+
+  async function requestClose() {
+    if (!hasChanges || (await confirmAction({
+      title: "Discard your changes?",
+      description: student
+        ? "The edits to this student have not been saved."
+        : "This student has not been added yet.",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      danger: true,
+    }))) onCancel();
+  }
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-foreground">
-            {student ? "Edit student record" : "Add a student"}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {student
-              ? "Class placement is per term: change a student's class in the Enrollments workspace."
-              : "Choose a department and class to place the student now. The student automatically inherits the subjects linked to that class."}
-            {!student &&
-              " Admission numbers are generated as SCHOOLCODE + two-digit year + four-digit sequence (for example, ABC260001)."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Close student form"
-          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          void form.handleSubmit();
-        }}
-      >
-        {canManagePhotos ? (
-          <PersonPhotoPicker file={photo} onChange={setPhoto} currentImage={detail?.profile.image ?? student?.profile.user?.image} />
-        ) : (
-          <p role="note" className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            Only school owners, administrators, and headteachers can add or change a student photo.
-          </p>
-        )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <form.Field name="firstName">
-            {(field) => (
-              <LabeledTextField
-                label="First name"
-                required
-                value={field.state.value}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="lastName">
-            {(field) => (
-              <LabeledTextField
-                label="Last name"
-                required
-                value={field.state.value}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="otherNames">
-            {(field) => (
-              <LabeledTextField
-                label="Other names"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="gender">
-            {(field) => (
-              <label className="text-xs font-semibold text-foreground">
-                Gender
-                <Select value={field.state.value} onValueChange={(value) => field.handleChange(value as CreateStudentInput["gender"])}>
-                  <SelectTrigger aria-label="Gender" className={labeledInputClasses}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="MALE">Male</SelectItem>
-                    <SelectItem value="FEMALE">Female</SelectItem>
-                    <SelectItem value="OTHER">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </label>
-            )}
-          </form.Field>
-          <form.Field name="dateOfBirth">
-            {(field) => (
-              <LabeledTextField
-                label="Date of birth"
-                type="date"
-                required
-                value={field.state.value}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="nationality">
-            {(field) => (
-              <LabeledTextField
-                label="Nationality"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="residentialAddress">
-            {(field) => (
-              <LabeledTextField
-                label="Residential address"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="city">
-            {(field) => (
-              <LabeledTextField
-                label="City"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="region">
-            {(field) => (
-              <LabeledTextField
-                label="Region"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="emergencyContactName">
-            {(field) => (
-              <LabeledTextField
-                label="Emergency contact"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="emergencyContactPhone">
-            {(field) => (
-              <LabeledTextField
-                label="Emergency phone"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="emergencyRelationship">
-            {(field) => (
-              <LabeledTextField
-                label="Emergency relationship"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="bloodGroup">
-            {(field) => (
-              <LabeledTextField
-                label="Blood group"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="allergies">
-            {(field) => (
-              <LabeledTextField
-                label="Allergies"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="medicalConditions">
-            {(field) => (
-              <LabeledTextField
-                label="Medical conditions"
-                value={field.state.value ?? ""}
-                onChange={field.handleChange}
-              />
-            )}
-          </form.Field>
-          <form.Field name="departmentId">
-            {(field) => (
-              <label className="text-xs font-semibold text-foreground">
-                Department
-                <Select value={field.state.value || "__none__"} onValueChange={(value) => {
-                  const nextDepartmentId = value === "__none__" ? "" : value;
-                  field.handleChange(nextDepartmentId);
-                  // A class that sits in another department no longer applies.
-                  const chosen = classes.find((item) => item.id === form.getFieldValue("classId"));
-                  if (chosen?.departmentId && nextDepartmentId && chosen.departmentId !== nextDepartmentId) {
-                    form.setFieldValue("classId", "");
-                  }
-                }}>
-                  <SelectTrigger aria-label="Department" className={labeledInputClasses}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {!detail?.department && <SelectItem value="__none__">No department</SelectItem>}
-                    {departments.map((department) => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </label>
-            )}
-          </form.Field>
-          {!student && (
-            <form.Subscribe selector={(state) => state.values.departmentId}>
-              {(departmentId) => (
-                <form.Field name="classId">
-                  {(field) => {
-                    const options = classes.filter(
-                      (c) =>
-                        c.isActive &&
-                        (!departmentId ||
-                          !c.departmentId ||
-                          c.departmentId === departmentId),
-                    );
-                    return (
-                      <label className="text-xs font-semibold text-foreground">
-                        Class (current term)
-                        <Select value={field.state.value || "__none__"} onValueChange={(value) => {
-                          const nextClassId = value === "__none__" ? "" : value;
-                          field.handleChange(nextClassId);
-                          const picked = classes.find((item) => item.id === nextClassId);
-                          // Picking a class fills in its department.
-                          if (picked?.departmentId && !departmentId) {
-                            form.setFieldValue("departmentId", picked.departmentId);
-                          }
-                        }}>
-                          <SelectTrigger aria-label="Class (current term)" className={labeledInputClasses}><SelectValue placeholder="Place in a class later" /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">Place in a class later</SelectItem>
-                            {options.map((schoolClass) => {
-                              const full = schoolClass.capacity != null && (schoolClass._count?.students ?? 0) >= schoolClass.capacity;
-                              return <SelectItem key={schoolClass.id} value={schoolClass.id} disabled={full}>
-                                {schoolClass.name}{schoolClass.capacity != null ? ` (${schoolClass._count?.students ?? 0}/${schoolClass.capacity}${full ? ", full" : ""})` : ""}
-                              </SelectItem>;
-                            })}
-                          </SelectContent>
-                        </Select>
-                      </label>
-                    );
-                  }}
-                </form.Field>
-              )}
-            </form.Subscribe>
-          )}
-          <form.Field name="houseId">
-            {(field) => (
-              <label className="text-xs font-semibold text-foreground">
-                House (optional)
-                <Select value={field.state.value || "__none__"} onValueChange={(value) => field.handleChange(value === "__none__" ? "" : value)}>
-                  <SelectTrigger aria-label="House (optional)" className={labeledInputClasses}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">No house assigned</SelectItem>
-                    {houses.filter((house) => house.isActive || house.id === student?.house?.id).map((house) => <SelectItem key={house.id} value={house.id}>{house.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </label>
-            )}
-          </form.Field>
-          {student && (
+    <FormModal
+      title={student ? "Edit student" : "Add a student"}
+      description={
+        student
+          ? `${formatPersonName((detail ?? student).profile)} · ${student.admissionNumber ?? "No admission number"}`
+          : "Admission numbers are generated automatically from the school code, year and a sequence."
+      }
+      size="3xl"
+      onClose={() => void requestClose()}
+      onSubmit={() => form.handleSubmit()}
+      submitLabel={student ? "Save changes" : "Create student"}
+      submitIcon={student ? <Check className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
+      submitting={mutation.isPending}
+      submitDisabled={Boolean(student) && !hasChanges}
+      error={mutation.error?.message ?? null}
+    >
+      {canManagePhotos ? (
+        <PersonPhotoPicker file={photo} onChange={setPhoto} currentImage={detail?.profile.image ?? student?.profile.user?.image} />
+      ) : (
+        <p role="note" className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+          Only school owners, administrators, and headteachers can add or change a student photo.
+        </p>
+      )}
+
+      <FormSection title="Personal details">
+        <form.Field name="firstName">
+          {(field) => (<LabeledTextField label="First name" required autoFocus value={field.state.value} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="lastName">
+          {(field) => (<LabeledTextField label="Last name" required value={field.state.value} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="otherNames">
+          {(field) => (<LabeledTextField label="Other names" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="gender">
+          {(field) => (
             <label className="text-xs font-semibold text-foreground">
-              Student status
-              <Select
-                value={(form.getFieldValue("status" as never) as string) ?? student.status}
-                onValueChange={(value) => form.setFieldValue("status" as never, value as never)}
-              >
-                <SelectTrigger aria-label="Student status" className={labeledInputClasses}><SelectValue /></SelectTrigger>
-                <SelectContent>{statuses.map((value) => <SelectItem key={value} value={value}>{formatStatus(value)}</SelectItem>)}</SelectContent>
+              Gender
+              <Select value={field.state.value} onValueChange={(value) => field.handleChange(value as CreateStudentInput["gender"])}>
+                <SelectTrigger aria-label="Gender" className={labeledInputClasses}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MALE">Male</SelectItem>
+                  <SelectItem value="FEMALE">Female</SelectItem>
+                  <SelectItem value="OTHER">Other</SelectItem>
+                </SelectContent>
               </Select>
             </label>
           )}
-        </div>
-        {student ? (
-          <div className="mt-4 rounded-lg border border-border bg-muted/40 px-3 py-2">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              Admission number · generated on admission and not editable
-            </p>
-            <p className="mt-0.5 text-sm font-semibold text-foreground">
-              {student.admissionNumber ?? "Not assigned"}
+        </form.Field>
+        <form.Field name="dateOfBirth">
+          {(field) => (<LabeledTextField label="Date of birth" type="date" required value={field.state.value} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="nationality">
+          {(field) => (<LabeledTextField label="Nationality" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+      </FormSection>
+
+      <FormSection
+        title="School"
+        description={student
+          ? "Class placement is per term: change a student's class in the Enrollments workspace."
+          : "Choose a department and class to place the student now. They inherit the subjects linked to that class."}
+      >
+        <form.Field name="departmentId">
+          {(field) => (
+            <label className="text-xs font-semibold text-foreground">
+              Department
+              <Select value={field.state.value || "__none__"} onValueChange={(value) => {
+                const nextDepartmentId = value === "__none__" ? "" : value;
+                field.handleChange(nextDepartmentId);
+                // A class that sits in another department no longer applies.
+                const chosen = classes.find((item) => item.id === form.getFieldValue("classId"));
+                if (chosen?.departmentId && nextDepartmentId && chosen.departmentId !== nextDepartmentId) {
+                  form.setFieldValue("classId", "");
+                }
+              }}>
+                <SelectTrigger aria-label="Department" className={labeledInputClasses}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {!detail?.department && <SelectItem value="__none__">No department</SelectItem>}
+                  {departments.map((department) => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
+        </form.Field>
+        {!student && (
+          <form.Subscribe selector={(state) => state.values.departmentId}>
+            {(departmentId) => (
+              <form.Field name="classId">
+                {(field) => {
+                  const options = classes.filter(
+                    (c) =>
+                      c.isActive &&
+                      (!departmentId ||
+                        !c.departmentId ||
+                        c.departmentId === departmentId),
+                  );
+                  return (
+                    <label className="text-xs font-semibold text-foreground">
+                      Class (current term)
+                      <Select value={field.state.value || "__none__"} onValueChange={(value) => {
+                        const nextClassId = value === "__none__" ? "" : value;
+                        field.handleChange(nextClassId);
+                        const picked = classes.find((item) => item.id === nextClassId);
+                        // Picking a class fills in its department.
+                        if (picked?.departmentId && !departmentId) {
+                          form.setFieldValue("departmentId", picked.departmentId);
+                        }
+                      }}>
+                        <SelectTrigger aria-label="Class (current term)" className={labeledInputClasses}><SelectValue placeholder="Place in a class later" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Place in a class later</SelectItem>
+                          {options.map((schoolClass) => {
+                            const full = schoolClass.capacity != null && (schoolClass._count?.students ?? 0) >= schoolClass.capacity;
+                            return <SelectItem key={schoolClass.id} value={schoolClass.id} disabled={full}>
+                              {schoolClass.name}{schoolClass.capacity != null ? ` (${schoolClass._count?.students ?? 0}/${schoolClass.capacity}${full ? ", full" : ""})` : ""}
+                            </SelectItem>;
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                  );
+                }}
+              </form.Field>
+            )}
+          </form.Subscribe>
+        )}
+        <form.Field name="houseId">
+          {(field) => (
+            <label className="text-xs font-semibold text-foreground">
+              House (optional)
+              <Select value={field.state.value || "__none__"} onValueChange={(value) => field.handleChange(value === "__none__" ? "" : value)}>
+                <SelectTrigger aria-label="House (optional)" className={labeledInputClasses}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">No house assigned</SelectItem>
+                  {houses.filter((house) => house.isActive || house.id === student?.house?.id).map((house) => <SelectItem key={house.id} value={house.id}>{house.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
+        </form.Field>
+        {student && (
+          <>
+            <form.Field name="status">
+              {(field) => (
+                <label className="text-xs font-semibold text-foreground">
+                  Student status
+                  <Select value={field.state.value} onValueChange={(value) => field.handleChange(value as StudentStatus)}>
+                    <SelectTrigger aria-label="Student status" className={labeledInputClasses}><SelectValue /></SelectTrigger>
+                    <SelectContent>{statuses.map((value) => <SelectItem key={value} value={value}>{formatStatus(value)}</SelectItem>)}</SelectContent>
+                  </Select>
+                </label>
+              )}
+            </form.Field>
+            <div>
+              <span className="text-xs font-semibold text-foreground">Admission number</span>
+              <p className="mt-1.5 flex h-10 items-center rounded-lg border border-border bg-muted/40 px-3 text-sm text-muted-foreground">
+                {student.admissionNumber ?? "Not assigned"}
+              </p>
+            </div>
+          </>
+        )}
+      </FormSection>
+
+      <FormSection title="Address">
+        <form.Field name="residentialAddress">
+          {(field) => (<div className="sm:col-span-2 lg:col-span-3"><LabeledTextField label="Residential address" value={field.state.value ?? ""} onChange={field.handleChange} /></div>)}
+        </form.Field>
+        <form.Field name="city">
+          {(field) => (<LabeledTextField label="City" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="region">
+          {(field) => (<LabeledTextField label="Region" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+      </FormSection>
+
+      <FormSection title="Emergency contact">
+        <form.Field name="emergencyContactName">
+          {(field) => (<LabeledTextField label="Contact name" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="emergencyContactPhone">
+          {(field) => (<LabeledTextField label="Phone" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="emergencyRelationship">
+          {(field) => (<LabeledTextField label="Relationship" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+      </FormSection>
+
+      <FormSection title="Health">
+        <form.Field name="bloodGroup">
+          {(field) => (<LabeledTextField label="Blood group" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="allergies">
+          {(field) => (<LabeledTextField label="Allergies" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+        <form.Field name="medicalConditions">
+          {(field) => (<LabeledTextField label="Medical conditions" value={field.state.value ?? ""} onChange={field.handleChange} />)}
+        </form.Field>
+      </FormSection>
+
+      {!student && (
+        <section className="rounded-xl border border-border bg-muted/20 p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-foreground">
+              Parents and guardians
+            </h4>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Add one or more contacts now. One contact must be marked as
+              the primary guardian.
             </p>
           </div>
-        ) : (
-          <section className="mt-6 rounded-xl border border-border bg-muted/20 p-4">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h4 className="text-sm font-bold text-foreground">
-                  Parents and guardians
-                </h4>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Add one or more contacts now. One contact must be marked as
-                  the primary guardian.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={guardians.length >= 10}
-                onClick={() =>
-                  setGuardians((current) => [
-                    ...current,
-                    createGuardianDraft(current.length === 0),
-                  ])
-                }
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-              >
-                <Plus className="size-3.5" />
-                Add guardian
-              </button>
-            </div>
-            {guardians.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                No guardian added yet. You can also create and link guardians
-                later from the Guardians page.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {guardians.map((guardian, index) => (
-                  <GuardianDraftEditor
-                    key={guardian.key}
-                    guardian={guardian}
-                    index={index}
-                    onChange={(next) =>
-                      setGuardians((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? next : item,
-                        ),
-                      )
-                    }
-                    onRemove={() =>
-                      setGuardians((current) => {
-                        const remaining = current.filter(
-                          (_, itemIndex) => itemIndex !== index,
-                        );
-                        if (
-                          guardian.isPrimary &&
-                          remaining.length > 0 &&
-                          !remaining.some((item) => item.isPrimary)
-                        ) {
-                          const firstRemaining = remaining[0];
-                          if (firstRemaining) {
-                            remaining[0] = {
-                              ...firstRemaining,
-                              isPrimary: true,
-                            };
-                          }
-                        }
-                        return remaining;
-                      })
-                    }
-                    onMakePrimary={() =>
-                      setGuardians((current) =>
-                        current.map((item, itemIndex) => ({
-                          ...item,
-                          isPrimary: itemIndex === index,
-                        })),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-        {mutation.error && (
-          <p
-            role="alert"
-            className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-          >
-            <CircleAlert className="size-4" /> {mutation.error.message}
-          </p>
-        )}
-        <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
-            onClick={onCancel}
-            className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-foreground"
+            disabled={guardians.length >= 10}
+            onClick={() =>
+              setGuardians((current) => [
+                ...current,
+                createGuardianDraft(current.length === 0),
+              ])
+            }
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
           >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {mutation.isPending ? (
-              <LoaderCircle className="size-3.5 animate-spin" />
-            ) : (
-              <Plus className="size-3.5" />
-            )}
-            {student ? "Save changes" : "Create student"}
+            <Plus className="size-3.5" />
+            Add guardian
           </button>
         </div>
-      </form>
+        {guardians.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+            No guardian added yet. You can also create and link guardians
+            later from the Guardians page.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {guardians.map((guardian, index) => (
+              <GuardianDraftEditor
+                key={guardian.key}
+                guardian={guardian}
+                index={index}
+                onChange={(next) =>
+                  setGuardians((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index ? next : item,
+                    ),
+                  )
+                }
+                onRemove={() =>
+                  setGuardians((current) => {
+                    const remaining = current.filter(
+                      (_, itemIndex) => itemIndex !== index,
+                    );
+                    if (
+                      guardian.isPrimary &&
+                      remaining.length > 0 &&
+                      !remaining.some((item) => item.isPrimary)
+                    ) {
+                      const firstRemaining = remaining[0];
+                      if (firstRemaining) {
+                        remaining[0] = {
+                          ...firstRemaining,
+                          isPrimary: true,
+                        };
+                      }
+                    }
+                    return remaining;
+                  })
+                }
+                onMakePrimary={() =>
+                  setGuardians((current) =>
+                    current.map((item, itemIndex) => ({
+                      ...item,
+                      isPrimary: itemIndex === index,
+                    })),
+                  )
+                }
+              />
+            ))}
+          </div>
+        )}
+      </section>
+      )}
+    </FormModal>
+  );
+}
+
+function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3 border-t border-border pt-5">
+      <div>
+        <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</h4>
+        {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </section>
   );
 }

@@ -21,10 +21,12 @@ interface LabeledTextFieldProps {
   required?: boolean;
   value: string;
   onChange: (value: string) => void;
+  /** Gets focus when a FormModal opens. */
+  autoFocus?: boolean;
 }
 
 /** A labelled text, number or date input. Dates use the app's date picker. */
-export function LabeledTextField({ label, type = "text", required = false, value, onChange }: LabeledTextFieldProps) {
+export function LabeledTextField({ label, type = "text", required = false, value, onChange, autoFocus = false }: LabeledTextFieldProps) {
   return (
     <label className="text-xs font-semibold text-foreground">
       {label}
@@ -36,6 +38,7 @@ export function LabeledTextField({ label, type = "text", required = false, value
           type={type}
           value={value}
           required={required}
+          data-autofocus={autoFocus ? "" : undefined}
           min={type === "number" ? 0 : undefined}
           onChange={(event) => onChange(event.target.value)}
           className={labeledInputClasses}
