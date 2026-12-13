@@ -345,8 +345,8 @@ export default function ComposeMessageScreen() {
                         { label: "Italic", icon: <Italic size={18} color={colors.foreground} />, before: "*", after: "*" },
                         { label: "Underline", icon: <Underline size={18} color={colors.foreground} />, before: "++", after: "++" },
                         { label: "Strikethrough", icon: <Strikethrough size={18} color={colors.foreground} />, before: "~~", after: "~~" },
-                        { label: "Bulleted list", icon: <List size={18} color={colors.foreground} />, before: "\\n- ", after: "" },
-                        { label: "Numbered list", icon: <ListOrdered size={18} color={colors.foreground} />, before: "\\n1. ", after: "" },
+                        { label: "Bulleted list", icon: <List size={18} color={colors.foreground} />, before: "\n- ", after: "" },
+                        { label: "Numbered list", icon: <ListOrdered size={18} color={colors.foreground} />, before: "\n1. ", after: "" },
                       ]).map((action) => (
                         <Pressable key={action.label} accessibilityRole="button" accessibilityLabel={action.label}
                           onPress={() => {
