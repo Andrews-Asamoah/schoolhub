@@ -522,7 +522,6 @@ const styles = StyleSheet.create({
   formFields: { gap: spacing.md },
   richComposer: { borderWidth: 1.5, borderRadius: radius.lg, overflow: "hidden" },
   editorHeading: { minHeight: 44, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  formatToolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
 
   editorKeyboard: { height: 300 },
   editorSurface: { flex: 1, minHeight: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
