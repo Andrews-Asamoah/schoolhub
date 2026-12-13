@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Text, type TextProps } from "react-native";
 
 export function markdownMessageToHtml(value: string) {
@@ -42,9 +43,9 @@ function htmlToMarkdown(html: string) {
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .trim();
 }
-function inlineNodes(value: string): React.ReactNode[] {
+function inlineNodes(value: string): ReactNode[] {
   const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|_[^_]+_)/g;
-  const nodes: React.ReactNode[] = [];
+  const nodes: ReactNode[] = [];
   let cursor = 0;
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0;
