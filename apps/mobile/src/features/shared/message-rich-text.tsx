@@ -27,8 +27,8 @@ function inlineMarkdown(value: string) {
   return value
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/~~(.+?)~~/g, "<s>$1</s>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/<u>(.*?)<\/u>/g, "<u>$1</u>");
+    .replace(/\+\+(.+?)\+\+/g, "<u>$1</u>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>");
 }
 function htmlToMarkdown(html: string) {
   return html
@@ -37,22 +37,26 @@ function htmlToMarkdown(html: string) {
     .replace(/<li>/gi, "• ")
     .replace(/<strong>|<b>/gi, "**").replace(/<\/strong>|<\/b>/gi, "**")
     .replace(/<em>|<i>/gi, "*").replace(/<\/em>|<\/i>/gi, "*")
-    .replace(/<u>/gi, "_").replace(/<\/u>/gi, "_")
+    .replace(/<u>/gi, "__").replace(/<\/u>/gi, "__")
     .replace(/<s>|<del>/gi, "~~").replace(/<\/s>|<\/del>/gi, "~~")
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
     .trim();
 }
 function inlineNodes(value: string): ReactNode[] {
-  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|_[^_]+_)/g;
+  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\+\+[^+]+\+\+|\*[^*]+\*)/g;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   for (const match of value.matchAll(pattern)) {
     const index = match.index ?? 0;
     if (index > cursor) nodes.push(value.slice(cursor, index));
     const token = match[0];
-    const content = token.slice(token.startsWith("**") || token.startsWith("~~") ? 2 : 1, -(token.startsWith("**") || token.startsWith("~~") ? 2 : 1));
-    const style = token.startsWith("**") ? { fontWeight: "700" as const } : token.startsWith("~~") ? { textDecorationLine: "line-through" as const } : token.startsWith("_") ? { textDecorationLine: "underline" as const } : { fontStyle: "italic" as const };
+    const doubled = token.startsWith("**") || token.startsWith("~~") || token.startsWith("++");
+    const content = token.slice(doubled ? 2 : 1, doubled ? -2 : -1);
+    const style = token.startsWith("**") ? { fontWeight: "700" as const }
+      : token.startsWith("~~") ? { textDecorationLine: "line-through" as const }
+      : token.startsWith("++") ? { textDecorationLine: "underline" as const }
+      : { fontStyle: "italic" as const };
     nodes.push(<Text key={index} style={style}>{content}</Text>);
     cursor = index + token.length;
   }
