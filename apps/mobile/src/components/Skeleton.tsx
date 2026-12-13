@@ -85,15 +85,6 @@ export function SkeletonRow() {
     </View>
   );
 }
-export function SkeletonTile() {
-  return (
-    <Card style={{ gap: 16 }}>
-      <Skeleton width={44} height={44} />
-      <Skeleton width="60%" />
-      <Skeleton width="45%" height={34} />
-    </Card>
-  );
-}
 export function SkeletonHero() {
   return (
     <Card style={{ gap: 16 }}>

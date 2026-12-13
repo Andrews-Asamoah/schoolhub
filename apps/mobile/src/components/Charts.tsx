@@ -6,7 +6,6 @@ import Svg, {
   G,
   Line,
   LinearGradient,
-  Path,
   Rect,
   Stop,
   Text as SvgText,
@@ -301,98 +300,6 @@ export function BarChart({
         </Svg>
       </View>
       <Legend label={label} data={values} />
-    </View>
-  );
-}
-
-/** Smooth monotone-ish curve through the points (Catmull-Rom to Bézier). */
-function curve(points: readonly (readonly [number, number])[]) {
-  if (points.length === 0) return "";
-  const first = points[0]!;
-  if (points.length === 1) return `M${first[0]},${first[1]}`;
-  let d = `M${first[0]},${first[1]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i]!;
-    const p1 = points[i]!;
-    const p2 = points[i + 1]!;
-    const p3 = points[i + 2] ?? p2;
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`;
-  }
-  return d;
-}
-
-export function Sparkline({
-  label,
-  data,
-  hue = "indigo",
-  legend = true,
-  height = 84,
-}: {
-  label: string;
-  data: readonly ChartValue[];
-  hue?: Hue;
-  legend?: boolean;
-  height?: number;
-}) {
-  const { scheme } = useTheme();
-  const values = chartValues(data);
-  const p = modulePalette(hue, scheme);
-  const gradId = uid(useId());
-  const max = Math.max(1, ...values.map((d) => d.value));
-  const W = 300;
-  const pad = 8;
-  const H = height;
-  const pts = values.map(
-    (d, i) =>
-      [
-        pad + (i * (W - 2 * pad)) / Math.max(1, values.length - 1),
-        H - pad - (d.value / max) * (H - 2 * pad - 6),
-      ] as const,
-  );
-  const line = curve(pts);
-  const last = pts[pts.length - 1];
-  const area =
-    pts.length > 1 && last
-      ? `${line} L${last[0]},${H} L${pts[0]![0]},${H} Z`
-      : "";
-  return (
-    <View style={{ gap: 8 }}>
-      <View {...hidden}>
-        <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
-          <Defs>
-            <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={p.ink} stopOpacity={0.28} />
-              <Stop offset="1" stopColor={p.ink} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          {area ? <Path d={area} fill={`url(#${gradId})`} /> : null}
-          <Path
-            d={line}
-            stroke={p.ink}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-          {last ? (
-            <>
-              <Circle
-                cx={last[0]}
-                cy={last[1]}
-                r={7}
-                fill={p.ink}
-                opacity={0.18}
-              />
-              <Circle cx={last[0]} cy={last[1]} r={3.5} fill={p.ink} />
-            </>
-          ) : null}
-        </Svg>
-      </View>
-      <Legend label={label} data={values} showTitle={legend} />
     </View>
   );
 }

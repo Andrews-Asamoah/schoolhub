@@ -1,7 +1,7 @@
-import { useNetworkState } from "expo-network";
 import { WifiOff } from "lucide-react-native";
 import { View } from "react-native";
 import { Text } from "@/components/Typography";
+import { useOffline } from "@/lib/network-status";
 import { modulePalette } from "@/theme/palette";
 import { type, useTheme } from "@/theme/theme";
 export function OfflineNotice({ offline }: { offline: boolean }) {
@@ -28,12 +28,5 @@ export function OfflineNotice({ offline }: { offline: boolean }) {
   );
 }
 export function OfflineBanner() {
-  const network = useNetworkState();
-  return (
-    <OfflineNotice
-      offline={
-        network.isConnected === false || network.isInternetReachable === false
-      }
-    />
-  );
+  return <OfflineNotice offline={useOffline()} />;
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getSchoolRoles } from "@/api/schools";
 import { resolveLogin, changeOwnPassword } from "@/api/auth";
-import { ApiError, SessionChangedError } from "@/lib/api-error";
+import { SessionChangedError } from "@/lib/api-error";
 import { signOut } from "@/lib/sign-out";
 import {
   authClient,
@@ -171,14 +171,4 @@ export async function changePasswordForAuthenticatedSession(
 
   await changeOwnPassword({ request: changePasswordRequest(input) });
   if (sessionStore.getRevision() !== revision) throw new SessionChangedError();
-}
-
-export function isRateLimited(error: unknown): boolean {
-  if (error instanceof ApiError) return error.status === 429;
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    error.status === 429
-  );
 }

@@ -16,7 +16,6 @@ import { SelectField } from "@/components/SelectField";
 import { Card } from "@/components/Surface";
 import { Text } from "@/components/Typography";
 import { ErrorState } from "@/components/States";
-import { GuardianBackButton } from "@/features/guardian/BackButton";
 import { useGuardian } from "@/features/guardian/context";
 import { WardSwitcher } from "@/features/guardian/WardSwitcher";
 import { useAbsenceRequestsQuery } from "@/features/guardian/queries";
@@ -37,7 +36,6 @@ export default function AbsenceRequestsScreen() {
   return (
     <Screen
       title="Absence requests"
-      left={<GuardianBackButton />}
       right={<WardSwitcher />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}

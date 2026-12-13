@@ -9,7 +9,6 @@ import { ListRow } from "@/components/ListRow";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
-import { GuardianBackButton } from "@/features/guardian/BackButton";
 import { downloadGuardianReport } from "@/api/guardian";
 import { useGuardian } from "@/features/guardian/context";
 import { WardSwitcher } from "@/features/guardian/WardSwitcher";
@@ -70,7 +69,6 @@ export default function GuardianReportsScreen() {
     <Screen
       title="Reports"
       subtitle={activeWard?.profile.firstName ?? "Published academic reports"}
-      left={<GuardianBackButton />}
       right={<WardSwitcher />}
       refreshing={reports.isRefetching}
       onRefresh={retry}

@@ -8,7 +8,6 @@ import { ListRow } from "@/components/ListRow";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
-import { StudentBackButton } from "@/features/student/BackButton";
 import { useMySubjectsQuery } from "@/features/student/queries";
 import { spacing, type, useTheme } from "@/theme/theme";
 
@@ -26,7 +25,6 @@ export default function StudentSubjectsScreen() {
     <Screen
       title="Subjects"
       subtitle={query.data?.class?.name ?? "Your current class"}
-      left={<StudentBackButton />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
     >

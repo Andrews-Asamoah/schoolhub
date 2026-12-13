@@ -5,7 +5,6 @@ import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
-import { GuardianBackButton } from "@/features/guardian/BackButton";
 import { useGuardian } from "@/features/guardian/context";
 import { WardSwitcher } from "@/features/guardian/WardSwitcher";
 import { useWardTimetableQuery } from "@/features/guardian/queries";
@@ -23,7 +22,6 @@ export default function GuardianTimetableScreen() {
         activeWard?.profile.firstName ??
         "Weekly schedule"
       }
-      left={<GuardianBackButton />}
       right={<WardSwitcher />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}

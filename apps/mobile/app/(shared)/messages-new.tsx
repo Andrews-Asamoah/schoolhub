@@ -1,11 +1,5 @@
 import { router } from "expo-router";
-import {
-  Check,
-  Search,
-  Send,
-  Users,
-  X,
-} from "lucide-react-native";
+import { Check, Search, Send, Users, X } from "lucide-react-native";
 import { useRef, useState } from "react";
 import type { EnrichedTextInputInstance } from "react-native-enriched-html";
 import {
@@ -60,7 +54,9 @@ export default function ComposeMessageScreen() {
     setRecipientError("");
     setSubmitError("");
     try {
-      const html = await editor.current?.getHTML();
+      // Without the native editor (plain-text fallback) there is no HTML and
+      // the server builds the message from the plain text.
+      const html = await editor.current?.getHTML().catch(() => undefined);
       await mutation.mutateAsync({
         request: {
           ...fields,
@@ -93,287 +89,352 @@ export default function ComposeMessageScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-    <Screen
-      title="New message"
-      subtitle="Write to people in your school"
-      left={<HeaderBackButton />}
-      refreshing={recipients.isRefetching}
-      onRefresh={() => {
-        if (canSearch) void recipients.refetch();
-      }}
-    >
-      <View style={styles.content}>
-        <Card padding={spacing.lg} style={styles.introCard}>
-          <View style={styles.introIcon}>
-            <Send size={20} color={colors.primary} />
-          </View>
-          <View style={styles.introText}>
-            <Text style={[type.bodyStrong, { color: colors.foreground }]}>
-              Start a conversation
-            </Text>
-            <Text style={[type.caption, { color: colors.mutedForeground }]}>
-              Choose up to 25 recipients, add a subject and write your message.
-            </Text>
-          </View>
-        </Card>
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionTitleWrap}>
+      <Screen
+        title="New message"
+        subtitle="Write to people in your school"
+        left={<HeaderBackButton />}
+      >
+        <View style={styles.content}>
+          <Card padding={spacing.lg} style={styles.introCard}>
+            <View
+              style={[styles.introIcon, { backgroundColor: colors.accent }]}
+            >
+              <Send size={20} color={colors.primary} />
+            </View>
+            <View style={styles.introText}>
               <Text style={[type.bodyStrong, { color: colors.foreground }]}>
-                Recipients
+                Start a conversation
               </Text>
               <Text style={[type.caption, { color: colors.mutedForeground }]}>
-                Search by name or email
+                Choose up to 25 recipients, add a subject and write your
+                message.
               </Text>
             </View>
-            <View style={[styles.countBadge, { backgroundColor: colors.accent }]}>
-              <Text style={[type.caption, { color: colors.accentForeground, fontFamily: fonts.semibold }]}>
-                {selectedRecipients.length}/25
-              </Text>
-            </View>
-          </View>
+          </Card>
 
-          <TextField
-            label="Search people"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Type at least 2 characters…"
-            icon={<Search size={18} color={colors.mutedForeground} />}
-            returnKeyType="search"
-            autoCapitalize="none"
-          />
-
-          {selectedRecipients.length > 0 ? (
-            <View style={styles.selectedPanel}>
-              <View style={styles.selectedHeader}>
-                <Text style={[type.caption, { color: colors.mutedForeground }]}>
-                  SELECTED PEOPLE
+          <View style={styles.section}>
+            <View style={styles.sectionHeading}>
+              <View style={styles.sectionTitleWrap}>
+                <Text style={[type.bodyStrong, { color: colors.foreground }]}>
+                  Recipients
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear selected recipients"
-                  onPress={() => setSelectedRecipients([])}
-                  hitSlop={8}
-                >
-                  <Text style={[type.caption, { color: colors.primary, fontFamily: fonts.semibold }]}>
-                    Clear all
-                  </Text>
-                </Pressable>
+                <Text style={[type.caption, { color: colors.mutedForeground }]}>
+                  Search by name or email
+                </Text>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.selectedList}
-                keyboardShouldPersistTaps="handled"
+              <View
+                style={[styles.countBadge, { backgroundColor: colors.accent }]}
               >
-                {selectedRecipients.map((person) => (
-                  <View
-                    key={person.id}
-                    style={[
-                      styles.selectedChip,
-                      {
-                        backgroundColor: colors.card,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Avatar name={person.name} uri={person.image} size={30} />
-                    <Text
-                      numberOfLines={1}
-                      style={[type.caption, styles.selectedName, { color: colors.foreground }]}
-                    >
-                      {person.name}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${person.name}`}
-                      onPress={() => removeRecipient(person.id)}
-                      hitSlop={8}
-                      style={styles.removeButton}
-                    >
-                      <X size={14} color={colors.mutedForeground} />
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {recipientError ? (
-            <Text accessibilityRole="alert" style={[type.caption, { color: colors.destructive }]}>
-              {recipientError}
-            </Text>
-          ) : null}
-
-          {!canSearch ? (
-            <View style={[styles.searchPrompt, { borderColor: colors.border, backgroundColor: colors.card }]}>
-              <View style={[styles.promptIcon, { backgroundColor: colors.accent }]}>
-                <Users size={20} color={colors.primary} />
-              </View>
-              <Text style={[type.bodyStrong, { color: colors.foreground, textAlign: "center" }]}>
-                Find your recipients
-              </Text>
-              <Text style={[type.caption, { color: colors.mutedForeground, textAlign: "center" }]}>
-                Enter at least 2 characters to search your school directory. People are loaded as you search.
-              </Text>
-            </View>
-          ) : recipients.isPending ? (
-            <Card>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </Card>
-          ) : recipients.isError ? (
-            <ErrorState
-              title="Unable to load recipients"
-              message="Check your connection and try the search again."
-              actionLabel="Retry"
-              onAction={() => void recipients.refetch()}
-            />
-          ) : recipients.data.length === 0 ? (
-            <EmptyState
-              title="No people found"
-              message="Try another name or email address."
-              icon={<Search size={30} color={colors.mutedForeground} />}
-              hue="sky"
-            />
-          ) : (
-            <Card padding={spacing.sm} style={styles.peopleCard}>
-              <View style={styles.resultsHeading}>
-                <Text style={[type.caption, { color: colors.mutedForeground }]}>
-                  {recipients.data.length} {recipients.data.length === 1 ? "person" : "people"} found
+                <Text
+                  style={[
+                    type.caption,
+                    {
+                      color: colors.accentForeground,
+                      fontFamily: fonts.semibold,
+                    },
+                  ]}
+                >
+                  {selectedRecipients.length}/25
                 </Text>
               </View>
-              {recipients.data.map((person, index) => {
-                const selected = selectedRecipients.some((item) => item.id === person.id);
-                const disabled = !selected && selectedRecipients.length >= 25;
-                return (
-                  <Pressable
-                    key={person.id}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected, disabled }}
-                    accessibilityLabel={`${person.name}, ${person.role}`}
-                    disabled={disabled}
-                    onPress={() => toggleRecipient(person)}
-                    style={({ pressed }) => [
-                      styles.personRow,
-                      {
-                        backgroundColor: selected
-                          ? colors.accent
-                          : pressed
-                            ? colors.muted
-                            : "transparent",
-                        opacity: disabled ? 0.45 : 1,
-                      },
-                      index < recipients.data.length - 1 && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: colors.border,
-                      },
-                    ]}
+            </View>
+
+            <TextField
+              label="Search people"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Type at least 2 characters…"
+              icon={<Search size={18} color={colors.mutedForeground} />}
+              returnKeyType="search"
+              autoCapitalize="none"
+            />
+
+            {selectedRecipients.length > 0 ? (
+              <View style={styles.selectedPanel}>
+                <View style={styles.selectedHeader}>
+                  <Text
+                    style={[type.caption, { color: colors.mutedForeground }]}
                   >
-                    <Avatar name={person.name} uri={person.image} size={44} />
-                    <View style={styles.personDetails}>
-                      <Text
-                        numberOfLines={1}
-                        style={[type.bodyStrong, { color: colors.foreground }]}
-                      >
-                        {person.name}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[type.caption, { color: colors.mutedForeground }]}
-                      >
-                        {person.role} · {person.email}
-                      </Text>
-                    </View>
-                    <View
+                    SELECTED PEOPLE
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear selected recipients"
+                    onPress={() => setSelectedRecipients([])}
+                    hitSlop={8}
+                  >
+                    <Text
                       style={[
-                        styles.checkCircle,
+                        type.caption,
+                        { color: colors.primary, fontFamily: fonts.semibold },
+                      ]}
+                    >
+                      Clear all
+                    </Text>
+                  </Pressable>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.selectedList}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {selectedRecipients.map((person) => (
+                    <View
+                      key={person.id}
+                      style={[
+                        styles.selectedChip,
                         {
-                          backgroundColor: selected ? colors.primary : "transparent",
-                          borderColor: selected ? colors.primary : colors.input,
+                          backgroundColor: colors.card,
+                          borderColor: colors.border,
                         },
                       ]}
                     >
-                      {selected ? <Check size={15} color="#FFFFFF" strokeWidth={3} /> : null}
+                      <Avatar name={person.name} uri={person.image} size={30} />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          type.caption,
+                          styles.selectedName,
+                          { color: colors.foreground },
+                        ]}
+                      >
+                        {person.name}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${person.name}`}
+                        onPress={() => removeRecipient(person.id)}
+                        hitSlop={8}
+                        style={styles.removeButton}
+                      >
+                        <X size={14} color={colors.mutedForeground} />
+                      </Pressable>
                     </View>
-                  </Pressable>
-                );
-              })}
-            </Card>
-          )}
-        </View>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionTitleWrap}>
-              <Text style={[type.bodyStrong, { color: colors.foreground }]}>
-                Your message
+            {recipientError ? (
+              <Text
+                accessibilityRole="alert"
+                style={[type.caption, { color: colors.destructive }]}
+              >
+                {recipientError}
               </Text>
-              <Text style={[type.caption, { color: colors.mutedForeground }]}>
-                Add a clear subject and message body
-              </Text>
-            </View>
-          </View>
-          <Card padding={spacing.lg}>
-            <View style={styles.formFields}>
-              <form.Field name="subject">
-                {(field) => (
-                  <FormField
-                    field={field}
-                    label="Subject"
-                    placeholder="e.g. Important school update"
-                    maxLength={160}
-                    returnKeyType="next"
-                  />
-                )}
-              </form.Field>
-              <form.Field name="body">
-                {(field) => {
-                  const issue = field.state.meta.isTouched
-                    ? (field.state.meta.errors[0] as { message?: string } | undefined)
-                    : undefined;
-                  return (
-                    <MessageEditor
-                      ref={editor}
-                      length={field.state.value.length}
-                      error={issue?.message}
-                      onChangeText={field.handleChange}
-                      onBlur={field.handleBlur}
-                    />
+            ) : null}
+
+            {!canSearch ? (
+              <View
+                style={[
+                  styles.searchPrompt,
+                  { borderColor: colors.border, backgroundColor: colors.card },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.promptIcon,
+                    { backgroundColor: colors.accent },
+                  ]}
+                >
+                  <Users size={20} color={colors.primary} />
+                </View>
+                <Text
+                  style={[
+                    type.bodyStrong,
+                    { color: colors.foreground, textAlign: "center" },
+                  ]}
+                >
+                  Find your recipients
+                </Text>
+                <Text
+                  style={[
+                    type.caption,
+                    { color: colors.mutedForeground, textAlign: "center" },
+                  ]}
+                >
+                  Enter at least 2 characters to search your school directory.
+                  People are loaded as you search.
+                </Text>
+              </View>
+            ) : recipients.isPending ? (
+              <Card>
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
+              </Card>
+            ) : recipients.isError ? (
+              <ErrorState
+                title="Unable to load recipients"
+                message="Check your connection and try the search again."
+                actionLabel="Retry"
+                onAction={() => void recipients.refetch()}
+              />
+            ) : recipients.data.length === 0 ? (
+              <EmptyState
+                title="No people found"
+                message="Try another name or email address."
+                icon={<Search size={30} color={colors.mutedForeground} />}
+                hue="sky"
+              />
+            ) : (
+              <Card padding={spacing.sm} style={styles.peopleCard}>
+                <View style={styles.resultsHeading}>
+                  <Text
+                    style={[type.caption, { color: colors.mutedForeground }]}
+                  >
+                    {recipients.data.length}{" "}
+                    {recipients.data.length === 1 ? "person" : "people"} found
+                  </Text>
+                </View>
+                {recipients.data.map((person, index) => {
+                  const selected = selectedRecipients.some(
+                    (item) => item.id === person.id,
                   );
-                }}
-              </form.Field>
+                  const disabled = !selected && selectedRecipients.length >= 25;
+                  return (
+                    <Pressable
+                      key={person.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected, disabled }}
+                      accessibilityLabel={`${person.name}, ${person.role}`}
+                      disabled={disabled}
+                      onPress={() => toggleRecipient(person)}
+                      style={({ pressed }) => [
+                        styles.personRow,
+                        {
+                          backgroundColor: selected
+                            ? colors.accent
+                            : pressed
+                              ? colors.muted
+                              : "transparent",
+                          opacity: disabled ? 0.45 : 1,
+                        },
+                        index < recipients.data.length - 1 && {
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Avatar name={person.name} uri={person.image} size={44} />
+                      <View style={styles.personDetails}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            type.bodyStrong,
+                            { color: colors.foreground },
+                          ]}
+                        >
+                          {person.name}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            type.caption,
+                            { color: colors.mutedForeground },
+                          ]}
+                        >
+                          {person.role} · {person.email}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          {
+                            backgroundColor: selected
+                              ? colors.primary
+                              : "transparent",
+                            borderColor: selected
+                              ? colors.primary
+                              : colors.input,
+                          },
+                        ]}
+                      >
+                        {selected ? (
+                          <Check size={15} color="#FFFFFF" strokeWidth={3} />
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </Card>
+            )}
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeading}>
+              <View style={styles.sectionTitleWrap}>
+                <Text style={[type.bodyStrong, { color: colors.foreground }]}>
+                  Your message
+                </Text>
+                <Text style={[type.caption, { color: colors.mutedForeground }]}>
+                  Add a clear subject and message body
+                </Text>
+              </View>
             </View>
-          </Card>
+            <Card padding={spacing.lg}>
+              <View style={styles.formFields}>
+                <form.Field name="subject">
+                  {(field) => (
+                    <FormField
+                      field={field}
+                      label="Subject"
+                      placeholder="e.g. Important school update"
+                      maxLength={160}
+                      returnKeyType="next"
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="body">
+                  {(field) => {
+                    const issue = field.state.meta.isTouched
+                      ? (field.state.meta.errors[0] as
+                          { message?: string } | undefined)
+                      : undefined;
+                    return (
+                      <MessageEditor
+                        ref={editor}
+                        length={field.state.value.length}
+                        error={issue?.message}
+                        onChangeText={field.handleChange}
+                        onBlur={field.handleBlur}
+                      />
+                    );
+                  }}
+                </form.Field>
+              </View>
+            </Card>
+          </View>
+
+          {submitError ? (
+            <Text
+              accessibilityRole="alert"
+              style={[type.caption, { color: colors.destructive }]}
+            >
+              {submitError}
+            </Text>
+          ) : null}
+
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <Button
+                label={`Send message${selectedRecipients.length ? ` · ${selectedRecipients.length}` : ""}`}
+                onPress={() => void form.handleSubmit()}
+                loading={isSubmitting || mutation.isPending}
+                disabled={!selectedRecipients.length}
+                icon={<Send size={17} color="#FFFFFF" />}
+              />
+            )}
+          </form.Subscribe>
+          <Button
+            label="Cancel"
+            variant="secondary"
+            onPress={() => router.back()}
+            disabled={mutation.isPending}
+          />
         </View>
-
-        {submitError ? (
-          <Text accessibilityRole="alert" style={[type.caption, { color: colors.destructive }]}>
-            {submitError}
-          </Text>
-        ) : null}
-
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting) => (
-            <Button
-              label={`Send message${selectedRecipients.length ? ` · ${selectedRecipients.length}` : ""}`}
-              onPress={() => void form.handleSubmit()}
-              loading={isSubmitting || mutation.isPending}
-              disabled={!selectedRecipients.length}
-              icon={<Send size={17} color="#FFFFFF" />}
-            />
-          )}
-        </form.Subscribe>
-        <Button
-          label="Cancel"
-          variant="secondary"
-          onPress={() => router.back()}
-          disabled={mutation.isPending}
-        />
-      </View>
-    </Screen>
+      </Screen>
     </KeyboardAvoidingView>
   );
 }
@@ -392,7 +453,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(99,102,241,0.12)",
+    backgroundColor: undefined,
   },
   introText: { flex: 1, gap: 3 },
   section: { gap: spacing.md },

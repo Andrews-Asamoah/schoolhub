@@ -660,7 +660,9 @@ test("notification preferences expose retry after an error", async () => {
 });
 
 test("message composition waits for a recipient search before loading the directory", async () => {
-  mockHooks.recipients.mockReturnValue(queryState({ isPending: true, data: undefined }));
+  mockHooks.recipients.mockReturnValue(
+    queryState({ isPending: true, data: undefined }),
+  );
   const screen = await render(<ComposeMessageScreen />);
   expect(screen.getByText("Find your recipients")).toBeVisible();
   expect(screen.getByText(/loaded as you search/i)).toBeVisible();
@@ -683,7 +685,7 @@ test("message composition shows an empty recipient state after searching", async
   expect(empty.getByText("No people found")).toBeVisible();
 });
 
-test("message composition renders recipients and can refresh them", async () => {
+test("message composition renders the recipients found by a search", async () => {
   mockHooks.recipients.mockReturnValue(
     queryState({
       data: [
@@ -700,8 +702,9 @@ test("message composition renders recipients and can refresh them", async () => 
   const success = await render(<ComposeMessageScreen />);
   await fireEvent.changeText(success.getByTestId("field-Search people"), "ex");
   expect(success.getAllByText("Example Student")[0]).toBeVisible();
-  await fireEvent.press(success.getByTestId("refresh"));
-  expect(mockRefetch).toHaveBeenCalledTimes(1);
+  // A form is not pulled to refresh: that gesture fights the editor's own
+  // scrolling. Failed searches offer a Retry button instead.
+  expect(success.queryByTestId("refresh")).toBeNull();
 });
 
 test("security settings offer password changes without exposing admin device controls", async () => {

@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react-native";
-import {
-  BarChart,
-  DonutChart,
-  ProgressRing,
-  Sparkline,
-} from "@/components/Charts";
-import { FilterChips, ModuleTile } from "@/components/ModulePrimitives";
-import { OtpInput, DatePickerField, SearchBar } from "@/components/Fields";
+import { BarChart, DonutChart, ProgressRing } from "@/components/Charts";
+import { ModuleTile } from "@/components/ModulePrimitives";
+import { OtpInput, SearchBar } from "@/components/Fields";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { ConfirmDialog, ActionSheet } from "@/components/Dialogs";
 import { OfflineBanner } from "@/components/OfflineBanner";
@@ -34,7 +29,8 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("expo-network", () => ({
-  useNetworkState: () => ({ isConnected: false }),
+  addNetworkStateListener: () => ({ remove: jest.fn() }),
+  getNetworkStateAsync: async () => ({ isConnected: false }),
 }));
 jest.mock("react-native-reanimated", () => ({
   __esModule: true,
@@ -60,10 +56,6 @@ test("charts expose labelled values and safely handle empty, zero and invalid in
   expect(screen.getByText("Unknown: 0")).toBeVisible();
   await r.rerender(<DonutChart label="No records" data={[]} />);
   expect(screen.getByRole("header")).toHaveTextContent("No records");
-  await r.rerender(
-    <Sparkline label="Progress" data={[{ label: "Week 1", value: 2 }]} />,
-  );
-  expect(screen.getByText("Week 1: 2")).toBeVisible();
   await r.rerender(<ProgressRing label="Complete" value={200} total={100} />);
   expect(screen.getByRole("progressbar").props.accessibilityValue.now).toBe(
     100,
@@ -71,29 +63,11 @@ test("charts expose labelled values and safely handle empty, zero and invalid in
   await r.rerender(<ProgressRing label="Complete" value={10} total={0} />);
   expect(screen.getByRole("progressbar").props.accessibilityValue.now).toBe(0);
 });
-test("filters announce selection and disabled launchers cannot invoke actions", async () => {
-  const change = jest.fn(),
-    open = jest.fn();
+test("disabled launchers cannot invoke actions", async () => {
+  const open = jest.fn();
   await render(
-    <>
-      <FilterChips
-        label="Day"
-        options={[
-          { value: "mon", label: "Monday" },
-          { value: "tue", label: "Tuesday" },
-        ]}
-        value="mon"
-        onChange={change}
-      />
-      <ModuleTile label="Learning" icon={null} disabled onPress={open} />
-    </>,
+    <ModuleTile label="Learning" icon={null} disabled onPress={open} />,
   );
-  expect(
-    screen.getByRole("button", { name: "Monday" }).props.accessibilityState
-      .selected,
-  ).toBe(true);
-  await fireEvent.press(screen.getByRole("button", { name: "Tuesday" }));
-  expect(change).toHaveBeenCalledWith("tue");
   await fireEvent.press(screen.getByRole("button", { name: "Learning" }));
   expect(open).not.toHaveBeenCalled();
 });
@@ -108,28 +82,6 @@ test("OTP accepts only six digits and search preserves text", async () => {
   await r.rerender(<SearchBar value="" onChange={change} />);
   await fireEvent.changeText(screen.getByLabelText("Search"), "Maths");
   expect(change).toHaveBeenLastCalledWith("Maths");
-});
-test("date picker clamps leap day when changing calendar year", async () => {
-  const change = jest.fn();
-  function Harness() {
-    const [value, setValue] = useState("2024-02-29");
-    return (
-      <DatePickerField
-        label="Date"
-        value={value}
-        minYear={2024}
-        maxYear={2025}
-        onChange={(v) => {
-          setValue(v);
-          change(v);
-        }}
-      />
-    );
-  }
-  await render(<Harness />);
-  await fireEvent.press(screen.getByRole("button", { name: "Date: year" }));
-  await fireEvent.press(screen.getByRole("radio", { name: "2025" }));
-  expect(change).toHaveBeenCalledWith("2025-02-28");
 });
 test("the due-date calendar selects a leap day and can clear it", async () => {
   const change = jest.fn();
@@ -237,7 +189,7 @@ test("offline information and today's schedule remain readable without a chart",
       <TodaySchedule entries={[lesson("Mathematics", "08:00", "08:40")]} />
     </>,
   );
-  expect(screen.getByText(/You’re offline/)).toBeVisible();
+  expect(await screen.findByText(/You’re offline/)).toBeVisible();
   expect(screen.getByText("08:00")).toBeVisible();
   expect(screen.getByText("Mathematics")).toBeVisible();
   expect(screen.getByText("Next")).toBeVisible();

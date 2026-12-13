@@ -14,9 +14,13 @@ jest.mock("expo-secure-store", () => ({
 }));
 // Native editor: tests use a plain TextInput with the same ref contract.
 jest.mock("react-native-enriched-html", () => {
-  const React = require("react");
-  const { TextInput } = require("react-native");
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { Text, TextInput } =
+    jest.requireActual<typeof import("react-native")>("react-native");
   return {
+    // The native viewer is replaced by its text content (tags removed).
+    EnrichedText: ({ children }: { children: string }) =>
+      React.createElement(Text, null, children.replace(/<[^>]+>/g, "")),
     EnrichedTextInput: ({ ref, onChangeText, accessibilityLabel }: any) => {
       const value = React.useRef("");
       React.useImperativeHandle(ref, () => ({

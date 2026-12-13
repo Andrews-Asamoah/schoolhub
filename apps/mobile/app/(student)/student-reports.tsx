@@ -13,7 +13,6 @@ import {
   useMyAssessmentReportQuery,
   useMyPublishedReportsQuery,
 } from "@/features/student/queries";
-import { StudentBackButton } from "@/features/student/BackButton";
 import { spacing, type, useTheme } from "@/theme/theme";
 
 async function download(action: () => Promise<void>, title: string) {
@@ -44,7 +43,6 @@ export default function StudentReportsScreen() {
     <Screen
       title="Reports"
       subtitle="Assessment progress and published results"
-      left={<StudentBackButton />}
       refreshing={assessment.isRefetching || reports.isRefetching}
       onRefresh={retry}
     >
@@ -96,10 +94,29 @@ export default function StudentReportsScreen() {
                     }
                     divider={index < entries.length - 1}
                   />
-                  {score.learningAreas?.map((area) => <View key={area.id} style={{ marginStart: spacing.lg, paddingVertical: spacing.xs }}>
-                    <Text style={[type.caption, { color: colors.mutedForeground }]}>{area.name} · {area.weight}% of subject</Text>
-                    <Text style={[type.bodyStrong, { color: colors.foreground }]}>{area.score.toFixed(1)} / 100</Text>
-                  </View>)}
+                  {score.learningAreas?.map((area) => (
+                    <View
+                      key={area.id}
+                      style={{
+                        marginStart: spacing.lg,
+                        paddingVertical: spacing.xs,
+                      }}
+                    >
+                      <Text
+                        style={[
+                          type.caption,
+                          { color: colors.mutedForeground },
+                        ]}
+                      >
+                        {area.name} · {area.weight}% of subject
+                      </Text>
+                      <Text
+                        style={[type.bodyStrong, { color: colors.foreground }]}
+                      >
+                        {area.score.toFixed(1)} / 100
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               ))}
             </>

@@ -11,7 +11,6 @@ import {
   useSchoolClubsQuery,
   useSchoolHousesQuery,
 } from "@/features/student/queries";
-import { StudentBackButton } from "@/features/student/BackButton";
 import { spacing, type, useTheme } from "@/theme/theme";
 
 export default function StudentCommunityScreen() {
@@ -26,7 +25,6 @@ export default function StudentCommunityScreen() {
     <Screen
       title="Community"
       subtitle="Clubs and houses"
-      left={<StudentBackButton />}
       refreshing={
         joined.isRefetching || clubs.isRefetching || houses.isRefetching
       }

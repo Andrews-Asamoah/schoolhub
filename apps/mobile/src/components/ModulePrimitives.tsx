@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { modulePalette, type Hue } from "@/theme/palette";
 import { ChevronRight } from "lucide-react-native";
-import { elevation, fonts, type, useTheme } from "@/theme/theme";
+import { fonts, type, useTheme } from "@/theme/theme";
 import { Card } from "./Surface";
 
 export function IconChip({
@@ -138,87 +138,6 @@ export function ModuleTile({
         {badge ? <StatusPill label={badge} hue={hue} /> : null}
       </Card>
     </Pressable>
-  );
-}
-export function Chip({
-  label,
-  selected = false,
-  disabled = false,
-  hue = "indigo",
-  onPress,
-}: {
-  label: string;
-  selected?: boolean;
-  disabled?: boolean;
-  hue?: Hue;
-  onPress: () => void;
-}) {
-  const { scheme, colors } = useTheme();
-  const p = modulePalette(hue, scheme);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        minHeight: 44,
-        minWidth: 44,
-        justifyContent: "center",
-        paddingHorizontal: 16,
-        borderRadius: 999,
-        backgroundColor: selected ? p.solid : colors.card,
-        borderWidth: selected ? 0 : 1,
-        borderColor: colors.border,
-        opacity: disabled ? 0.6 : 1,
-        ...(selected ? elevation(scheme, 1, p.solid) : null),
-      }}
-    >
-      <Text
-        style={[
-          type.bodyStrong,
-          {
-            fontFamily: selected ? fonts.bold : fonts.medium,
-            color: selected ? p.onSolid : colors.foreground,
-          },
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-export function FilterChips<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  hue,
-}: {
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  hue?: Hue;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      accessibilityLabel={label}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-    >
-      {options.map((o) => (
-        <Chip
-          key={o.value}
-          label={o.label}
-          selected={value === o.value}
-          hue={hue}
-          onPress={() => onChange(o.value)}
-        />
-      ))}
-    </ScrollView>
   );
 }
 export function SectionHeader({

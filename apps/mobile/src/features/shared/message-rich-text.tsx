@@ -1,47 +1,55 @@
-import RenderHTML, { type MixedStyleDeclaration } from "react-native-render-html";
-import {
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  type TextProps,
-} from "react-native";
+import { EnrichedText } from "react-native-enriched-html";
+import { StyleSheet, Text, type TextProps, type TextStyle } from "react-native";
+import { useTheme } from "@/theme/theme";
 
+/**
+ * Styles shared by the message editor and the message viewer, so a message
+ * looks the same while it is written and when it is read.
+ */
+export function messageHtmlStyle(
+  colors: { foreground: string; mutedForeground: string },
+  accent: string,
+) {
+  return {
+    ul: { bulletColor: colors.foreground, marginLeft: 8 },
+    ol: { markerColor: colors.foreground, marginLeft: 8 },
+    blockquote: { borderColor: accent, color: colors.mutedForeground },
+  };
+}
+
+/** Plain text for messages without HTML; the native rich-text view otherwise. */
 export function RichMessageText({
   body,
   html,
+  style,
   ...props
 }: {
   body: string;
   html?: string | null;
 } & TextProps) {
-  const { width } = useWindowDimensions();
+  const { colors, accent } = useTheme();
   const content = html?.trim();
 
   if (!content) {
-    return <Text {...props}>{body}</Text>;
+    return (
+      <Text style={style} {...props}>
+        {body}
+      </Text>
+    );
   }
 
   return (
-    <RenderHTML
-      contentWidth={width}
-      source={{ html: content }}
-      baseStyle={StyleSheet.flatten(props.style) as MixedStyleDeclaration | undefined}
-      tagsStyles={{
-        body: { margin: 0 },
-        p: { marginTop: 0, marginBottom: 8 },
-        ul: { marginTop: 4, marginBottom: 8, paddingLeft: 20 },
-        ol: { marginTop: 4, marginBottom: 8, paddingLeft: 20 },
-        li: { marginBottom: 3 },
-        blockquote: { marginVertical: 6, paddingLeft: 10 },
-      }}
-    />
+    <EnrichedText
+      selectable
+      style={StyleSheet.flatten(style) as TextStyle | undefined}
+      htmlStyle={messageHtmlStyle(colors, accent)}
+    >
+      {content}
+    </EnrichedText>
   );
 }
 
-/**
- * Produces a plain-text inbox preview only. Rich-text parsing and display are
- * delegated to react-native-render-html.
- */
+/** Plain-text inbox preview; the rich text itself is displayed natively. */
 export function richMessagePreview(value: string) {
   return value
     .replace(/<br\s*\/?\s*>/gi, " ")

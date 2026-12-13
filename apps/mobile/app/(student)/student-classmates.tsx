@@ -7,7 +7,6 @@ import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
-import { StudentBackButton } from "@/features/student/BackButton";
 import { useMyClassmatesQuery } from "@/features/student/queries";
 import { spacing, useTheme } from "@/theme/theme";
 
@@ -25,7 +24,6 @@ export default function StudentClassmatesScreen() {
     <Screen
       title="Classmates"
       subtitle={query.data?.class?.name ?? "Your current class"}
-      left={<StudentBackButton />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
     >

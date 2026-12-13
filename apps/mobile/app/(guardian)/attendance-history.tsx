@@ -10,7 +10,6 @@ import { AttendanceBreakdown } from "@/features/shared/AttendanceBreakdown";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
-import { GuardianBackButton } from "@/features/guardian/BackButton";
 import { useGuardian } from "@/features/guardian/context";
 import { WardSwitcher } from "@/features/guardian/WardSwitcher";
 import { useWardAttendanceQuery } from "@/features/guardian/queries";
@@ -24,7 +23,6 @@ export default function GuardianAttendanceScreen() {
     <Screen
       title="Attendance"
       subtitle={activeWard?.profile.firstName ?? "Term summary"}
-      left={<GuardianBackButton />}
       right={<WardSwitcher />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
