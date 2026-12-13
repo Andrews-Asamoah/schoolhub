@@ -36,7 +36,7 @@ export const hueGradientEnd: Record<Hue, string> = {
 };
 /**
  * Neutral surfaces. Light mode is a crisp cool-white canvas with pure-white
- * cards; dark mode is a deep ink-navy with raised, slightly violet cards.
+ * cards; dark mode is a rich, bright deep indigo (not near-black) with raised violet cards.
  * Mobile-only overrides of the generated web tokens.
  */
 export const neutrals = {
@@ -58,21 +58,21 @@ export const neutrals = {
     ring: "#7C6CF5",
   },
   dark: {
-    background: "#080A18",
-    card: "#12152B",
-    elevated: "#1B1F3C",
-    foreground: "#EEEEFF",
-    mutedForeground: "#BBB9DE",
-    border: "#2B2A52",
-    input: "#3A3966",
-    primary: "#8B8BFF",
-    primaryForeground: "#0A0A24",
-    accent: "#25235A",
-    accentForeground: "#DAD9FF",
-    secondary: "#1E1E40",
-    secondaryForeground: "#DCDBF5",
-    muted: "#1A1A38",
-    ring: "#7C7CF0",
+    background: "#0E1131",
+    card: "#181C45",
+    elevated: "#242A5C",
+    foreground: "#F5F5FF",
+    mutedForeground: "#C9CBF0",
+    border: "#363C80",
+    input: "#4A50A0",
+    primary: "#A0A1FF",
+    primaryForeground: "#0A0B2E",
+    accent: "#2F3486",
+    accentForeground: "#E6E7FF",
+    secondary: "#252A62",
+    secondaryForeground: "#E3E4FB",
+    muted: "#1F2457",
+    ring: "#8F90FF",
   },
 } as const;
 /**

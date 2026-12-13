@@ -13,9 +13,12 @@ import { Text } from "./Typography";
 export function UserButton({
   role,
   onPress,
+  active,
 }: {
   role: MobileRole;
   onPress: () => void;
+  /** The profile page is the current page. */
+  active?: boolean;
 }) {
   const { colors } = useTheme();
   const { data } = useMyProfileQuery();
@@ -25,12 +28,17 @@ export function UserButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open profile for ${name}`}
+      accessibilityState={active ? { selected: true } : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: pressed ? colors.muted : colors.background,
-          borderColor: colors.border,
+          backgroundColor: pressed
+            ? colors.muted
+            : active
+              ? colors.accent
+              : colors.background,
+          borderColor: active ? colors.primary : colors.border,
         },
       ]}
     >

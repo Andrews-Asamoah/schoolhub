@@ -17,6 +17,8 @@ type Props = {
   divider?: boolean;
   status?: string;
   hue?: Hue;
+  /** The page the user is on: tinted, bold and announced as selected. */
+  selected?: boolean;
 };
 
 export function ListRow({
@@ -29,6 +31,7 @@ export function ListRow({
   divider,
   status,
   hue,
+  selected,
 }: Props) {
   const { colors, scheme } = useTheme();
   // Bare icons sit in a tinted squircle; avatars and custom nodes pass through.
@@ -53,9 +56,11 @@ export function ListRow({
         accessibilityRole={onPress ? "button" : undefined}
         accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
         onPress={onPress}
+        accessibilityState={selected ? { selected: true } : undefined}
         disabled={!onPress}
         style={({ pressed }) => [
           styles.row,
+          selected && { backgroundColor: colors.accent },
           pressed && { backgroundColor: colors.muted, opacity: 0.85 },
         ]}
       >
@@ -64,7 +69,10 @@ export function ListRow({
           <Text
             style={[
               type.bodyStrong,
-              { color: colors.foreground, fontFamily: fonts.semibold },
+              {
+                color: selected ? colors.accentForeground : colors.foreground,
+                fontFamily: selected ? fonts.bold : fonts.semibold,
+              },
             ]}
           >
             {title}

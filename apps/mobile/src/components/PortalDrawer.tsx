@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { router, type Href } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import {
   Bell,
   BookOpen,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isActiveRoute } from "@/lib/active-route";
 import { type MobileRole } from "@/lib/permissions";
 import { portalToolHref } from "@/lib/portal-tools";
 import { spacing, type, useTheme } from "@/theme/theme";
@@ -111,6 +112,7 @@ export function PortalDrawerProvider({
   const [openRole, setOpenRole] = useState<MobileRole | null>(null);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const show = () => setOpenRole(role);
   const hide = () => setOpenRole(null);
   const menu = role
@@ -197,6 +199,7 @@ export function PortalDrawerProvider({
                     <ListRow
                       key={label}
                       title={label}
+                      selected={isActiveRoute(pathname, href)}
                       leading={<Icon size={18} color={colors.primary} />}
                       chevron
                       onPress={() => {
@@ -222,6 +225,10 @@ export function PortalDrawerProvider({
             >
               <UserButton
                 role={role}
+                active={isActiveRoute(
+                  pathname,
+                  portalToolHref(role, "/profile"),
+                )}
                 onPress={() => {
                   hide();
                   router.push(portalToolHref(role, "/profile"));
