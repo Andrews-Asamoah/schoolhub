@@ -17,7 +17,7 @@ import {
   Phone,
   UserRound,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { removeMyAvatar, uploadMyAvatar } from "@/api/shared";
 import { Avatar } from "@/components/Avatar";
@@ -47,6 +47,10 @@ import {
   type,
 } from "@/theme/theme";
 
+/** Resolves once a just-closed modal has finished its exit animation. */
+const modalSettled = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 450));
+
 export default function ProfileScreen() {
   const query = useMyProfileQuery();
   const session = useSession();
@@ -56,12 +60,17 @@ export default function ProfileScreen() {
   const remove = useScopedMutation(removeMyAvatar);
 
   const [busy, setBusy] = useState(false);
+  const picking = useRef(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [photoMenu, setPhotoMenu] = useState(false);
 
   async function changeAvatar(source: "camera" | "library") {
-    setBusy(true);
+    if (picking.current) return;
+    picking.current = true;
     try {
+      // The photo sheet is a modal that is still animating away. Starting the
+      // system picker on top of it freezes the screen, so let it finish first.
+      await modalSettled();
       if (source === "camera") {
         const access = await ImagePicker.requestCameraPermissionsAsync();
         if (!access.granted) {
@@ -89,11 +98,17 @@ export default function ProfileScreen() {
       if (selection.canceled) return;
       const asset = selection.assets[0];
       if (!asset) throw new Error("The selected photo could not be read.");
-      const side = Math.min(asset.width, asset.height);
+      setBusy(true);
+      // Shrink first so a 50-megapixel original is never cropped at full size.
+      const scale = Math.min(1, 1024 / Math.max(asset.width, asset.height));
+      const width = Math.round(asset.width * scale);
+      const height = Math.round(asset.height * scale);
+      const side = Math.min(width, height);
       const rendered = await ImageManipulator.manipulate(asset.uri)
+        .resize({ width })
         .crop({
-          originX: Math.floor((asset.width - side) / 2),
-          originY: Math.floor((asset.height - side) / 2),
+          originX: Math.floor((width - side) / 2),
+          originY: Math.floor((height - side) / 2),
           width: side,
           height: side,
         })
@@ -141,6 +156,7 @@ export default function ProfileScreen() {
         });
       }
     } finally {
+      picking.current = false;
       setBusy(false);
     }
   }
