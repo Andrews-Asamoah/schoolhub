@@ -30,6 +30,7 @@ import { IconChip } from "@/components/ModulePrimitives";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
 import { Screen } from "@/components/Screen";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { useScopedMutation } from "@/features/shared/mutations";
