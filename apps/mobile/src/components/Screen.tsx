@@ -56,8 +56,6 @@ export function Screen({
             styles.header,
             {
               paddingTop: insets.top + spacing.sm,
-              backgroundColor: colors.card,
-              borderBottomColor: colors.border,
             },
           ]}
         >
@@ -134,7 +132,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   back: { alignSelf: "flex-start", maxWidth: "100%" },
   headingRow: {

@@ -14,7 +14,6 @@ import {
   Menu,
   MessageCircle,
   ReceiptText,
-  UserRound,
   UsersRound,
   type LucideIcon,
 } from "lucide-react-native";
@@ -27,6 +26,7 @@ import { ListRow } from "./ListRow";
 import { ModalOverlay } from "./ModalOverlay";
 import { Text } from "./Typography";
 import { PlatformLogo } from "./PlatformLogo";
+import { UserButton } from "./UserButton";
 
 type LinkItem = { label: string; href: Href; icon: LucideIcon };
 const teacher: LinkItem[] = [
@@ -151,11 +151,6 @@ export function PortalDrawerProvider({
                 ]
               : []),
             {
-              label: "Profile and settings",
-              href: portalToolHref(role, "/profile"),
-              icon: UserRound,
-            },
-            {
               label: "Academic context",
               href: portalToolHref(role, "/academic-context"),
               icon: CalendarDays,
@@ -175,38 +170,61 @@ export function PortalDrawerProvider({
       {children}
       {role && openRole === role ? (
         <ModalOverlay visible onDismiss={hide} placement="left">
-          <ScrollView
-            style={[styles.drawer, { backgroundColor: colors.card }]}
-            contentContainerStyle={{
-              paddingTop: insets.top + spacing.lg,
-              paddingBottom: insets.bottom + spacing.lg,
-              paddingHorizontal: spacing.lg,
-            }}
+          <View
+            style={[
+              styles.drawer,
+              { backgroundColor: colors.card, paddingTop: insets.top },
+            ]}
           >
-            <PlatformLogo />
-            {menu.map((section) => (
-              <View key={section.title} style={styles.section}>
-                <Text
-                  accessibilityRole="header"
-                  style={[type.headline, { color: colors.foreground }]}
-                >
-                  {section.title}
-                </Text>
-                {section.links.map(({ label, href, icon: Icon }) => (
-                  <ListRow
-                    key={label}
-                    title={label}
-                    leading={<Icon size={18} color={colors.primary} />}
-                    chevron
-                    onPress={() => {
-                      hide();
-                      router.push(href);
-                    }}
-                  />
-                ))}
-              </View>
-            ))}
-          </ScrollView>
+            <ScrollView
+              contentContainerStyle={{
+                paddingTop: spacing.lg,
+                paddingBottom: spacing.lg,
+                paddingHorizontal: spacing.lg,
+              }}
+            >
+              <PlatformLogo />
+              {menu.map((section) => (
+                <View key={section.title} style={styles.section}>
+                  <Text
+                    accessibilityRole="header"
+                    style={[type.headline, { color: colors.foreground }]}
+                  >
+                    {section.title}
+                  </Text>
+                  {section.links.map(({ label, href, icon: Icon }) => (
+                    <ListRow
+                      key={label}
+                      title={label}
+                      leading={<Icon size={18} color={colors.primary} />}
+                      chevron
+                      onPress={() => {
+                        hide();
+                        router.push(href);
+                      }}
+                    />
+                  ))}
+                </View>
+              ))}
+            </ScrollView>
+            <View
+              style={[
+                styles.footer,
+                {
+                  borderTopColor: colors.border,
+                  paddingBottom: insets.bottom + spacing.md,
+                },
+              ]}
+            >
+              <UserButton
+                role={role}
+                onPress={() => {
+                  hide();
+                  router.push(portalToolHref(role, "/profile"));
+                }}
+              />
+            </View>
+          </View>
         </ModalOverlay>
       ) : null}
     </DrawerContext.Provider>
@@ -229,7 +247,12 @@ export function PortalDrawerButton({ onPress }: { onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  drawer: { width: "85%", maxWidth: 352 },
+  drawer: { width: "85%", maxWidth: 352, height: "100%" },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   section: { marginTop: spacing.xxl, gap: spacing.xs },
   trigger: {
     minWidth: 44,

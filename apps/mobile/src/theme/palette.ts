@@ -80,8 +80,8 @@ export const neutrals = {
  * contrast audit tests exactly what the Backdrop renders.
  */
 export const backdropAlpha = {
-  light: { primary: 0.07, secondary: 0.04 },
-  dark: { primary: 0.12, secondary: 0.08 },
+  light: { primary: 0.16, secondary: 0.1, tertiary: 0.08 },
+  dark: { primary: 0.26, secondary: 0.17, tertiary: 0.14 },
 } as const;
 function rgb(hex: string) {
   const h = hex.slice(1);
@@ -161,8 +161,8 @@ export function readableWash(
   return 0;
 }
 /**
- * Both backdrop glows for a pair of brand colours. The secondary glow is
- * measured on top of the primary one, the worst case where they overlap.
+ * The three backdrop glows for a pair of brand colours. Each is measured on
+ * top of the ones before it, the worst case where they all overlap.
  */
 export function backdropWashes(
   primary: string,
@@ -174,11 +174,15 @@ export function backdropWashes(
   const a = readableWash(primary, n.background, scheme, max.primary);
   const under = blend(n.background, primary, a);
   const b = readableWash(secondary, under, scheme, max.secondary);
+  const underSecondary = blend(under, secondary, b);
+  const mid = blend(primary, secondary, 0.5);
+  const c = readableWash(mid, underSecondary, scheme, max.tertiary);
   return {
     primary: { color: primary, alpha: a },
     secondary: { color: secondary, alpha: b },
+    tertiary: { color: mid, alpha: c },
     /** The darkest-case colour text can land on. */
-    composite: blend(under, secondary, b),
+    composite: blend(underSecondary, mid, c),
   };
 }
 export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {

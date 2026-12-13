@@ -59,6 +59,9 @@ test("backdrop washes are dimmed until text stays readable, for any tenant colou
       expect(w.primary.alpha).toBeLessThanOrEqual(
         backdropAlpha[scheme].primary,
       );
+      expect(w.tertiary.alpha).toBeLessThanOrEqual(
+        backdropAlpha[scheme].tertiary,
+      );
       expect(
         contrast(neutrals[scheme].foreground, w.composite),
       ).toBeGreaterThanOrEqual(4.5);

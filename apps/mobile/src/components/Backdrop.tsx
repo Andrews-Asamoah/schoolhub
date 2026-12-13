@@ -1,63 +1,74 @@
-import { useId, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { memo, useId, useMemo } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { backdropWashes } from "@/theme/palette";
 import { useTheme } from "@/theme/theme";
 
 /**
- * Atmospheric background that surfaces sit on: two soft radial glows (the
- * school's primary top-right, its secondary mid-left) over the canvas colour.
+ * Soft "aurora" canvas that every screen sits on: three overlapping glows (the
+ * school's primary top-right, its secondary mid-left and a blend of the two
+ * bottom-right) drawn once, statically, in a single SVG sized to the screen.
  * Strength is capped per colour by `backdropWashes`, so any tenant colour
  * keeps text readable (the contrast audit exercises the same function).
  */
-export function Backdrop() {
+export const Backdrop = memo(function Backdrop() {
   const { colors, accent, accentSecondary, scheme } = useTheme();
+  const { width: w, height: h } = useWindowDimensions();
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const primary = accent ?? colors.primary;
   const secondary = accentSecondary ?? primary;
   const mode = scheme === "dark" ? "dark" : "light";
-  const alpha = useMemo(() => {
-    const w = backdropWashes(primary, secondary, mode);
-    return { primary: w.primary.alpha, secondary: w.secondary.alpha };
-  }, [primary, secondary, mode]);
+  const washes = useMemo(
+    () => backdropWashes(primary, secondary, mode),
+    [primary, secondary, mode],
+  );
+  const glows = [
+    {
+      key: "a",
+      cx: w * 0.92,
+      cy: -h * 0.02,
+      r: Math.max(w, h * 0.5) * 0.95,
+      ...washes.primary,
+    },
+    { key: "b", cx: -w * 0.08, cy: h * 0.36, r: w * 0.95, ...washes.secondary },
+    { key: "c", cx: w * 1.05, cy: h * 0.9, r: w * 1.0, ...washes.tertiary },
+  ];
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height={560} style={styles.top}>
+      <Svg width={w} height={h}>
         <Defs>
-          <RadialGradient
-            id={`${id}a`}
-            cx="88%"
-            cy="0%"
-            r="80%"
-            fx="88%"
-            fy="0%"
-          >
-            <Stop offset="0" stopColor={primary} stopOpacity={alpha.primary} />
-            <Stop offset="1" stopColor={primary} stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient
-            id={`${id}b`}
-            cx="-5%"
-            cy="32%"
-            r="70%"
-            fx="-5%"
-            fy="32%"
-          >
-            <Stop
-              offset="0"
-              stopColor={secondary}
-              stopOpacity={alpha.secondary}
-            />
-            <Stop offset="1" stopColor={secondary} stopOpacity={0} />
-          </RadialGradient>
+          {glows.map((g) => (
+            <RadialGradient
+              key={g.key}
+              id={`${id}${g.key}`}
+              gradientUnits="userSpaceOnUse"
+              cx={g.cx}
+              cy={g.cy}
+              fx={g.cx}
+              fy={g.cy}
+              r={g.r}
+            >
+              <Stop offset="0" stopColor={g.color} stopOpacity={g.alpha} />
+              <Stop
+                offset="0.55"
+                stopColor={g.color}
+                stopOpacity={g.alpha * 0.35}
+              />
+              <Stop offset="1" stopColor={g.color} stopOpacity={0} />
+            </RadialGradient>
+          ))}
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id}a)`} />
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id}b)`} />
+        {glows.map((g) => (
+          <Rect
+            key={g.key}
+            x="0"
+            y="0"
+            width={w}
+            height={h}
+            fill={`url(#${id}${g.key})`}
+          />
+        ))}
       </Svg>
     </View>
   );
-}
-
-const styles = StyleSheet.create({
-  top: { position: "absolute", top: 0, left: 0, right: 0 },
 });

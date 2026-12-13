@@ -107,7 +107,8 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("@/theme/theme", () => ({
   fonts: { bold: "InterBold", semibold: "InterSemibold" },
-  spacing: { sm: 8, md: 12, lg: 16, xl: 24 },
+  spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+  radius: { md: 12, lg: 16, xl: 24, pill: 999 },
   type: {
     body: {},
     bodyStrong: {},
@@ -116,7 +117,11 @@ jest.mock("@/theme/theme", () => ({
     title: {},
   },
   useTheme: () => ({
+    heroGradient: ["#4338ca", "#6d28d9"],
     colors: {
+      card: "#ffffff",
+      muted: "#eeeeee",
+      border: "#dddddd",
       destructive: "#b00020",
       foreground: "#101010",
       mutedForeground: "#555555",
@@ -283,6 +288,22 @@ jest.mock("@/components/ModulePrimitives", () => {
       React.createElement(Text, null, title),
     StatusPill: ({ label }: { label: string }) =>
       React.createElement(Text, null, label),
+    IconChip: ({ children }: { children?: import("react").ReactNode }) =>
+      React.createElement(React.Fragment, null, children),
+  };
+});
+jest.mock("@/components/Charts", () => ({ ProgressRing: () => null }));
+jest.mock("@/components/Dialogs", () => ({
+  ...jest.requireActual("@/components/Dialogs"),
+  ConfirmDialog: () => null,
+}));
+jest.mock("expo-linear-gradient", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { View } =
+    jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    LinearGradient: ({ children }: { children?: import("react").ReactNode }) =>
+      React.createElement(View, null, children),
   };
 });
 jest.mock("@/components/Skeleton", () => {
