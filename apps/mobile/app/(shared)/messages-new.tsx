@@ -1,8 +1,14 @@
 import { router } from "expo-router";
 import {
+  Bold,
   Check,
+  Italic,
+  List,
+  ListOrdered,
   Search,
   Send,
+  Strikethrough,
+  Underline,
   Users,
   X,
 } from "lucide-react-native";
@@ -10,6 +16,7 @@ import { useState } from "react";
 import {
   Pressable,
   ScrollView,
+  TextInput,
   StyleSheet,
   View,
 } from "react-native";
@@ -25,6 +32,7 @@ import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { TextField } from "@/components/TextField";
 import { useMessageFieldsForm } from "@/features/shared/message-forms";
+import { markdownMessageToHtml } from "@/features/shared/message-rich-text";
 import { useScopedMutation } from "@/features/shared/mutations";
 import { useMessageRecipientsQuery } from "@/features/shared/queries";
 import { fonts, radius, spacing, type, useTheme } from "@/theme/theme";
@@ -43,6 +51,7 @@ export default function ComposeMessageScreen() {
   const [selectedRecipients, setSelectedRecipients] = useState<Recipient[]>([]);
   const [recipientError, setRecipientError] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [bodySelection, setBodySelection] = useState({ start: 0, end: 0 });
   const normalizedSearch = search.trim();
   const canSearch = normalizedSearch.length >= 2;
   const recipients = useMessageRecipientsQuery(normalizedSearch, canSearch);
@@ -59,6 +68,7 @@ export default function ComposeMessageScreen() {
       await mutation.mutateAsync({
         request: {
           ...fields,
+          bodyHtml: markdownMessageToHtml(fields.body),
           recipientIds: selectedRecipients.map((person) => person.id),
         },
       });
@@ -324,15 +334,54 @@ export default function ComposeMessageScreen() {
               </form.Field>
               <form.Field name="body">
                 {(field) => (
-                  <FormField
-                    field={field}
-                    label="Message"
-                    placeholder="Write your message here…"
-                    multiline
-                    numberOfLines={7}
-                    textAlignVertical="top"
-                    maxLength={10_000}
-                  />
+                  <View style={[styles.richComposer, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                    <View style={styles.editorHeading}>
+                      <Text style={[type.caption, { color: colors.foreground, fontFamily: fonts.semibold }]}>Message</Text>
+                      <Text style={[type.caption, { color: colors.mutedForeground }]}>{field.state.value.length.toLocaleString()} / 10,000</Text>
+                    </View>
+                    <View style={[styles.formatToolbar, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                      {([
+                        { label: "Bold", icon: <Bold size={18} color={colors.foreground} />, before: "**", after: "**" },
+                        { label: "Italic", icon: <Italic size={18} color={colors.foreground} />, before: "*", after: "*" },
+                        { label: "Underline", icon: <Underline size={18} color={colors.foreground} />, before: "++", after: "++" },
+                        { label: "Strikethrough", icon: <Strikethrough size={18} color={colors.foreground} />, before: "~~", after: "~~" },
+                        { label: "Bulleted list", icon: <List size={18} color={colors.foreground} />, before: "\n- ", after: "" },
+                        { label: "Numbered list", icon: <ListOrdered size={18} color={colors.foreground} />, before: "\n1. ", after: "" },
+                      ]).map((action) => (
+                        <Pressable key={action.label} accessibilityRole="button" accessibilityLabel={action.label}
+                          onPress={() => {
+                            const value = field.state.value;
+                            const start = Math.min(bodySelection.start, bodySelection.end);
+                            const end = Math.max(bodySelection.start, bodySelection.end);
+                            const selected = value.slice(start, end);
+                            const insertion = selected ? action.before + selected + action.after : action.before + action.after;
+                            const next = value.slice(0, start) + insertion + value.slice(end);
+                            field.handleChange(next.slice(0, 10_000));
+                            const cursor = selected ? start + insertion.length : start + action.before.length;
+                            setBodySelection({ start: cursor, end: cursor });
+                          }}
+                          style={({ pressed }) => [styles.formatButton, { backgroundColor: pressed ? colors.accent : "transparent" }]}>
+                          {action.icon}
+                        </Pressable>
+                      ))}
+                    </View>
+                    <TextInput
+                      accessibilityLabel="Message"
+                      value={field.state.value}
+                      onChangeText={field.handleChange}
+                      onSelectionChange={(event) => setBodySelection(event.nativeEvent.selection)}
+                      selection={bodySelection}
+                      placeholder="Write your message here…"
+                      placeholderTextColor={colors.mutedForeground}
+                      multiline
+                      textAlignVertical="top"
+                      maxLength={10_000}
+                      style={[styles.messageInput, { color: colors.foreground }]}
+                    />
+                    <Text style={[type.caption, { color: colors.mutedForeground, paddingHorizontal: spacing.md, paddingBottom: spacing.sm }]}>
+                      Select text and use the toolbar to format it. You can also create bullet and numbered lists.
+                    </Text>
+                  </View>
                 )}
               </form.Field>
             </View>
@@ -463,4 +512,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   formFields: { gap: spacing.md },
+  richComposer: { borderWidth: 1.5, borderRadius: radius.lg, overflow: "hidden" },
+  editorHeading: { minHeight: 44, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  formatToolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  formatButton: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  messageInput: { minHeight: 220, maxHeight: 360, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.md, fontSize: 16, lineHeight: 24 },
 });
