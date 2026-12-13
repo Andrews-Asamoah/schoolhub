@@ -339,11 +339,11 @@ export default function ComposeMessageScreen() {
                       <Text style={[type.caption, { color: colors.foreground, fontFamily: fonts.semibold }]}>Message</Text>
                       <Text style={[type.caption, { color: colors.mutedForeground }]}>{field.state.value.length.toLocaleString()} / 10,000</Text>
                     </View>
-                    <View style={[styles.formatToolbar, { borderColor: colors.border, backgroundColor: colors.surface ?? colors.card }]}>
+                    <View style={[styles.formatToolbar, { borderColor: colors.border, backgroundColor: colors.card }]}>
                       {([
                         { label: "Bold", icon: <Bold size={18} color={colors.foreground} />, before: "**", after: "**" },
                         { label: "Italic", icon: <Italic size={18} color={colors.foreground} />, before: "*", after: "*" },
-                        { label: "Underline", icon: <Underline size={18} color={colors.foreground} />, before: "<u>", after: "</u>" },
+                        { label: "Underline", icon: <Underline size={18} color={colors.foreground} />, before: "++", after: "++" },
                         { label: "Strikethrough", icon: <Strikethrough size={18} color={colors.foreground} />, before: "~~", after: "~~" },
                         { label: "Bulleted list", icon: <List size={18} color={colors.foreground} />, before: "\\n- ", after: "" },
                         { label: "Numbered list", icon: <ListOrdered size={18} color={colors.foreground} />, before: "\\n1. ", after: "" },
