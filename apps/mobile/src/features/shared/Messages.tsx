@@ -451,7 +451,7 @@ function MessageRow({
               },
             ]}
           >
-            {message.body}
+            {richMessagePreview(message.bodyHtml ?? message.body)}
           </Text>
           {unread ? (
             <View style={[styles.unreadDot, { backgroundColor: palette.ink }]} />
