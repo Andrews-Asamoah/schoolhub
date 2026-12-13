@@ -128,8 +128,6 @@ jest.mock("@/theme/theme", () => ({
       primary: "#4338ca",
       success: "#087443",
     },
-    schemePreference: "system",
-    setSchemePreference: jest.fn(),
   }),
 }));
 jest.mock("@/components/Screen", () => {
@@ -518,7 +516,7 @@ const queryScreens: QueryScreenCase[] = [
     Screen: ProfileScreen,
     hook: mockHooks.profile,
     successData: { profile },
-    successText: "Appearance",
+    successText: "Example Teacher",
     emptyData: undefined,
     emptyText: "Profile unavailable",
     loadingText: "Loading hero",
