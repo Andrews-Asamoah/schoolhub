@@ -18,6 +18,7 @@ import { formatDateTime } from "@/features/shared/format";
 import { useMessagesQuery } from "@/features/shared/queries";
 import type { SchoolMessage } from "@/api/shared";
 import { modulePalette } from "@/theme/palette";
+import { RichMessageText, richMessagePreview } from "@/features/shared/message-rich-text";
 import { fonts, radius, spacing, type, useTheme } from "@/theme/theme";
 
 type Folder = "inbox" | "sent";
@@ -251,9 +252,7 @@ export default function MessagesScreen() {
                     },
                   ]}
                 >
-                  <Text style={[type.body, { color: colors.foreground }]}>
-                    {selected.body}
-                  </Text>
+                  <RichMessageText body={selected.body} html={selected.bodyHtml} style={[type.body, { color: colors.foreground }]} />
                   <Text
                     style={[
                       type.caption,
