@@ -1,7 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -12,7 +10,6 @@ import { AccessibilityInfo, useColorScheme } from "react-native";
 import { brandPalette, neutrals } from "./palette";
 import { darkTokens, lightTokens, type ColorTokens } from "./tokens.generated";
 
-export type SchemePreference = "system" | "light" | "dark";
 export type Scheme = "light" | "dark";
 
 export const spacing = {
@@ -95,28 +92,18 @@ type ThemeValue = {
   accentSecondary: string;
   heroGradient: readonly [string, string];
   tenant: TenantBranding | null;
-  schemePreference: SchemePreference;
   reduceMotion: boolean;
-  setSchemePreference: (value: SchemePreference) => void;
   setTenant: (value: TenantBranding | null) => void;
 };
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
-const SCHEME_KEY = "schoolhub:scheme-preference";
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  const [schemePreference, setSchemePref] =
-    useState<SchemePreference>("system");
   const [tenant, setTenant] = useState<TenantBranding | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
-    void AsyncStorage.getItem(SCHEME_KEY).then((scheme) => {
-      if (scheme === "light" || scheme === "dark" || scheme === "system")
-        setSchemePref(scheme);
-    });
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     const motionSub = AccessibilityInfo.addEventListener(
       "reduceMotionChanged",
@@ -125,17 +112,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => motionSub.remove();
   }, []);
 
-  const setSchemePreference = useCallback((value: SchemePreference) => {
-    setSchemePref(value);
-    void AsyncStorage.setItem(SCHEME_KEY, value);
-  }, []);
-
-  const scheme: Scheme =
-    schemePreference === "system"
-      ? system === "dark"
-        ? "dark"
-        : "light"
-      : schemePreference;
+  const scheme: Scheme = system === "dark" ? "dark" : "light";
 
   const value = useMemo<ThemeValue>(() => {
     const base = scheme === "dark" ? darkTokens : lightTokens;
@@ -162,12 +139,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       accentSecondary,
       heroGradient: brand.gradient,
       tenant,
-      schemePreference,
       reduceMotion,
-      setSchemePreference,
       setTenant,
     };
-  }, [scheme, tenant, schemePreference, reduceMotion, setSchemePreference]);
+  }, [scheme, tenant, reduceMotion]);
 
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

@@ -8,7 +8,6 @@ import { Dialog } from "@/components/Dialogs";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
-import { HeaderBackButton } from "@/components/HeaderButtons";
 import { Screen } from "@/components/Screen";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SkeletonRow } from "@/components/Skeleton";
@@ -84,7 +83,6 @@ export default function MessagesScreen() {
   return (
     <Screen
       title="Messages"
-      left={<HeaderBackButton />}
       right={
         <Button
           label="Compose"

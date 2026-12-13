@@ -43,7 +43,6 @@ import {
   fonts,
   radius,
   useTheme,
-  type SchemePreference,
   spacing,
   type,
 } from "@/theme/theme";
@@ -490,24 +489,6 @@ export default function ProfileScreen() {
                 hue="emerald"
                 chevron
                 onPress={() => openPortalTool("/security")}
-              />
-            </Card>
-          </View>
-
-          <View style={{ gap: spacing.sm }}>
-            <Text style={[type.headline, { color: colors.foreground }]}>
-              Appearance
-            </Text>
-            <Card>
-              <SegmentedControl<SchemePreference>
-                accessibilityLabel="Colour theme"
-                value={theme.schemePreference}
-                onChange={theme.setSchemePreference}
-                options={[
-                  { value: "system", label: "System" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
               />
             </Card>
           </View>
