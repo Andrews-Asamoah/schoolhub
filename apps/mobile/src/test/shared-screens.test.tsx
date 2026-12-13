@@ -621,6 +621,8 @@ test("opening an inbox message marks it read and displays its thread", async () 
 
   expect(mockMutation.mutate).toHaveBeenCalledWith("message-1");
   expect(inbox.getByRole("header", { name: "Welcome" })).toBeVisible();
+  expect(inbox.getByText("Welcome to the new term.")).toBeVisible();
+  expect(inbox.getByText("School Office")).toBeVisible();
   await fireEvent.press(inbox.getByTestId("modal-backdrop"));
   expect(inbox.queryByRole("header", { name: "Welcome" })).toBeNull();
 });
