@@ -47,7 +47,7 @@ export default function ComposeMessageScreen() {
   const canSearch = normalizedSearch.length >= 2;
   const recipients = useMessageRecipientsQuery(normalizedSearch, canSearch);
   const mutation = useScopedMutation(sendMessage);
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const form = useMessageFieldsForm(async (fields) => {
     if (!selectedRecipients.length) {
       setRecipientError("Choose at least one recipient.");
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+    borderRadius: 999,
   },
   selectedPanel: { gap: spacing.sm },
   selectedHeader: {
