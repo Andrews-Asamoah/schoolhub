@@ -126,6 +126,9 @@ jest.mock("@/theme/theme", () => ({
       foreground: "#101010",
       mutedForeground: "#555555",
       primary: "#4338ca",
+      accent: "#eeeeff",
+      accentForeground: "#222266",
+      input: "#cccccc",
       success: "#087443",
     },
   }),
@@ -350,11 +353,19 @@ jest.mock("@/components/Avatar", () => {
 });
 jest.mock("@/components/TextField", () => {
   const React = jest.requireActual<typeof import("react")>("react");
-  const { Text } =
+  const { Text, TextInput, View } =
     jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    TextField: ({ label }: { label: string }) =>
-      React.createElement(Text, null, label),
+    TextField: ({
+      label,
+      ...props
+    }: { label: string } & import("react-native").TextInputProps) =>
+      React.createElement(
+        View,
+        null,
+        React.createElement(Text, null, label),
+        React.createElement(TextInput, { ...props, testID: `field-${label}` }),
+      ),
   };
 });
 jest.mock("@/components/FormField", () => {
@@ -644,25 +655,28 @@ test("notification preferences expose retry after an error", async () => {
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
 
-test("message composition shows recipient loading", async () => {
-  mockHooks.recipients.mockReturnValue(
-    queryState({ isPending: true, data: undefined }),
-  );
-  const loading = await render(<ComposeMessageScreen />);
-  expect(loading.getAllByText("Loading row")).toHaveLength(2);
+test("message composition waits for a recipient search before loading the directory", async () => {
+  mockHooks.recipients.mockReturnValue(queryState({ isPending: true, data: undefined }));
+  const screen = await render(<ComposeMessageScreen />);
+  expect(screen.getByText("Find your recipients")).toBeVisible();
+  expect(screen.getByText(/loaded as you search/i)).toBeVisible();
+  await fireEvent.changeText(screen.getByTestId("field-Search people"), "st");
+  expect(screen.getAllByText("Loading row")).toHaveLength(3);
 });
 
 test("message composition exposes recipient retry on error", async () => {
   mockHooks.recipients.mockReturnValue(queryState({ isError: true }));
   const failed = await render(<ComposeMessageScreen />);
+  await fireEvent.changeText(failed.getByTestId("field-Search people"), "st");
   await fireEvent.press(failed.getByText("Retry"));
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
 
-test("message composition shows an empty recipient state", async () => {
+test("message composition shows an empty recipient state after searching", async () => {
   mockHooks.recipients.mockReturnValue(queryState({ data: [] }));
   const empty = await render(<ComposeMessageScreen />);
-  expect(empty.getByText("No recipients found")).toBeVisible();
+  await fireEvent.changeText(empty.getByTestId("field-Search people"), "zz");
+  expect(empty.getByText("No people found")).toBeVisible();
 });
 
 test("message composition renders recipients and can refresh them", async () => {
@@ -680,6 +694,7 @@ test("message composition renders recipients and can refresh them", async () => 
     }),
   );
   const success = await render(<ComposeMessageScreen />);
+  await fireEvent.changeText(success.getByTestId("field-Search people"), "ex");
   expect(success.getByText("Example Student")).toBeVisible();
   await fireEvent.press(success.getByTestId("refresh"));
   expect(mockRefetch).toHaveBeenCalledTimes(1);
