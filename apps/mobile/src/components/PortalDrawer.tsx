@@ -17,11 +17,12 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type MobileRole } from "@/lib/permissions";
 import { portalToolHref } from "@/lib/portal-tools";
-import { radius, spacing, type, useTheme } from "@/theme/theme";
+import { spacing, type, useTheme } from "@/theme/theme";
+import { HeaderIconButton } from "./HeaderButtons";
 import { ListRow } from "./ListRow";
 import { ModalOverlay } from "./ModalOverlay";
 import { Text } from "./Typography";
@@ -212,7 +213,10 @@ export function PortalDrawerProvider({
                 styles.footer,
                 {
                   borderTopColor: colors.border,
-                  paddingBottom: insets.bottom + spacing.md,
+                  paddingBottom: Math.max(
+                    insets.bottom - spacing.sm,
+                    spacing.sm,
+                  ),
                 },
               ]}
             >
@@ -234,15 +238,9 @@ export function PortalDrawerProvider({
 export function PortalDrawerButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Open navigation menu"
-      onPress={onPress}
-      android_ripple={{ color: colors.muted }}
-      style={styles.trigger}
-    >
-      <Menu size={24} color={colors.primary} accessible={false} />
-    </Pressable>
+    <HeaderIconButton label="Open navigation menu" onPress={onPress}>
+      <Menu size={20} color={colors.foreground} accessible={false} />
+    </HeaderIconButton>
   );
 }
 
@@ -250,15 +248,8 @@ const styles = StyleSheet.create({
   drawer: { width: "85%", maxWidth: 352, height: "100%" },
   footer: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   section: { marginTop: spacing.xxl, gap: spacing.xs },
-  trigger: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.sm,
-  },
 });

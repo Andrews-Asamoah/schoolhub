@@ -24,7 +24,7 @@ import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { ProgressRing } from "@/components/Charts";
-import { ConfirmDialog } from "@/components/Dialogs";
+import { ActionSheet, ConfirmDialog } from "@/components/Dialogs";
 import { IconChip } from "@/components/ModulePrimitives";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
@@ -57,24 +57,46 @@ export default function ProfileScreen() {
 
   const [busy, setBusy] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
 
-  async function changeAvatar() {
+  async function changeAvatar(source: "camera" | "library") {
     setBusy(true);
     try {
-      const selection = await ImagePicker.launchImageLibraryAsync({
+      if (source === "camera") {
+        const access = await ImagePicker.requestCameraPermissionsAsync();
+        if (!access.granted) {
+          show({
+            message:
+              "Allow camera access in your phone settings to take a photo.",
+            tone: "error",
+          });
+          return;
+        }
+      }
+      // No in-picker crop and quality 1: the picker hands back the original
+      // straight away instead of decoding and re-encoding a full-size photo.
+      // The square crop and resize happen once, below.
+      const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.9,
+        allowsEditing: false,
+        quality: 1,
         exif: false,
-      });
+      };
+      const selection =
+        source === "camera"
+          ? await ImagePicker.launchCameraAsync(options)
+          : await ImagePicker.launchImageLibraryAsync(options);
       if (selection.canceled) return;
       const asset = selection.assets[0];
       if (!asset) throw new Error("The selected photo could not be read.");
-      const rendered = await ImageManipulator.manipulate(asset.uri, {
-        maxWidth: 2048,
-        maxHeight: 2048,
-      })
+      const side = Math.min(asset.width, asset.height);
+      const rendered = await ImageManipulator.manipulate(asset.uri)
+        .crop({
+          originX: Math.floor((asset.width - side) / 2),
+          originY: Math.floor((asset.height - side) / 2),
+          width: side,
+          height: side,
+        })
         .resize({ width: 512 })
         .renderAsync();
       const resized = await rendered.saveAsync({
@@ -260,7 +282,7 @@ export default function ProfileScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Change profile photo"
                   disabled={busy || upload.isPending || remove.isPending}
-                  onPress={() => void changeAvatar()}
+                  onPress={() => setPhotoMenu(true)}
                   style={{
                     position: "absolute",
                     right: -4,
@@ -330,16 +352,6 @@ export default function ProfileScreen() {
                 ))}
             </View>
           </LinearGradient>
-
-          {canUploadAvatar && profile.user.image ? (
-            <Button
-              label="Remove profile photo"
-              variant="ghost"
-              onPress={() => void removeAvatar()}
-              loading={remove.isPending}
-              disabled={busy || upload.isPending}
-            />
-          ) : null}
 
           {completeness < 100 ? (
             <Card>
@@ -469,13 +481,6 @@ export default function ProfileScreen() {
             </View>
           ) : null}
 
-          <Card>
-            <ListRow
-              title="About schoolHub"
-              subtitle="Mobile tools for teachers, students and guardians"
-            />
-          </Card>
-
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sign out"
@@ -509,6 +514,30 @@ export default function ProfileScreen() {
               </Text>
             </View>
           </Pressable>
+          <ActionSheet
+            visible={photoMenu}
+            title="Profile photo"
+            onClose={() => setPhotoMenu(false)}
+            actions={[
+              {
+                label: "Take a photo",
+                onPress: () => void changeAvatar("camera"),
+              },
+              {
+                label: "Choose from gallery",
+                onPress: () => void changeAvatar("library"),
+              },
+              ...(profile.user.image
+                ? [
+                    {
+                      label: "Remove photo",
+                      destructive: true,
+                      onPress: () => void removeAvatar(),
+                    },
+                  ]
+                : []),
+            ]}
+          />
           <ConfirmDialog
             visible={confirmSignOut}
             title="Sign out?"

@@ -1,3 +1,4 @@
+import { HeaderBackButton } from "@/components/HeaderButtons";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { router, type Href } from "expo-router";
@@ -65,16 +66,7 @@ export function TeacherPage({
               }
             : undefined
         }
-        left={
-          back ? (
-            <Button
-              label="Back"
-              variant="ghost"
-              block={false}
-              onPress={() => router.back()}
-            />
-          ) : undefined
-        }
+        left={back ? <HeaderBackButton /> : undefined}
       >
         <View style={[{ gap: spacing.lg }, !scroll && { flex: 1 }]}>
           {children}

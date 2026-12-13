@@ -48,47 +48,53 @@ export function ListRow({
       leading
     );
   return (
-    <Pressable
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      onPress={onPress}
-      disabled={!onPress}
-      style={({ pressed }) => [
-        styles.row,
-        divider && {
-          borderBottomColor: colors.border,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-        },
-        pressed && { backgroundColor: colors.muted, opacity: 0.85 },
-      ]}
-    >
-      {tile}
-      <View style={{ flex: 1 }}>
-        <Text
-          style={[
-            type.bodyStrong,
-            { color: colors.foreground, fontFamily: fonts.semibold },
-          ]}
-        >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={[type.caption, { color: colors.mutedForeground }]}>
-            {subtitle}
+    <>
+      <Pressable
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+        onPress={onPress}
+        disabled={!onPress}
+        style={({ pressed }) => [
+          styles.row,
+          pressed && { backgroundColor: colors.muted, opacity: 0.85 },
+        ]}
+      >
+        {tile}
+        <View style={{ flex: 1 }}>
+          <Text
+            style={[
+              type.bodyStrong,
+              { color: colors.foreground, fontFamily: fonts.semibold },
+            ]}
+          >
+            {title}
           </Text>
-        ) : null}
-      </View>
-      {status ? (
-        <View style={{ maxWidth: "40%" }}>
-          <StatusPill label={status} hue={hue} />
+          {subtitle ? (
+            <Text style={[type.caption, { color: colors.mutedForeground }]}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
-      ) : (
-        trailing
-      )}
-      {chevron ? (
-        <ChevronRight size={18} color={colors.mutedForeground} />
+        {status ? (
+          <View style={{ maxWidth: "40%" }}>
+            <StatusPill label={status} hue={hue} />
+          </View>
+        ) : (
+          trailing
+        )}
+        {chevron ? (
+          <ChevronRight size={18} color={colors.mutedForeground} />
+        ) : null}
+      </Pressable>
+      {divider ? (
+        <View
+          style={{
+            height: StyleSheet.hairlineWidth,
+            backgroundColor: colors.border,
+          }}
+        />
       ) : null}
-    </Pressable>
+    </>
   );
 }
 
@@ -99,6 +105,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    marginHorizontal: -spacing.sm,
+    borderRadius: 16,
   },
   tile: {
     width: 44,

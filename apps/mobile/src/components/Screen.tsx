@@ -51,23 +51,16 @@ export function Screen({
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
       <Backdrop />
       {hasHeader ? (
-        <View
-          style={[
-            styles.header,
-            {
-              paddingTop: insets.top + spacing.sm,
-            },
-          ]}
-        >
-          {left ? <View style={styles.back}>{left}</View> : null}
-          <View style={styles.headingRow}>
-            {drawer ? <PortalDrawerButton onPress={drawer} /> : null}
+        <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+          <View style={styles.bar}>
+            {left ?? (drawer ? <PortalDrawerButton onPress={drawer} /> : null)}
             {title ? (
               <View style={styles.heading}>
                 <Text
                   accessibilityRole="header"
+                  numberOfLines={1}
                   style={[
-                    drawer || right ? type.title : type.largeTitle,
+                    drawer || right || left ? type.title : type.largeTitle,
                     { color: colors.foreground },
                   ]}
                 >
@@ -75,13 +68,16 @@ export function Screen({
                 </Text>
                 {subtitle ? (
                   <Text
+                    numberOfLines={1}
                     style={[type.caption, { color: colors.mutedForeground }]}
                   >
                     {subtitle}
                   </Text>
                 ) : null}
               </View>
-            ) : null}
+            ) : (
+              <View style={styles.heading} />
+            )}
             {right ? <View style={styles.action}>{right}</View> : null}
           </View>
         </View>
@@ -128,20 +124,9 @@ export function Screen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  back: { alignSelf: "flex-start", maxWidth: "100%" },
-  headingRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  heading: { flexBasis: 156, flexGrow: 1, flexShrink: 1, gap: spacing.xs },
-  action: { maxWidth: "100%", flexShrink: 1 },
+  header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  bar: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  heading: { flex: 1, minWidth: 0, gap: 2 },
+  action: { flexShrink: 0, maxWidth: "50%" },
   content: { paddingHorizontal: spacing.lg },
 });

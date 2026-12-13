@@ -1,5 +1,4 @@
 import { openPortalTool } from "@/lib/portal-tools";
-import { router } from "expo-router";
 import { Mail, Search, SquarePen } from "lucide-react-native";
 import { useDeferredValue, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -9,6 +8,7 @@ import { Dialog } from "@/components/Dialogs";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
+import { HeaderBackButton } from "@/components/HeaderButtons";
 import { Screen } from "@/components/Screen";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { SkeletonRow } from "@/components/Skeleton";
@@ -84,16 +84,7 @@ export default function MessagesScreen() {
   return (
     <Screen
       title="Messages"
-      left={
-        <Button
-          label="Back"
-          block={false}
-          variant="ghost"
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/")
-          }
-        />
-      }
+      left={<HeaderBackButton />}
       right={
         <Button
           label="Compose"

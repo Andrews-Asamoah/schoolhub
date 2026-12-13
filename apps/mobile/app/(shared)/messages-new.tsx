@@ -8,6 +8,7 @@ import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
 import { FormField } from "@/components/FormField";
 import { ListRow } from "@/components/ListRow";
+import { HeaderBackButton } from "@/components/HeaderButtons";
 import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
@@ -54,14 +55,7 @@ export default function ComposeMessageScreen() {
   return (
     <Screen
       title="New message"
-      left={
-        <Button
-          label="Back"
-          variant="ghost"
-          block={false}
-          onPress={() => router.back()}
-        />
-      }
+      left={<HeaderBackButton />}
       refreshing={recipients.isRefetching}
       onRefresh={() => void recipients.refetch()}
     >

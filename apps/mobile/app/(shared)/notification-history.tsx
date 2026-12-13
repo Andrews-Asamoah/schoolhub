@@ -1,8 +1,7 @@
-import { router } from "expo-router";
-import { ArrowLeft, Bell } from "lucide-react-native";
+import { HeaderBackButton } from "@/components/HeaderButtons";
+import { Bell } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
@@ -24,7 +23,7 @@ export default function NotificationHistoryScreen() {
     <Screen
       title="Notification history"
       subtitle="Recent and read school updates"
-      left={<ButtonBack onPress={() => router.back()} color={colors.primary} />}
+      left={<HeaderBackButton />}
       refreshing={query.isRefetching}
       onRefresh={() => void query.refetch()}
     >
@@ -70,24 +69,5 @@ export default function NotificationHistoryScreen() {
         )}
       </View>
     </Screen>
-  );
-}
-
-function ButtonBack({
-  onPress,
-  color,
-}: {
-  onPress: () => void;
-  color: string;
-}) {
-  return (
-    <Button
-      label="Back"
-      variant="ghost"
-      block={false}
-      haptic={false}
-      onPress={onPress}
-      icon={<ArrowLeft size={18} color={color} />}
-    />
   );
 }

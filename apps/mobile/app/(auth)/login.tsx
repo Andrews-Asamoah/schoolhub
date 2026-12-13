@@ -87,7 +87,7 @@ export default function SchoolLoginScreen() {
     <Screen
       title="Sign in"
       subtitle={school.data?.name ?? subdomain ?? "Use your school account"}
-      left={
+      right={
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Choose a different school"
