@@ -36,7 +36,7 @@ export const hueGradientEnd: Record<Hue, string> = {
 };
 /**
  * Neutral surfaces. Light mode is a crisp cool-white canvas with pure-white
- * cards; dark mode is a rich, bright deep indigo (not near-black) with raised violet cards.
+ * cards; dark mode uses neutral slate/navy surfaces with restrained indigo accents.
  * Mobile-only overrides of the generated web tokens.
  */
 export const neutrals = {
@@ -58,21 +58,21 @@ export const neutrals = {
     ring: "#7C6CF5",
   },
   dark: {
-    background: "#0E1131",
-    card: "#181C45",
-    elevated: "#242A5C",
-    foreground: "#F5F5FF",
-    mutedForeground: "#C9CBF0",
-    border: "#363C80",
-    input: "#4A50A0",
-    primary: "#A0A1FF",
-    primaryForeground: "#0A0B2E",
-    accent: "#2F3486",
-    accentForeground: "#E6E7FF",
-    secondary: "#252A62",
-    secondaryForeground: "#E3E4FB",
-    muted: "#1F2457",
-    ring: "#8F90FF",
+    background: "#0B1220",
+    card: "#111C2E",
+    elevated: "#17243A",
+    foreground: "#F1F5F9",
+    mutedForeground: "#A7B4C7",
+    border: "#29384D",
+    input: "#34445C",
+    primary: "#8B9CFF",
+    primaryForeground: "#0B1220",
+    accent: "#202D46",
+    accentForeground: "#E2E8F0",
+    secondary: "#1B2940",
+    secondaryForeground: "#DCE5F1",
+    muted: "#182438",
+    ring: "#9AA9FF",
   },
 } as const;
 /**
@@ -81,7 +81,9 @@ export const neutrals = {
  */
 export const backdropAlpha = {
   light: { primary: 0.16, secondary: 0.1, tertiary: 0.08 },
-  dark: { primary: 0.26, secondary: 0.17, tertiary: 0.14 },
+  // Brand glows are deliberately restrained on dark surfaces; the neutral
+  // canvas and card hierarchy should remain the dominant visual structure.
+  dark: { primary: 0.12, secondary: 0.07, tertiary: 0.045 },
 } as const;
 function rgb(hex: string) {
   const h = hex.slice(1);
