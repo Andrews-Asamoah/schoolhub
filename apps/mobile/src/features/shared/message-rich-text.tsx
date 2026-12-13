@@ -44,8 +44,8 @@ export function RichMessageText({
  */
 export function richMessagePreview(value: string) {
   return value
-    .replace(/<br\\s*\\/?\s*>/gi, " ")
-    .replace(/<\\/(p|li|div|h[1-6])>/gi, " ")
+    .replace(/<br\s*\/?\s*>/gi, " ")
+    .replace(/<\/(p|li|div|h[1-6])>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -53,6 +53,6 @@ export function richMessagePreview(value: string) {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
