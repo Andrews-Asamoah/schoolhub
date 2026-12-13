@@ -25,6 +25,7 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
 import { ProgressRing } from "@/components/Charts";
 import { ActionSheet, ConfirmDialog } from "@/components/Dialogs";
+import { PhotoCropper, type CropRect } from "@/components/PhotoCropper";
 import { IconChip } from "@/components/ModulePrimitives";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
@@ -61,10 +62,44 @@ export default function ProfileScreen() {
 
   const [busy, setBusy] = useState(false);
   const picking = useRef(false);
+  const [cropSource, setCropSource] = useState<{
+    uri: string;
+    width: number;
+    height: number;
+  } | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [photoMenu, setPhotoMenu] = useState(false);
 
-  async function changeAvatar(source: "camera" | "library") {
+  function reportAvatarFailure(failure: unknown) {
+    if (failure instanceof SessionChangedError) return;
+    if (failure instanceof ApiError && failure.status === 503) {
+      show({
+        message:
+          "The school server’s photo storage is unavailable. Contact your administrator.",
+        tone: "error",
+      });
+    } else if (failure instanceof ApiError && failure.status === 413) {
+      show({
+        message: "That photo is too large. Choose a smaller image.",
+        tone: "error",
+      });
+    } else if (failure instanceof ApiError && failure.status === 400) {
+      show({
+        message:
+          "The server could not process that photo. Try a different image.",
+        tone: "error",
+      });
+    } else {
+      show({
+        message:
+          "We couldn't update your profile photo. Try another image or check your connection.",
+        tone: "error",
+      });
+    }
+  }
+
+  /** Step 1: take or choose a photo, shrink it, then open the cropper. */
+  async function pickAvatar(source: "camera" | "library") {
     if (picking.current) return;
     picking.current = true;
     try {
@@ -82,9 +117,8 @@ export default function ProfileScreen() {
           return;
         }
       }
-      // No in-picker crop and quality 1: the picker hands back the original
-      // straight away instead of decoding and re-encoding a full-size photo.
-      // The square crop and resize happen once, below.
+      // Cropping happens in our own screen, so the system picker only has to
+      // hand back the original (no in-picker crop, no re-encoding).
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ["images"],
         allowsEditing: false,
@@ -99,19 +133,41 @@ export default function ProfileScreen() {
       const asset = selection.assets[0];
       if (!asset) throw new Error("The selected photo could not be read.");
       setBusy(true);
-      // Shrink first so a 50-megapixel original is never cropped at full size.
-      const scale = Math.min(1, 1024 / Math.max(asset.width, asset.height));
-      const width = Math.round(asset.width * scale);
-      const height = Math.round(asset.height * scale);
-      const side = Math.min(width, height);
-      const rendered = await ImageManipulator.manipulate(asset.uri)
-        .resize({ width })
-        .crop({
-          originX: Math.floor((width - side) / 2),
-          originY: Math.floor((height - side) / 2),
-          width: side,
-          height: side,
-        })
+      // Shrink once so the cropper never holds a 50-megapixel original.
+      const longest = Math.max(asset.width, asset.height);
+      const shrink = longest > 1600;
+      const small = await ImageManipulator.manipulate(asset.uri)
+        .resize(
+          asset.width >= asset.height
+            ? { width: shrink ? 1600 : asset.width }
+            : { height: shrink ? 1600 : asset.height },
+        )
+        .renderAsync();
+      const saved = await small.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: 0.9,
+      });
+      await modalSettled();
+      setCropSource({
+        uri: saved.uri,
+        width: saved.width,
+        height: saved.height,
+      });
+    } catch (failure) {
+      reportAvatarFailure(failure);
+    } finally {
+      picking.current = false;
+      setBusy(false);
+    }
+  }
+
+  /** Step 2: crop the chosen square, shrink to 512 px and upload. */
+  async function uploadAvatar(rect: CropRect) {
+    if (!cropSource) return;
+    setBusy(true);
+    try {
+      const rendered = await ImageManipulator.manipulate(cropSource.uri)
+        .crop(rect)
         .resize({ width: 512 })
         .renderAsync();
       const resized = await rendered.saveAsync({
@@ -122,6 +178,7 @@ export default function ProfileScreen() {
       try {
         await upload.mutateAsync({ file, mimeType: "image/jpeg" });
         show({ message: "Profile photo updated.", tone: "success" });
+        setCropSource(null);
       } finally {
         try {
           if (file.exists) file.delete();
@@ -130,33 +187,8 @@ export default function ProfileScreen() {
         }
       }
     } catch (failure) {
-      if (failure instanceof SessionChangedError) return;
-      if (failure instanceof ApiError && failure.status === 503) {
-        show({
-          message:
-            "The school server’s photo storage is unavailable. Contact your administrator.",
-          tone: "error",
-        });
-      } else if (failure instanceof ApiError && failure.status === 413) {
-        show({
-          message: "That photo is too large. Choose a smaller image.",
-          tone: "error",
-        });
-      } else if (failure instanceof ApiError && failure.status === 400) {
-        show({
-          message:
-            "The server could not process that photo. Try a different image.",
-          tone: "error",
-        });
-      } else {
-        show({
-          message:
-            "We couldn't update your profile photo. Try another image or check your connection.",
-          tone: "error",
-        });
-      }
+      reportAvatarFailure(failure);
     } finally {
-      picking.current = false;
       setBusy(false);
     }
   }
@@ -530,6 +562,12 @@ export default function ProfileScreen() {
               </Text>
             </View>
           </Pressable>
+          <PhotoCropper
+            source={cropSource}
+            busy={busy}
+            onCancel={() => setCropSource(null)}
+            onDone={(rect) => void uploadAvatar(rect)}
+          />
           <ActionSheet
             visible={photoMenu}
             title="Profile photo"
@@ -537,11 +575,11 @@ export default function ProfileScreen() {
             actions={[
               {
                 label: "Take a photo",
-                onPress: () => void changeAvatar("camera"),
+                onPress: () => void pickAvatar("camera"),
               },
               {
                 label: "Choose from gallery",
-                onPress: () => void changeAvatar("library"),
+                onPress: () => void pickAvatar("library"),
               },
               ...(profile.user.image
                 ? [

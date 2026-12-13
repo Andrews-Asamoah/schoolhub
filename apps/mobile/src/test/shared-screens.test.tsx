@@ -292,6 +292,7 @@ jest.mock("@/components/ModulePrimitives", () => {
       React.createElement(React.Fragment, null, children),
   };
 });
+jest.mock("@/components/PhotoCropper", () => ({ PhotoCropper: () => null }));
 jest.mock("@/components/Charts", () => ({ ProgressRing: () => null }));
 jest.mock("@/components/Dialogs", () => ({
   ...jest.requireActual("@/components/Dialogs"),
