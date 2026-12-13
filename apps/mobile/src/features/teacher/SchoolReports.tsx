@@ -17,7 +17,7 @@ export default function TeacherSchoolReports() {
     getTeacherSchoolReport({ signal, query: { months } }),
   );
   return (
-    <TeacherPage title="School reports" back query={q}>
+    <TeacherPage title="School reports" query={q}>
       <SelectField
         label="Reporting period"
         options={periods}

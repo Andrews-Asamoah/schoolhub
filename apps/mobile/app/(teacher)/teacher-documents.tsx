@@ -47,7 +47,7 @@ export default function TeacherDocuments() {
   }
 
   return (
-    <TeacherPage title="Staff documents" back query={documents}>
+    <TeacherPage title="Staff documents" query={documents}>
       <Panel title="Search documents">
         <TextField
           label="Document title or description"

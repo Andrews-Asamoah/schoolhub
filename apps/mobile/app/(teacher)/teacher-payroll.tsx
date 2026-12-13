@@ -51,7 +51,6 @@ export default function TeacherPayroll() {
     <TeacherPage
       title="My payroll"
       subtitle="Your approved payslips"
-      back
       query={query}
     >
       <QueryState query={query}>

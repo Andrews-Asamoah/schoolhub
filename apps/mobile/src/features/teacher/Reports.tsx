@@ -56,7 +56,7 @@ export function TeacherReports() {
   }
 
   return (
-    <TeacherPage title="Report review" query={q} back>
+    <TeacherPage title="Report review" query={q}>
       {notice ? <Copy alert>{notice}</Copy> : null}
       {chosen.length ? (
         <Button

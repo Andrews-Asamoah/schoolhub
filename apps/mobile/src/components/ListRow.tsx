@@ -2,7 +2,12 @@ import { modulePalette, type Hue } from "@/theme/palette";
 import { Avatar } from "./Avatar";
 import { StatusPill } from "./ModulePrimitives";
 import { ChevronRight } from "lucide-react-native";
-import { isValidElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
 import { fonts, spacing, type, useTheme } from "@/theme/theme";
@@ -35,17 +40,20 @@ export function ListRow({
 }: Props) {
   const { colors, scheme } = useTheme();
   // Bare icons sit in a tinted squircle; avatars and custom nodes pass through.
+  const palette = modulePalette(hue ?? "indigo", scheme);
   const tile =
     isValidElement(leading) && leading.type !== Avatar ? (
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[
-          styles.tile,
-          { backgroundColor: modulePalette(hue ?? "indigo", scheme).tint },
-        ]}
+        style={[styles.tile, { backgroundColor: palette.tint }]}
       >
-        {leading}
+        {isValidElement<{ color?: string; size?: number }>(leading) &&
+        typeof leading.props.size === "number"
+          ? cloneElement(leading as ReactElement<{ color?: string }>, {
+              color: palette.ink,
+            })
+          : leading}
       </View>
     ) : (
       leading

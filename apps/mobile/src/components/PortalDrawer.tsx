@@ -19,6 +19,7 @@ import {
 } from "lucide-react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Hue } from "@/theme/palette";
 import { isActiveRoute } from "@/lib/active-route";
 import { type MobileRole } from "@/lib/permissions";
 import { portalToolHref } from "@/lib/portal-tools";
@@ -31,6 +32,22 @@ import { PlatformLogo } from "./PlatformLogo";
 import { UserButton } from "./UserButton";
 
 type LinkItem = { label: string; href: Href; icon: LucideIcon };
+/** One bright colour per kind of destination, so the icons read at a glance. */
+const iconHue = new Map<LucideIcon, Hue>([
+  [GraduationCap, "violet"],
+  [BookOpen, "orange"],
+  [CalendarDays, "sky"],
+  [ClipboardList, "emerald"],
+  [ClipboardCheck, "teal"],
+  [UsersRound, "pink"],
+  [Files, "amber"],
+  [Landmark, "indigo"],
+  [ReceiptText, "emerald"],
+  [MessageCircle, "sky"],
+  [Megaphone, "amber"],
+  [Bell, "rose"],
+  [LockKeyhole, "teal"],
+]);
 const teacher: LinkItem[] = [
   {
     label: "Students",
@@ -200,6 +217,7 @@ export function PortalDrawerProvider({
                       key={label}
                       title={label}
                       selected={isActiveRoute(pathname, href)}
+                      hue={iconHue.get(Icon) ?? "indigo"}
                       leading={<Icon size={18} color={colors.primary} />}
                       chevron
                       onPress={() => {

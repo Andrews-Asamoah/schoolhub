@@ -19,7 +19,7 @@ export default function TeacherClubs() {
     getTeacherClubs({ signal }),
   );
   return (
-    <TeacherPage title="Clubs" query={clubs} back>
+    <TeacherPage title="Clubs" query={clubs}>
       <QueryState query={clubs} empty={!clubs.data?.length}>
         <Panel title="School clubs">
           <SelectField

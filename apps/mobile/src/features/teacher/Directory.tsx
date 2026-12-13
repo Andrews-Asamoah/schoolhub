@@ -60,7 +60,7 @@ export function TeacherStudents() {
   const rows = students.data?.pages.flatMap((result) => result.data) ?? [];
 
   return (
-    <TeacherPage title="Students" back query={students}>
+    <TeacherPage title="Students" query={students}>
       <SearchBar
         label="Search name or admission number"
         value={search}
@@ -178,7 +178,7 @@ export function TeacherSubjects() {
         .includes(search.trim().toLowerCase()),
     ) ?? [];
   return (
-    <TeacherPage title="Subjects" back query={q}>
+    <TeacherPage title="Subjects" query={q}>
       <SearchBar label="Search subjects" value={search} onChange={setSearch} />
       {matches.length ? (
         <DirectoryExport

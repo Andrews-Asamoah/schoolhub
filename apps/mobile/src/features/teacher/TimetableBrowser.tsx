@@ -53,7 +53,7 @@ export default function TimetableBrowser() {
   );
 
   return (
-    <TeacherPage title="Weekly timetable" back query={q}>
+    <TeacherPage title="Weekly timetable" query={q}>
       <QueryState query={setup}>
         <SelectField
           label="Academic year"
