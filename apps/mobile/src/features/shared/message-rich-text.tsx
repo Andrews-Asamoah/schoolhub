@@ -1,4 +1,4 @@
-import RenderHTML from "react-native-render-html";
+import RenderHTML, { type MixedStyleDeclaration } from "react-native-render-html";
 import {
   StyleSheet,
   Text,
@@ -25,7 +25,7 @@ export function RichMessageText({
     <RenderHTML
       contentWidth={width}
       source={{ html: content }}
-      baseStyle={StyleSheet.flatten(props.style)}
+      baseStyle={StyleSheet.flatten(props.style) as MixedStyleDeclaration | undefined}
       tagsStyles={{
         body: { margin: 0 },
         p: { marginTop: 0, marginBottom: 8 },

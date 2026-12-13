@@ -1,20 +1,15 @@
 import { router } from "expo-router";
 import {
-  EditorKeyboardAvoidingView,
-  RichText,
-  Toolbar,
-  useEditorBridge,
-  useEditorContent,
-} from "@10play/tentap-editor";
-import {
   Check,
   Search,
   Send,
   Users,
   X,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import type { EnrichedTextInputInstance } from "react-native-enriched-html";
 import {
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,6 +26,7 @@ import { Screen } from "@/components/Screen";
 import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { TextField } from "@/components/TextField";
+import { MessageEditor, toMessageHtml } from "@/features/shared/MessageEditor";
 import { useMessageFieldsForm } from "@/features/shared/message-forms";
 import { useScopedMutation } from "@/features/shared/mutations";
 import { useMessageRecipientsQuery } from "@/features/shared/queries";
@@ -50,12 +46,7 @@ export default function ComposeMessageScreen() {
   const [selectedRecipients, setSelectedRecipients] = useState<Recipient[]>([]);
   const [recipientError, setRecipientError] = useState("");
   const [submitError, setSubmitError] = useState("");
-  const editor = useEditorBridge({
-    autofocus: false,
-    avoidIosKeyboard: true,
-    initialContent: "<p></p>",
-  });
-  const editorText = useEditorContent(editor, { type: "text" });
+  const editor = useRef<EnrichedTextInputInstance>(null);
   const normalizedSearch = search.trim();
   const canSearch = normalizedSearch.length >= 2;
   const recipients = useMessageRecipientsQuery(normalizedSearch, canSearch);
@@ -69,10 +60,11 @@ export default function ComposeMessageScreen() {
     setRecipientError("");
     setSubmitError("");
     try {
+      const html = await editor.current?.getHTML();
       await mutation.mutateAsync({
         request: {
           ...fields,
-          bodyHtml: await editor.getHTML(),
+          bodyHtml: html ? toMessageHtml(html) : undefined,
           recipientIds: selectedRecipients.map((person) => person.id),
         },
       });
@@ -81,12 +73,6 @@ export default function ComposeMessageScreen() {
       setSubmitError("We couldn't send that message. Please try again.");
     }
   });
-
-  useEffect(() => {
-    if (editorText !== undefined) {
-      form.setFieldValue("body", editorText);
-    }
-  }, [editorText, form]);
 
   function toggleRecipient(person: Recipient) {
     setSelectedRecipients((selected) => {
@@ -106,6 +92,7 @@ export default function ComposeMessageScreen() {
   }
 
   return (
+    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
     <Screen
       title="New message"
       subtitle="Write to people in your school"
@@ -343,54 +330,20 @@ export default function ComposeMessageScreen() {
                 )}
               </form.Field>
               <form.Field name="body">
-                {(field) => (
-                  <View
-                    style={[
-                      styles.richComposer,
-                      { borderColor: colors.border, backgroundColor: colors.card },
-                    ]}
-                  >
-                    <View style={styles.editorHeading}>
-                      <Text
-                        style={[
-                          type.caption,
-                          { color: colors.foreground, fontFamily: fonts.semibold },
-                        ]}
-                      >
-                        Message
-                      </Text>
-                      <Text style={[type.caption, { color: colors.mutedForeground }]}>
-                        {field.state.value.length.toLocaleString()} / 10,000
-                      </Text>
-                    </View>
-                    <EditorKeyboardAvoidingView style={styles.editorKeyboard}>
-                      <View style={styles.editorSurface}>
-                        <RichText editor={editor} />
-                      </View>
-                      <View
-                        style={[
-                          styles.editorToolbar,
-                          { borderTopColor: colors.border, backgroundColor: colors.card },
-                        ]}
-                      >
-                        <Toolbar editor={editor} />
-                      </View>
-                    </EditorKeyboardAvoidingView>
-                    <Text
-                      style={[
-                        type.caption,
-                        {
-                          color: colors.mutedForeground,
-                          paddingHorizontal: spacing.md,
-                          paddingBottom: spacing.sm,
-                        },
-                      ]}
-                    >
-                      Format your message with the toolbar. Lists, emphasis and other rich
-                      text are saved with the message.
-                    </Text>
-                  </View>
-                )}
+                {(field) => {
+                  const issue = field.state.meta.isTouched
+                    ? (field.state.meta.errors[0] as { message?: string } | undefined)
+                    : undefined;
+                  return (
+                    <MessageEditor
+                      ref={editor}
+                      length={field.state.value.length}
+                      error={issue?.message}
+                      onChangeText={field.handleChange}
+                      onBlur={field.handleBlur}
+                    />
+                  );
+                }}
               </form.Field>
             </View>
           </Card>
@@ -408,7 +361,7 @@ export default function ComposeMessageScreen() {
               label={`Send message${selectedRecipients.length ? ` · ${selectedRecipients.length}` : ""}`}
               onPress={() => void form.handleSubmit()}
               loading={isSubmitting || mutation.isPending}
-              disabled={!selectedRecipients.length || !canSearch}
+              disabled={!selectedRecipients.length}
               icon={<Send size={17} color="#FFFFFF" />}
             />
           )}
@@ -421,10 +374,12 @@ export default function ComposeMessageScreen() {
         />
       </View>
     </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   content: { gap: spacing.xl },
   introCard: {
     flexDirection: "row",
@@ -471,7 +426,7 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
     paddingRight: spacing.sm,
     borderWidth: 1,
-    borderRadius: radius.full,
+    borderRadius: radius.pill,
   },
   selectedName: { maxWidth: 112 },
   removeButton: {
@@ -520,10 +475,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   formFields: { gap: spacing.md },
-  richComposer: { borderWidth: 1.5, borderRadius: radius.lg, overflow: "hidden" },
-  editorHeading: { minHeight: 44, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-
-  editorKeyboard: { height: 300 },
-  editorSurface: { flex: 1, minHeight: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
-  editorToolbar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.xs },
 });

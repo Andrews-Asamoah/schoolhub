@@ -37,7 +37,20 @@ await sharp({
 })
   .png()
   .toFile(asset("adaptive-background.png"));
-await sharp(await tile(512, 410, paper)).toFile(asset("splash.png"));
+// Splash layers share one transparent square canvas, so they stack exactly.
+// The native splash shows the book; AnimatedSplash then raises the sun.
+const square = await tile(512, 512, transparent);
+for (const [name, isSun] of [["splash.png", false], ["splash-sun.png", true]]) {
+  const { data, info } = await sharp(square)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    // The sun is the only warm (red over blue) part of the mark.
+    if (data[i] > data[i + 2] !== isSun) data[i + 3] = 0;
+  }
+  await sharp(data, { raw: info }).png().toFile(asset(name));
+}
 const favicon = await tile(64, 58, transparent);
 await writeFile(asset("favicon.png"), favicon);
 

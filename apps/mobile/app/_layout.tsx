@@ -10,9 +10,10 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AnimatedSplash } from "@/components/AnimatedSplash";
 import { PortalDrawerProvider } from "@/components/PortalDrawer";
 import { openPortalTool } from "@/lib/portal-tools";
 import { ToastProvider, useToast } from "@/components/Toast";
@@ -98,9 +99,7 @@ export default function RootLayout() {
   }, []);
 
   const ready = fontsLoaded && session.status !== "loading";
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+  const [splashDone, setSplashDone] = useState(false);
   if (fontError) throw fontError;
   if (!ready) return null;
 
@@ -119,6 +118,9 @@ export default function RootLayout() {
             </BottomSheetModalProvider>
           </PersistQueryClientProvider>
         </ThemeProvider>
+        {splashDone ? null : (
+          <AnimatedSplash onFinish={() => setSplashDone(true)} />
+        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

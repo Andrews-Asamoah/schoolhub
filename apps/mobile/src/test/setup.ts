@@ -12,3 +12,24 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(async () => undefined),
   deleteItemAsync: jest.fn(async () => undefined),
 }));
+// Native editor: tests use a plain TextInput with the same ref contract.
+jest.mock("react-native-enriched-html", () => {
+  const React = require("react");
+  const { TextInput } = require("react-native");
+  return {
+    EnrichedTextInput: ({ ref, onChangeText, accessibilityLabel }: any) => {
+      const value = React.useRef("");
+      React.useImperativeHandle(ref, () => ({
+        getHTML: async () => `<html>\n<p>${value.current}</p>\n</html>`,
+      }));
+      return React.createElement(TextInput, {
+        accessibilityLabel,
+        testID: "message-editor",
+        onChangeText: (text: string) => {
+          value.current = text;
+          onChangeText?.({ nativeEvent: { value: text } });
+        },
+      });
+    },
+  };
+});

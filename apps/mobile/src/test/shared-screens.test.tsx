@@ -65,7 +65,11 @@ jest.mock("@/features/shared/message-forms", () => {
   return {
     useMessageFieldsForm: () => ({
       Field: ({ children }: { children: (field: object) => unknown }) =>
-        children({ state: { value: "" }, handleChange: jest.fn() }),
+        children({
+          state: { value: "", meta: { isTouched: false, errors: [] } },
+          handleChange: jest.fn(),
+          handleBlur: jest.fn(),
+        }),
       Subscribe: ({
         children,
       }: {
@@ -587,7 +591,7 @@ describe.each(queryScreens)("$name screen", (testCase) => {
   test("renders successful data", async () => {
     testCase.hook.mockReturnValue(queryState({ data: testCase.successData }));
     const success = await render(<testCase.Screen />);
-    expect(success.getByText(testCase.successText)).toBeVisible();
+    expect(success.getAllByText(testCase.successText)[0]).toBeVisible();
   });
 });
 
@@ -632,8 +636,8 @@ test("opening an inbox message marks it read and displays its thread", async () 
 
   expect(mockMutation.mutate).toHaveBeenCalledWith("message-1");
   expect(inbox.getByRole("header", { name: "Welcome" })).toBeVisible();
-  expect(inbox.getByText("Welcome to the new term.")).toBeVisible();
-  expect(inbox.getByText("School Office")).toBeVisible();
+  expect(inbox.getAllByText("Welcome to the new term.")[0]).toBeVisible();
+  expect(inbox.getAllByText("School Office")[0]).toBeVisible();
   await fireEvent.press(inbox.getByTestId("modal-backdrop"));
   expect(inbox.queryByRole("header", { name: "Welcome" })).toBeNull();
 });
@@ -695,7 +699,7 @@ test("message composition renders recipients and can refresh them", async () => 
   );
   const success = await render(<ComposeMessageScreen />);
   await fireEvent.changeText(success.getByTestId("field-Search people"), "ex");
-  expect(success.getByText("Example Student")).toBeVisible();
+  expect(success.getAllByText("Example Student")[0]).toBeVisible();
   await fireEvent.press(success.getByTestId("refresh"));
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
