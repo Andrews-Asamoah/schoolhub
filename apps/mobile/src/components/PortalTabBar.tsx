@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { FontPreviewContext, Text } from "@/components/Typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fonts, radius, spacing, useTheme } from "@/theme/theme";
+import { elevation, fonts, radius, spacing, useTheme } from "@/theme/theme";
 import { modulePalette, type Hue } from "@/theme/palette";
 import { useSetTabBarInset } from "./TabBarInset";
 
@@ -27,7 +27,10 @@ export type TabBarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 >[0];
 
-const EDGE = 8;
+const EDGE = 6;
+/** Gap between the floating bar and the screen sides / bottom. */
+const SIDE_MARGIN = 14;
+const BOTTOM_MARGIN = 10;
 const LABEL_SIZE = 12;
 const BADGE_BORDER = 2;
 const PREFETCH_DELAY_MS = 400;
@@ -69,9 +72,10 @@ export function PortalTabBar({
       hide.remove();
     };
   }, []);
+  const bottomGap = Math.max(insets.bottom, BOTTOM_MARGIN);
   useEffect(() => {
-    setInset(height);
-  }, [height, setInset]);
+    setInset(height ? height + bottomGap : 0);
+  }, [height, bottomGap, setInset]);
   useEffect(() => () => setInset(0), [setInset]);
 
   const activeRoute = state.routes[state.index];
@@ -120,7 +124,7 @@ export function PortalTabBar({
       return { route, options, label, minimum };
     });
   const viewport = Math.max(0, width - insets.left - insets.right);
-  const available = viewport - 2 * EDGE;
+  const available = viewport - 2 * (EDGE + SIDE_MARGIN);
   const equalWidth = available / Math.max(tabs.length, 1);
   const minimumTotal = tabs.reduce((sum, tab) => sum + tab.minimum, 0);
   const needsScroll = minimumTotal > available;
@@ -188,16 +192,14 @@ export function PortalTabBar({
         style={({ pressed }) => [
           styles.item,
           { width: widths[index] },
-          pressed && { backgroundColor: colors.muted },
+          selected && { backgroundColor: palette.tint },
+          pressed && !selected && { backgroundColor: colors.muted },
         ]}
       >
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[
-            styles.indicator,
-            selected && { backgroundColor: palette.tint },
-          ]}
+          style={styles.indicator}
         >
           {options?.tabBarIcon?.({
             focused: selected,
@@ -230,7 +232,7 @@ export function PortalTabBar({
           style={[
             styles.label,
             {
-              color: selected ? colors.foreground : colors.mutedForeground,
+              color: selected ? palette.ink : colors.mutedForeground,
               fontFamily: selected ? fonts.bold : fonts.semibold,
             },
           ]}
@@ -249,12 +251,13 @@ export function PortalTabBar({
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       style={[
         styles.dock,
+        elevation(scheme, 3),
         {
           backgroundColor: colors.card,
-          borderTopColor: colors.border,
-          paddingBottom: insets.bottom,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
+          borderColor: colors.border,
+          bottom: bottomGap,
+          left: SIDE_MARGIN + insets.left,
+          right: SIDE_MARGIN + insets.right,
         },
       ]}
     >
@@ -280,29 +283,26 @@ export function PortalTabBar({
 const styles = StyleSheet.create({
   dock: {
     position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   track: {
     flexDirection: "row",
     paddingHorizontal: EDGE,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm - 2,
   },
   item: {
     alignItems: "center",
     justifyContent: "flex-start",
-    minHeight: 62,
-    borderRadius: radius.md,
+    minHeight: 58,
+    borderRadius: radius.lg,
     paddingVertical: 6,
     paddingHorizontal: 4,
     gap: 3,
   },
   indicator: {
     width: 46,
-    height: 30,
-    borderRadius: radius.pill,
+    height: 28,
     alignItems: "center",
     justifyContent: "center",
   },

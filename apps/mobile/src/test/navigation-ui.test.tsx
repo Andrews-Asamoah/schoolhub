@@ -88,7 +88,7 @@ test("tab bar hides hidden routes, announces badges and honours prevented naviga
   await fireEvent(screen.getByTestId("portal-tab-bar"), "layout", {
     nativeEvent: { layout: { width: 360, height: 112, x: 0, y: 0 } },
   });
-  expect(screen.getByTestId("clearance")).toHaveTextContent("112");
+  expect(screen.getByTestId("clearance")).toHaveTextContent("146"); // bar height 112 + 34 floating gap;
 });
 test("200 percent gallery typography grows font and line height without disabling native scaling", async () => {
   await render(
@@ -175,7 +175,7 @@ test("opening the keyboard leaves navigation and its content inset visible", asy
     await fireEvent(screen.getByTestId("portal-tab-bar"), "layout", {
       nativeEvent: { layout: { width: 360, height: 106, x: 0, y: 0 } },
     });
-    expect(screen.getByTestId("clearance")).toHaveTextContent("106");
+    expect(screen.getByTestId("clearance")).toHaveTextContent("140"); // bar height 106 + 34 floating gap;
     const show = subscribe.mock.calls.find(
       ([name]) => name === "keyboardDidShow",
     )?.[1];
@@ -185,7 +185,7 @@ test("opening the keyboard leaves navigation and its content inset visible", asy
     expect(show).toBeDefined();
     await act(async () => show?.({} as never));
     expect(screen.getByTestId("portal-tab-bar")).toBeVisible();
-    expect(screen.getByTestId("clearance")).toHaveTextContent("106");
+    expect(screen.getByTestId("clearance")).toHaveTextContent("140"); // bar height 106 + 34 floating gap;
     await act(async () => hide?.({} as never));
     expect(screen.getByTestId("portal-tab-bar")).toBeVisible();
   } finally {
