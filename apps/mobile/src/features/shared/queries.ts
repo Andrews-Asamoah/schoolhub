@@ -108,12 +108,12 @@ export function useMessagesQuery(folder: "inbox" | "sent", search = "") {
   });
 }
 
-export function useMessageRecipientsQuery(search: string) {
+export function useMessageRecipientsQuery(search: string, enabled = true) {
   const scope = useScope();
   return useQuery({
     queryKey: sharedKeys.recipients(scope, search),
     queryFn: ({ signal }) => listMessageRecipients(search, { signal }),
-    enabled: scope.enabled,
+    enabled: scope.enabled && enabled,
     meta: { persist: false },
   });
 }
