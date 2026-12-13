@@ -32,7 +32,6 @@ import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { TextField } from "@/components/TextField";
 import { useMessageFieldsForm } from "@/features/shared/message-forms";
-
 import { useScopedMutation } from "@/features/shared/mutations";
 import { useMessageRecipientsQuery } from "@/features/shared/queries";
 import { fonts, radius, spacing, type, useTheme } from "@/theme/theme";
@@ -525,7 +524,7 @@ const styles = StyleSheet.create({
   editorHeading: { minHeight: 44, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   formatToolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
 
-  editorKeyboard: { minHeight: 280 },
-  editorSurface: { minHeight: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  editorKeyboard: { height: 300 },
+  editorSurface: { flex: 1, minHeight: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
   editorToolbar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.xs },
 });
