@@ -30,7 +30,6 @@ import { IconChip } from "@/components/ModulePrimitives";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
 import { Screen } from "@/components/Screen";
-import { SegmentedControl } from "@/components/SegmentedControl";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { useScopedMutation } from "@/features/shared/mutations";
@@ -43,7 +42,6 @@ import {
   fonts,
   radius,
   useTheme,
-  type SchemePreference,
   spacing,
   type,
 } from "@/theme/theme";
@@ -490,24 +488,6 @@ export default function ProfileScreen() {
                 hue="emerald"
                 chevron
                 onPress={() => openPortalTool("/security")}
-              />
-            </Card>
-          </View>
-
-          <View style={{ gap: spacing.sm }}>
-            <Text style={[type.headline, { color: colors.foreground }]}>
-              Appearance
-            </Text>
-            <Card>
-              <SegmentedControl<SchemePreference>
-                accessibilityLabel="Colour theme"
-                value={theme.schemePreference}
-                onChange={theme.setSchemePreference}
-                options={[
-                  { value: "system", label: "System" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
               />
             </Card>
           </View>
