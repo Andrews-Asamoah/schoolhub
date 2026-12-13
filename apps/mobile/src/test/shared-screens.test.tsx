@@ -90,7 +90,7 @@ jest.mock("@/lib/session", () => ({
     status: "ready",
     subdomain: "school",
     activeRole: "teacher",
-    roles: ["teacher"],
+    roles: ["teacher", "student"],
   }),
   setActiveRole: jest.fn(),
 }));
@@ -578,6 +578,14 @@ describe.each(queryScreens)("$name screen", (testCase) => {
     const success = await render(<testCase.Screen />);
     expect(success.getByText(testCase.successText)).toBeVisible();
   });
+});
+
+test("profile removes manual appearance controls but keeps role switching", async () => {
+  mockHooks.profile.mockReturnValue(queryState({ data: { profile } }));
+  const screen = await render(<ProfileScreen />);
+  expect(screen.queryByText("Appearance")).toBeNull();
+  expect(screen.getByText("Switch role")).toBeVisible();
+  expect(screen.getByText("Student")).toBeVisible();
 });
 
 test("notification preferences render and refresh their saved values", async () => {
