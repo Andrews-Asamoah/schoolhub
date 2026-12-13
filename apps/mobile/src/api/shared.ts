@@ -152,6 +152,7 @@ export const schoolMessageSchema = z.object({
   id: z.string().min(1),
   subject: z.string(),
   body: z.string(),
+  bodyHtml: z.string().nullable().optional(),
   createdAt: dateTime,
   sender: messagePersonSchema,
   recipients: z.array(messageDeliveryRecipientSchema),
@@ -211,6 +212,7 @@ export const sendMessageSchema = z.object({
   recipientIds: z.array(z.string().trim().min(1)).min(1).max(25),
   subject: z.string().trim().min(2).max(160),
   body: z.string().trim().min(1).max(10_000),
+  bodyHtml: z.string().max(100_000).optional(),
 });
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 export const sendMessage = defineEndpoint({
