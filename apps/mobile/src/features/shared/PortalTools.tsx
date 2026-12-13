@@ -33,7 +33,7 @@ export function PortalToolsLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="[tool]"
-        getId={({ params }) => `${params?.tool}:${params?.id ?? ""}`}
+        dangerouslySingular={({ params }) => `${params?.tool}:${params?.id ?? ""}`}
       />
     </Stack>
   );
