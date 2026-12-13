@@ -1,22 +1,22 @@
 import { router } from "expo-router";
 import {
-  Bold,
+  EditorKeyboardAvoidingView,
+  RichText,
+  Toolbar,
+  useEditorBridge,
+  useEditorContent,
+} from "@10play/tentap-editor";
+import {
   Check,
-  Italic,
-  List,
-  ListOrdered,
   Search,
   Send,
-  Strikethrough,
-  Underline,
   Users,
   X,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
-  TextInput,
   StyleSheet,
   View,
 } from "react-native";
@@ -32,7 +32,7 @@ import { SkeletonRow } from "@/components/Skeleton";
 import { Text } from "@/components/Typography";
 import { TextField } from "@/components/TextField";
 import { useMessageFieldsForm } from "@/features/shared/message-forms";
-import { markdownMessageToHtml } from "@/features/shared/message-rich-text";
+
 import { useScopedMutation } from "@/features/shared/mutations";
 import { useMessageRecipientsQuery } from "@/features/shared/queries";
 import { fonts, radius, spacing, type, useTheme } from "@/theme/theme";
@@ -51,7 +51,12 @@ export default function ComposeMessageScreen() {
   const [selectedRecipients, setSelectedRecipients] = useState<Recipient[]>([]);
   const [recipientError, setRecipientError] = useState("");
   const [submitError, setSubmitError] = useState("");
-  const [bodySelection, setBodySelection] = useState({ start: 0, end: 0 });
+  const editor = useEditorBridge({
+    autofocus: false,
+    avoidIosKeyboard: true,
+    initialContent: "<p></p>",
+  });
+  const editorText = useEditorContent(editor, { type: "text" });
   const normalizedSearch = search.trim();
   const canSearch = normalizedSearch.length >= 2;
   const recipients = useMessageRecipientsQuery(normalizedSearch, canSearch);
@@ -68,7 +73,7 @@ export default function ComposeMessageScreen() {
       await mutation.mutateAsync({
         request: {
           ...fields,
-          bodyHtml: markdownMessageToHtml(fields.body),
+          bodyHtml: await editor.getHTML(),
           recipientIds: selectedRecipients.map((person) => person.id),
         },
       });
@@ -77,6 +82,12 @@ export default function ComposeMessageScreen() {
       setSubmitError("We couldn't send that message. Please try again.");
     }
   });
+
+  useEffect(() => {
+    if (editorText !== undefined) {
+      form.setFieldValue("body", editorText);
+    }
+  }, [editorText, form]);
 
   function toggleRecipient(person: Recipient) {
     setSelectedRecipients((selected) => {
@@ -334,52 +345,50 @@ export default function ComposeMessageScreen() {
               </form.Field>
               <form.Field name="body">
                 {(field) => (
-                  <View style={[styles.richComposer, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                  <View
+                    style={[
+                      styles.richComposer,
+                      { borderColor: colors.border, backgroundColor: colors.card },
+                    ]}
+                  >
                     <View style={styles.editorHeading}>
-                      <Text style={[type.caption, { color: colors.foreground, fontFamily: fonts.semibold }]}>Message</Text>
-                      <Text style={[type.caption, { color: colors.mutedForeground }]}>{field.state.value.length.toLocaleString()} / 10,000</Text>
+                      <Text
+                        style={[
+                          type.caption,
+                          { color: colors.foreground, fontFamily: fonts.semibold },
+                        ]}
+                      >
+                        Message
+                      </Text>
+                      <Text style={[type.caption, { color: colors.mutedForeground }]}>
+                        {field.state.value.length.toLocaleString()} / 10,000
+                      </Text>
                     </View>
-                    <View style={[styles.formatToolbar, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                      {([
-                        { label: "Bold", icon: <Bold size={18} color={colors.foreground} />, before: "**", after: "**" },
-                        { label: "Italic", icon: <Italic size={18} color={colors.foreground} />, before: "*", after: "*" },
-                        { label: "Underline", icon: <Underline size={18} color={colors.foreground} />, before: "++", after: "++" },
-                        { label: "Strikethrough", icon: <Strikethrough size={18} color={colors.foreground} />, before: "~~", after: "~~" },
-                        { label: "Bulleted list", icon: <List size={18} color={colors.foreground} />, before: "\n- ", after: "" },
-                        { label: "Numbered list", icon: <ListOrdered size={18} color={colors.foreground} />, before: "\n1. ", after: "" },
-                      ]).map((action) => (
-                        <Pressable key={action.label} accessibilityRole="button" accessibilityLabel={action.label}
-                          onPress={() => {
-                            const value = field.state.value;
-                            const start = Math.min(bodySelection.start, bodySelection.end);
-                            const end = Math.max(bodySelection.start, bodySelection.end);
-                            const selected = value.slice(start, end);
-                            const insertion = selected ? action.before + selected + action.after : action.before + action.after;
-                            const next = value.slice(0, start) + insertion + value.slice(end);
-                            field.handleChange(next.slice(0, 10_000));
-                            const cursor = selected ? start + insertion.length : start + action.before.length;
-                            setBodySelection({ start: cursor, end: cursor });
-                          }}
-                          style={({ pressed }) => [styles.formatButton, { backgroundColor: pressed ? colors.accent : "transparent" }]}>
-                          {action.icon}
-                        </Pressable>
-                      ))}
-                    </View>
-                    <TextInput
-                      accessibilityLabel="Message"
-                      value={field.state.value}
-                      onChangeText={field.handleChange}
-                      onSelectionChange={(event) => setBodySelection(event.nativeEvent.selection)}
-                      selection={bodySelection}
-                      placeholder="Write your message here…"
-                      placeholderTextColor={colors.mutedForeground}
-                      multiline
-                      textAlignVertical="top"
-                      maxLength={10_000}
-                      style={[styles.messageInput, { color: colors.foreground }]}
-                    />
-                    <Text style={[type.caption, { color: colors.mutedForeground, paddingHorizontal: spacing.md, paddingBottom: spacing.sm }]}>
-                      Select text and use the toolbar to format it. You can also create bullet and numbered lists.
+                    <EditorKeyboardAvoidingView style={styles.editorKeyboard}>
+                      <View style={styles.editorSurface}>
+                        <RichText editor={editor} />
+                      </View>
+                      <View
+                        style={[
+                          styles.editorToolbar,
+                          { borderTopColor: colors.border, backgroundColor: colors.card },
+                        ]}
+                      >
+                        <Toolbar editor={editor} />
+                      </View>
+                    </EditorKeyboardAvoidingView>
+                    <Text
+                      style={[
+                        type.caption,
+                        {
+                          color: colors.mutedForeground,
+                          paddingHorizontal: spacing.md,
+                          paddingBottom: spacing.sm,
+                        },
+                      ]}
+                    >
+                      Format your message with the toolbar. Lists, emphasis and other rich
+                      text are saved with the message.
                     </Text>
                   </View>
                 )}
@@ -515,6 +524,8 @@ const styles = StyleSheet.create({
   richComposer: { borderWidth: 1.5, borderRadius: radius.lg, overflow: "hidden" },
   editorHeading: { minHeight: 44, paddingHorizontal: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   formatToolbar: { flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
-  formatButton: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  messageInput: { minHeight: 220, maxHeight: 360, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.md, fontSize: 16, lineHeight: 24 },
+
+  editorKeyboard: { minHeight: 280 },
+  editorSurface: { minHeight: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  editorToolbar: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.xs },
 });
