@@ -25,7 +25,7 @@ export default function StudentTimetableScreen() {
             <SkeletonRow />
             <SkeletonRow />
           </Card>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <ErrorState
             title="Unable to load your timetable"
             message="Check your connection and try again."

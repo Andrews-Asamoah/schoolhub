@@ -1,4 +1,4 @@
-import { hueForName, modulePalette } from "@/theme/palette";
+import { modulePalette } from "@/theme/palette";
 import { Image, type ImageProps } from "expo-image";
 import { useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
@@ -13,11 +13,11 @@ type Props = {
   cachePolicy?: ImageProps["cachePolicy"];
 };
 
-/** Photo, or initials on a gradient that stays the same for a given name. */
+/** Photo, or initials on a neutral tile. */
 export function Avatar({ name, uri, size = 44, cachePolicy }: Props) {
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const { scheme } = useTheme();
-  const p = modulePalette(hueForName(name), scheme);
+  const p = modulePalette("indigo", scheme);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)

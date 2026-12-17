@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/Typography";
@@ -14,7 +13,6 @@ type Props = {
   disabled?: boolean;
   icon?: ReactNode;
   block?: boolean;
-  haptic?: boolean;
 };
 
 export function Button({
@@ -25,7 +23,6 @@ export function Button({
   disabled,
   icon,
   block = true,
-  haptic = true,
 }: Props) {
   const { colors, heroGradient } = useTheme();
   const inactive = !!(disabled || loading);
@@ -50,10 +47,7 @@ export function Button({
       accessibilityState={{ disabled: inactive, busy: !!loading }}
       accessibilityLabel={label}
       disabled={inactive}
-      onPress={() => {
-        if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onPress?.();
-      }}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         block ? styles.block : styles.inline,
@@ -89,7 +83,7 @@ const styles = StyleSheet.create({
   inline: { alignSelf: "flex-start" },
   button: {
     minHeight: 50,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

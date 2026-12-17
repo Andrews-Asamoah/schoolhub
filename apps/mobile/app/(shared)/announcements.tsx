@@ -79,7 +79,7 @@ export default function AnnouncementsScreen() {
             <SkeletonRow />
             <SkeletonRow />
           </Card>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <ErrorState
             title="Unable to load announcements"
             message="Check your connection and try again."

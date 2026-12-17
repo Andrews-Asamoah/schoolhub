@@ -14,6 +14,7 @@ import { useToast } from "@/components/Toast";
 import { SessionChangedError } from "@/lib/api-error";
 import { flushRegisterQueue, pendingRegisterCount } from "@/lib/register-queue";
 import { sessionStore, useSession } from "@/lib/session";
+import { useOfflinePrefetch } from "./useOfflinePrefetch";
 
 type RegisterSync = {
   pending: number;
@@ -27,6 +28,7 @@ const RegisterSyncContext = createContext<RegisterSync | null>(null);
 export function RegisterSyncProvider({ children }: { children: ReactNode }) {
   const { subdomain } = useSession();
   const revision = sessionStore.getRevision();
+  useOfflinePrefetch();
   const queryClient = useQueryClient();
   const { show } = useToast();
   const [pending, setPending] = useState(0);

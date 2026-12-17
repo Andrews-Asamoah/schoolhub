@@ -430,7 +430,10 @@ beforeEach(() => {
 });
 test("teacher classes reuse the assigned classes from the home query", async () => {
   await render(<TeacherClasses />);
-  expect(screen.getByText("View JHS 1 roster")).toBeVisible();
+  expect(screen.getByText("JHS 1")).toBeVisible();
+  expect(screen.getByText("Mark register")).toBeVisible();
+  expect(screen.queryByText("View register")).toBeNull();
+  expect(screen.queryByText(/marks$/)).toBeNull();
   expect(mockQuery).toHaveBeenCalledWith(["overview"]);
   expect(mockQuery.mock.calls.every(([parts]) => parts[0] === "overview")).toBe(
     true,

@@ -35,7 +35,7 @@ export default function GuardianNoticesScreen() {
             <SkeletonRow />
             <SkeletonRow />
           </Card>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <ErrorState
             title="Unable to load notices"
             message="Check your connection and try again."

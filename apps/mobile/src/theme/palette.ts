@@ -41,20 +41,20 @@ export const hueGradientEnd: Record<Hue, string> = {
  */
 export const neutrals = {
   light: {
-    background: "#F5F6FB",
+    background: "#F6F7F9",
     card: "#FFFFFF",
     elevated: "#FFFFFF",
-    foreground: "#0E1127",
-    mutedForeground: "#565B78",
-    border: "#E7E9F4",
-    input: "#C8CCE3",
+    foreground: "#111827",
+    mutedForeground: "#525A6A",
+    border: "#E5E7EB",
+    input: "#CBD0D8",
     primary: "#4F46E5",
     primaryForeground: "#FFFFFF",
     accent: "#EAE8FF",
     accentForeground: "#2E2A8F",
-    secondary: "#EDEBFA",
-    secondaryForeground: "#2A2750",
-    muted: "#ECEAF9",
+    secondary: "#EEF0F3",
+    secondaryForeground: "#1F2937",
+    muted: "#EEF0F3",
     ring: "#7C6CF5",
   },
   dark: {
@@ -74,16 +74,6 @@ export const neutrals = {
     muted: "#182438",
     ring: "#9AA9FF",
   },
-} as const;
-/**
- * Strength of the colour washes painted behind every screen. Exported so the
- * contrast audit tests exactly what the Backdrop renders.
- */
-export const backdropAlpha = {
-  light: { primary: 0.16, secondary: 0.1, tertiary: 0.08 },
-  // Brand glows are deliberately restrained on dark surfaces; the neutral
-  // canvas and card hierarchy should remain the dominant visual structure.
-  dark: { primary: 0.12, secondary: 0.07, tertiary: 0.045 },
 } as const;
 function rgb(hex: string) {
   const h = hex.slice(1);
@@ -139,56 +129,11 @@ export function ensureContrast(
   }
   return target;
 }
-/**
- * The strongest wash (up to `max`) of `color` over `under` that still leaves
- * body and muted text at 4.5:1. A bright or hostile tenant colour is
- * therefore dimmed automatically instead of ever hurting legibility.
- */
-export function readableWash(
-  color: string,
-  under: string,
-  scheme: PaletteScheme,
-  max: number,
-): number {
-  const n = neutrals[scheme];
-  for (let i = 0; i <= 24; i++) {
-    const alpha = max * (1 - i / 24);
-    const bg = blend(under, color, alpha);
-    if (
-      contrast(n.foreground, bg) >= 4.5 &&
-      contrast(n.mutedForeground, bg) >= 4.5
-    )
-      return alpha;
-  }
-  return 0;
-}
-/**
- * The three backdrop glows for a pair of brand colours. Each is measured on
- * top of the ones before it, the worst case where they all overlap.
- */
-export function backdropWashes(
-  primary: string,
-  secondary: string,
-  scheme: PaletteScheme,
-) {
-  const n = neutrals[scheme];
-  const max = backdropAlpha[scheme];
-  const a = readableWash(primary, n.background, scheme, max.primary);
-  const under = blend(n.background, primary, a);
-  const b = readableWash(secondary, under, scheme, max.secondary);
-  const underSecondary = blend(under, secondary, b);
-  const mid = blend(primary, secondary, 0.5);
-  const c = readableWash(mid, underSecondary, scheme, max.tertiary);
-  return {
-    primary: { color: primary, alpha: a },
-    secondary: { color: secondary, alpha: b },
-    tertiary: { color: mid, alpha: c },
-    /** The darkest-case colour text can land on. */
-    composite: blend(underSecondary, mid, c),
-  };
-}
+const statusHues = new Set<Hue>(["emerald", "amber", "rose"]);
+const neutralHue = ["#475569", "#CBD5E1"] as const;
 export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {
-  const [solid, darkInk] = hueValues[hue];
+  const status = statusHues.has(hue);
+  const [solid, darkInk] = status ? hueValues[hue] : neutralHue;
   const base = neutrals[scheme];
   const tint = blend(
     base.card,
@@ -207,25 +152,11 @@ export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {
       scheme === "light" ? 0.22 : 0.3,
     ),
     onSolid: "#FFFFFF",
-    gradient: [solid, ensureContrast(hueGradientEnd[hue], "#FFFFFF")] as const,
+    gradient: [
+      solid,
+      status ? ensureContrast(hueGradientEnd[hue], "#FFFFFF") : solid,
+    ] as const,
   };
-}
-/** A stable hue for a name, so avatars keep their colour between screens. */
-export function hueForName(name: string): Hue {
-  const order: Hue[] = [
-    "indigo",
-    "violet",
-    "pink",
-    "rose",
-    "orange",
-    "amber",
-    "emerald",
-    "teal",
-    "sky",
-  ];
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return order[h % order.length]!;
 }
 export function brandPalette(
   primary?: string | null,

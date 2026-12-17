@@ -19,7 +19,6 @@ import {
 import { FontPreviewContext, Text } from "@/components/Typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { elevation, fonts, radius, spacing, useTheme } from "@/theme/theme";
-import { modulePalette, type Hue } from "@/theme/palette";
 import { useSetTabBarInset } from "./TabBarInset";
 
 export type TabBarProps = Parameters<
@@ -39,10 +38,8 @@ export function PortalTabBar({
   descriptors,
   emitter,
   navigateToTab,
-  hues = {},
   preloadFromHome,
 }: TabBarProps & {
-  hues?: Readonly<Record<string, Hue>>;
   preloadFromHome?: Href;
 }) {
   const { colors, scheme, reduceMotion } = useTheme();
@@ -155,7 +152,7 @@ export function PortalTabBar({
 
   const items = tabs.map(({ route, options, label }, index) => {
     const selected = index === active;
-    const palette = modulePalette(hues[route.name] ?? "indigo", scheme);
+    const palette = { tint: colors.accent, ink: colors.accentForeground };
     const badge = options?.tabBarBadge;
     const hasBadge =
       badge != null && badge !== "" && badge !== 0 && badge !== "0";

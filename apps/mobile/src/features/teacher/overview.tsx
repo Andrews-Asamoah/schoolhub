@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   ListChecks,
+  UsersRound,
 } from "lucide-react-native";
 import { View } from "react-native";
 import { useCallback, useState } from "react";
@@ -20,7 +21,6 @@ import {
   getRoster,
   getTeacherStudent,
   getTeacherStudentRecords,
-  getTeacherStudentSubjects,
   getTeacherStudentAttendance,
   getTeacherStudentReport,
 } from "@/api/teacher";
@@ -31,10 +31,14 @@ import { formatCalendarDate } from "@/components/CalendarDateField";
 import { Button } from "@/components/Button";
 import { SearchBar } from "@/components/Fields";
 import { StudentProfileCard } from "@/features/shared/StudentProfileCard";
+import { AttendanceRecordCard } from "@/features/shared/AttendanceRecordCard";
+import { FlashList } from "@shopify/flash-list";
+import { Avatar } from "@/components/Avatar";
+import { Card } from "@/components/Surface";
 import { BarChart } from "@/components/Charts";
 import { ModuleTile, StatusPill } from "@/components/ModulePrimitives";
 import { formatDateTime } from "@/features/shared/format";
-import { spacing, useTheme } from "@/theme/theme";
+import { radius, spacing, useTheme } from "@/theme/theme";
 import { HeroCard } from "@/components/HeroCard";
 export { default as TeacherTimetable } from "./TimetableBrowser";
 const go = (path: string, params?: Record<string, string>) =>
@@ -258,55 +262,42 @@ export function TeacherClasses() {
   const teaching = useTeacherQuery(["overview"], (signal) =>
     getTeaching({ signal }),
   );
-  const [search, setSearch] = useState("");
-  const normalizedSearch = search.trim().toLowerCase();
-  const classes =
-    teaching.data?.classes.filter((c) =>
-      c.name.toLowerCase().includes(normalizedSearch),
-    ) ?? [];
+  const { colors } = useTheme();
+  // Homeroom first: it is the class that needs a register every day.
+  const classes = [...(teaching.data?.classes ?? [])].sort(
+    (x, y) => Number(y.isClassTeacher) - Number(x.isClassTeacher),
+  );
   return (
     <TeacherPage title="Classes" query={teaching}>
-      <LinkButton
-        label="Class directory"
-        href="/(teacher)/teacher-class-directory"
-      />
-      <SearchBar label="Search classes" value={search} onChange={setSearch} />
       <QueryState query={teaching} empty={!classes.length}>
         {classes.map((c) => (
-          <Panel key={c.id} title={c.name}>
-            <Copy>
-              {c.studentCount} pupils ·{" "}
-              {c.isClassTeacher ? "Class teacher" : "Subject teacher"}
-            </Copy>
-            {c.subjects.map((subject) => (
-              <LinkButton
-                key={subject.id}
-                label={`Enter ${subject.name} marks`}
-                href={{
-                  pathname: "/(teacher)/teacher-score-entry",
-                  params: { classId: c.id, subjectId: subject.id },
-                }}
+          <Card key={c.id}>
+            <View style={{ gap: spacing.sm }}>
+              <ListRow
+                title={c.name}
+                subtitle={`${c.studentCount} pupils${c.isClassTeacher ? " · Class teacher" : ""}`}
+                leading={<UsersRound size={20} color={colors.primary} />}
+                chevron
+                onPress={() =>
+                  go("/(teacher)/teacher-roster", { classId: c.id })
+                }
               />
-            ))}
-            <LinkButton
-              label={`View ${c.name} roster`}
-              href={
-                {
-                  pathname: "/(teacher)/teacher-roster",
-                  params: { classId: c.id },
-                } as Href
-              }
-            />
-            <LinkButton
-              label={c.isClassTeacher ? "Mark register" : "View register"}
-              href={
-                {
-                  pathname: "/(teacher)/teacher-register",
-                  params: { classId: c.id },
-                } as Href
-              }
-            />
-          </Panel>
+              {c.isClassTeacher ? (
+                <Button
+                  label="Mark register"
+                  icon={
+                    <ClipboardCheck
+                      size={18}
+                      color={colors.primaryForeground}
+                    />
+                  }
+                  onPress={() =>
+                    go("/(teacher)/teacher-register", { classId: c.id })
+                  }
+                />
+              ) : null}
+            </View>
+          </Card>
         ))}
       </QueryState>
     </TeacherPage>
@@ -314,30 +305,76 @@ export function TeacherClasses() {
 }
 export function TeacherRoster() {
   const { classId = "" } = useLocalSearchParams<{ classId: string }>();
+  const teaching = useTeacherQuery(["overview"], (signal) =>
+    getTeaching({ signal }),
+  );
   const q = useTeacherQuery(
     ["roster", classId],
     (signal) => getRoster({ signal, params: { id: classId } }),
     !!classId,
   );
+  const { colors } = useTheme();
+  const klass = teaching.data?.classes.find((c) => c.id === classId);
   const [search, setSearch] = useState("");
-  const rows =
-    q.data?.filter((s) =>
-      `${s.profile.firstName} ${s.profile.lastName}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-    ) ?? [];
+  const term = search.trim().toLowerCase();
+  const rows = [...(q.data ?? [])]
+    .map((s) => ({
+      ...s,
+      name: `${s.profile.firstName} ${s.profile.lastName}`,
+    }))
+    .sort((x, y) => x.name.localeCompare(y.name))
+    .filter((s) =>
+      `${s.name} ${s.admissionNumber ?? ""}`.toLowerCase().includes(term),
+    );
   return (
-    <TeacherPage title="Class roster" query={q} back>
-      <SearchBar label="Search pupils" value={search} onChange={setSearch} />
-      <QueryState query={q} empty={!rows.length}>
-        {rows.map((s) => (
-          <ListRow
-            key={s.id}
-            title={`${s.profile.firstName} ${s.profile.lastName}`}
-            subtitle={s.admissionNumber ?? undefined}
-            onPress={() => go("/(teacher)/teacher-pupil", { studentId: s.id })}
-          />
-        ))}
+    <TeacherPage
+      title={klass?.name ?? "Class roster"}
+      subtitle={q.data ? `${q.data.length} pupils` : undefined}
+      query={q}
+      back
+      scroll={false}
+    >
+      <SearchBar
+        label="Search by name or admission number"
+        value={search}
+        onChange={setSearch}
+      />
+      <QueryState query={q} empty={!q.data?.length}>
+        <FlashList
+          data={rows}
+          keyExtractor={(s) => s.id}
+          keyboardShouldPersistTaps="handled"
+          refreshing={q.isRefetching}
+          onRefresh={() => void q.refetch()}
+          ListEmptyComponent={<Copy>No pupils match this search.</Copy>}
+          renderItem={({ item, index }) => (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderTopWidth: index === 0 ? 1 : 0,
+                borderTopLeftRadius: index === 0 ? radius.md : 0,
+                borderTopRightRadius: index === 0 ? radius.md : 0,
+                borderBottomLeftRadius:
+                  index === rows.length - 1 ? radius.md : 0,
+                borderBottomRightRadius:
+                  index === rows.length - 1 ? radius.md : 0,
+                paddingHorizontal: spacing.lg,
+              }}
+            >
+              <ListRow
+                title={item.name}
+                subtitle={item.admissionNumber ?? undefined}
+                leading={<Avatar name={item.name} size={40} />}
+                chevron
+                onPress={() =>
+                  go("/(teacher)/teacher-pupil", { studentId: item.id })
+                }
+              />
+            </View>
+          )}
+        />
       </QueryState>
     </TeacherPage>
   );
@@ -352,12 +389,6 @@ export function TeacherPupil() {
   const p = useTeacherQuery(
     ["pupil", studentId],
     (signal) => getTeacherStudent({ signal, params: { id: studentId } }),
-    !!studentId,
-  );
-  const subjects = useTeacherQuery(
-    ["pupil-subjects", studentId],
-    (signal) =>
-      getTeacherStudentSubjects({ signal, params: { id: studentId } }),
     !!studentId,
   );
   const a = useTeacherQuery(
@@ -379,15 +410,10 @@ export function TeacherPupil() {
     <TeacherPage
       title="Student profile"
       query={{
-        isRefetching:
-          p.isRefetching ||
-          subjects.isRefetching ||
-          a.isRefetching ||
-          report.isRefetching,
+        isRefetching: p.isRefetching || a.isRefetching || report.isRefetching,
         refetch: () =>
           Promise.all([
             p.refetch(),
-            subjects.refetch(),
             a.refetch(),
             ...(termId ? [report.refetch()] : []),
           ]),
@@ -409,32 +435,9 @@ export function TeacherPupil() {
           </>
         ) : null}
       </QueryState>
-      <Panel title="Subjects">
-        <QueryState query={subjects} empty={!subjects.data?.subjects.length}>
-          {subjects.data?.subjects.map((s) => (
-            <ListRow
-              key={s.subjectId}
-              title={s.name}
-              subtitle={s.teacherName ?? undefined}
-            />
-          ))}
-        </QueryState>
-      </Panel>
-      <Panel title="Attendance">
-        <QueryState query={a}>
-          <Copy>{a.data?.recordedDays ?? 0} recorded days</Copy>
-          <Copy>
-            {a.data?.attendanceRate == null
-              ? "Attendance rate unavailable"
-              : `${a.data.attendanceRate}% attendance`}
-          </Copy>
-          {Object.entries(a.data?.summary ?? {}).map(([status, count]) => (
-            <Copy key={status}>
-              {status}: {count}
-            </Copy>
-          ))}
-        </QueryState>
-      </Panel>
+      <QueryState query={a}>
+        {a.data ? <AttendanceRecordCard {...a.data} /> : null}
+      </QueryState>
       <Panel title="Current assessment results">
         <QueryState query={teaching} empty={!termId}>
           {termId ? (

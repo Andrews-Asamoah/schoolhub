@@ -150,7 +150,7 @@ export default function StudentHomeScreen() {
             <TodaySchedule
               entries={timetable.data?.entries}
               loading={timetable.isPending}
-              failed={timetable.isError}
+              failed={timetable.isError && !timetable.data}
               onRetry={() => void timetable.refetch()}
               onOpen={go("/(student)/my-timetable")}
             />
@@ -163,7 +163,7 @@ export default function StudentHomeScreen() {
               <Card>
                 {assignments.isPending ? (
                   <SkeletonRow />
-                ) : assignments.isError ? (
+                ) : assignments.isError && !assignments.data ? (
                   <ErrorState
                     title="Assignments unavailable"
                     message="Your assignments could not be loaded."
@@ -319,7 +319,7 @@ export default function StudentHomeScreen() {
               <Card>
                 {announcements.isPending ? (
                   <SkeletonRow />
-                ) : announcements.isError ? (
+                ) : announcements.isError && !announcements.data ? (
                   <ErrorState
                     title="Notices unavailable"
                     message="School announcements could not be loaded."

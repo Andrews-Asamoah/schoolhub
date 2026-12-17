@@ -75,7 +75,7 @@ export default function StudentLearningScreen() {
               <SkeletonRow />
               <SkeletonRow />
             </>
-          ) : assignments.isError ? (
+          ) : assignments.isError && !assignments.data ? (
             <ErrorState
               title="Unable to load assignments"
               message="Check your connection and try again."

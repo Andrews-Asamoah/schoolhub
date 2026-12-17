@@ -35,53 +35,14 @@ export function HeroCard({
   const logo = logoUrl ?? tenant?.logoUrl;
   const colors = heroGradient ?? (["#4F46E5", "#9333EA"] as const);
   return (
-    <View
-      style={[{ borderRadius: radius.xl + 4 }, elevation(scheme, 2, colors[0])]}
-    >
-      <View style={{ borderRadius: radius.xl + 4, overflow: "hidden" }}>
+    <View style={[{ borderRadius: radius.md }, elevation(scheme, 1)]}>
+      <View style={{ borderRadius: radius.md, overflow: "hidden" }}>
         <LinearGradient
-          colors={colors}
+          colors={[colors[0], colors[0]]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ padding: 24, gap: 16 }}
         >
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              top: -70,
-              right: -50,
-              width: 220,
-              height: 220,
-              borderRadius: 110,
-              backgroundColor: "rgba(255,255,255,0.13)",
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              top: 40,
-              right: 64,
-              width: 72,
-              height: 72,
-              borderRadius: 36,
-              borderWidth: 14,
-              borderColor: "rgba(255,255,255,0.08)",
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              bottom: -90,
-              left: -60,
-              width: 200,
-              height: 200,
-              borderRadius: 100,
-              backgroundColor: "rgba(255,255,255,0.08)",
-            }}
-          />
           <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
             {logo ? (
               <Image

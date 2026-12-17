@@ -63,7 +63,7 @@ test("tab bar hides hidden routes, announces badges and honours prevented naviga
   }
   await render(
     <TabBarInsetProvider>
-      <PortalTabBar {...props} hues={{ schedule: "violet" }} />
+      <PortalTabBar {...props} />
       <Inset />
     </TabBarInsetProvider>,
   );

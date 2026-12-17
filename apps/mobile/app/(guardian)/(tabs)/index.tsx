@@ -152,7 +152,7 @@ export default function GuardianHomeScreen() {
             <TodaySchedule
               entries={timetable.data?.entries}
               loading={timetable.isPending}
-              failed={timetable.isError}
+              failed={timetable.isError && !timetable.data}
               onRetry={() => void timetable.refetch()}
               onOpen={go("/(guardian)/timetable")}
             />
@@ -252,7 +252,7 @@ export default function GuardianHomeScreen() {
               <Card>
                 {notices.isPending ? (
                   <SkeletonRow />
-                ) : notices.isError ? (
+                ) : notices.isError && !notices.data ? (
                   <ErrorState
                     title="Notices unavailable"
                     message="School announcements could not be loaded."

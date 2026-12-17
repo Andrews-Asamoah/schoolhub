@@ -67,7 +67,11 @@ export function useDraft<T>(
   );
   // Writes directly, so it still works if the screen closed during a save.
   const discard = useCallback(() => {
-    setState({ key, value: empty, touched: false, restored: false });
+    setState((current) =>
+      current.key === key
+        ? { key, value: empty, touched: false, restored: false }
+        : current,
+    );
     void writeDraft(key, null).catch(() => undefined);
   }, [key, empty]);
 

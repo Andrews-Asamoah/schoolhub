@@ -101,6 +101,10 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
           style={[
             inputStyle,
             { color: colors.foreground, fontFamily: fonts.regular },
+            // Marks and amounts line up.
+            input.keyboardType === "decimal-pad" && {
+              fontVariant: ["tabular-nums"],
+            },
           ]}
         />
         {secret ? (
@@ -143,7 +147,7 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
 const styles = StyleSheet.create({
   box: {
     minHeight: 54,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

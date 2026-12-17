@@ -25,7 +25,7 @@ export default function AnnouncementDetailsScreen() {
     >
       {query.isPending ? (
         <SkeletonHero />
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <ErrorState
           title="Unable to load this announcement"
           message="Check your connection and try again."

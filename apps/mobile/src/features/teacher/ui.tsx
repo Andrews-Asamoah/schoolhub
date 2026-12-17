@@ -79,7 +79,12 @@ export function QueryState({
   empty = false,
   children,
 }: {
-  query: { isPending: boolean; isError: boolean; refetch: () => unknown };
+  query: {
+    isPending: boolean;
+    isError: boolean;
+    data?: unknown;
+    refetch: () => unknown;
+  };
   empty?: boolean;
   children: ReactNode;
 }) {
@@ -90,7 +95,7 @@ export function QueryState({
         <SkeletonRow />
       </View>
     );
-  if (query.isError)
+  if (query.isError && query.data === undefined)
     return (
       <ErrorState
         title="Unable to load teacher data"

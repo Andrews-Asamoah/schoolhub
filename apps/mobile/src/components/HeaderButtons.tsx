@@ -2,9 +2,8 @@ import { router, type Href } from "expo-router";
 import { ArrowLeft, LayoutGrid } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { type, useTheme } from "@/theme/theme";
+import { useTheme } from "@/theme/theme";
 import { useNavEntry } from "./navigation-context";
-import { Text } from "./Typography";
 
 /** Round 44 pt icon button used for every control in the app bar. */
 export function HeaderIconButton({
@@ -77,7 +76,6 @@ export function AccountButton() {
       ]}
     >
       <LayoutGrid size={18} color={colors.foreground} accessible={false} />
-      {/* <Text style={[type.bodyStrong, { color: colors.foreground }]}>More</Text> */}
     </Pressable>
   );
 }

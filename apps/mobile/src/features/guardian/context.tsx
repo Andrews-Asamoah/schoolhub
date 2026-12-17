@@ -31,12 +31,12 @@ export function GuardianProvider({ children }: { children: ReactNode }) {
       activeWard,
       selectWard: setSelectedId,
       isPending,
-      isError,
+      isError: isError && !data,
       refetch: () => {
         void refetch();
       },
     }),
-    [activeWard, isError, isPending, refetch, wards],
+    [activeWard, data, isError, isPending, refetch, wards],
   );
   return (
     <GuardianContext.Provider value={value}>

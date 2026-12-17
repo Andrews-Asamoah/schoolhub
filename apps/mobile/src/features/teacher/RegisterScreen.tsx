@@ -28,6 +28,7 @@ import {
   registerStatus,
   type RegisterDraft,
 } from "./register";
+import { formatDate } from "@/lib/dates";
 import { draftKey } from "@/lib/drafts";
 import { useDraft } from "@/lib/use-draft";
 import { TeacherPage, QueryState, Panel, Copy } from "./ui";
@@ -413,7 +414,7 @@ function RegisterBody() {
                         .map((d) => (
                           <Button
                             key={d.date}
-                            label={`${d.date}: ${d.missing} unmarked${d.historical ? " (historical)" : ""}`}
+                            label={`${formatDate(d.date)}: ${d.missing} unmarked${d.historical ? " (historical)" : ""}`}
                             variant="ghost"
                             disabled={mutation.isPending}
                             onPress={() => changeDate(d.date)}
@@ -429,7 +430,7 @@ function RegisterBody() {
                         .map((d) => (
                           <Button
                             key={d}
-                            label={d}
+                            label={formatDate(d)}
                             variant="ghost"
                             disabled={mutation.isPending}
                             onPress={() => changeDate(d)}
@@ -462,7 +463,7 @@ function RegisterBody() {
             setDate(discard);
             setDiscard(null);
             mutation.reset();
-            refresh();
+            void Promise.all([query.refetch(), calendar.refetch()]);
           }
         }}
       />

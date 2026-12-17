@@ -14,7 +14,6 @@ import { useTabBarInset } from "./TabBarInset";
 import { OfflineBanner } from "./OfflineBanner";
 import { AccountButton, HeaderBackButton } from "./HeaderButtons";
 import { useHeaderOverride, useNavEntry } from "./navigation-context";
-import { Backdrop } from "./Backdrop";
 
 type Props = {
   title?: string;
@@ -59,7 +58,6 @@ export function Screen({
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
-      <Backdrop />
       {hasHeader ? (
         <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
           <View style={styles.bar}>
@@ -140,5 +138,11 @@ const styles = StyleSheet.create({
   heading: { flex: 1, minWidth: 0, gap: 2 },
   action: { flexShrink: 0, maxWidth: "50%" },
   below: { marginTop: spacing.md },
-  content: { paddingHorizontal: spacing.lg },
+  // Keeps lines readable on tablets.
+  content: {
+    paddingHorizontal: spacing.lg,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
 });

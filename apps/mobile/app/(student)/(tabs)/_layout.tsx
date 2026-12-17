@@ -20,17 +20,7 @@ export default function StudentTabs() {
         <Tabs
           backBehavior="history"
           tabBar={(props) => (
-            <PortalTabBar
-              {...props}
-              preloadFromHome="/(student)/my-learning"
-              hues={{
-                index: "indigo",
-                "my-timetable": "violet",
-                "my-learning": "orange",
-                "student-inbox": "sky",
-                resources: "amber",
-              }}
-            />
+            <PortalTabBar {...props} preloadFromHome="/(student)/my-learning" />
           )}
           screenOptions={{ headerShown: false, lazy: true }}
         >

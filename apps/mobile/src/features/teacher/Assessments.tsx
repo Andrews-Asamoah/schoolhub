@@ -184,10 +184,17 @@ export function TeacherScoreEntry() {
   );
 }
 type Marks = Record<string, { text: string; expectedMarks: number | null }>;
-type Work = { marks: Marks; excused: string[] | null };
+type Work = {
+  marks: Marks;
+  excused: string[] | null;
+  /** Set while the marks are a correction request; holds the reason. */
+  reason?: string | null;
+};
 const noWork: Work = { marks: {}, excused: null };
 const hasNoWork = (work: Work) =>
-  work.excused === null && !Object.keys(work.marks).length;
+  work.excused === null &&
+  work.reason == null &&
+  !Object.keys(work.marks).length;
 function AssessmentEditor({
   sheet,
   onTemplate,
@@ -223,7 +230,10 @@ function AssessmentEditor({
   const excused = work.excused ?? serverExcused;
   const setDraft = (next: (previous: Marks) => Marks) =>
     setWork((previous) => ({ ...previous, marks: next(previous.marks) }));
-  const clearMarks = () => setWork((previous) => ({ ...previous, marks: {} }));
+  const clearMarks = () => {
+    if (work.excused === null) discardWork();
+    else setWork((previous) => ({ ...previous, marks: {}, reason: null }));
+  };
   // Only a choice that differs from the server counts as unsaved work.
   const setExcused = (next: (previous: string[]) => string[]) =>
     setWork((previous) => {
@@ -237,9 +247,11 @@ function AssessmentEditor({
   const pupils = sheet.students.filter((pupil) =>
     pupil.name.toLowerCase().includes(pupilSearch.trim().toLowerCase()),
   );
-  const [correcting, setCorrecting] = useState(false);
+  const correcting = work.reason != null;
+  const reason = work.reason ?? "";
+  const setReason = (next: string | null) =>
+    setWork((previous) => ({ ...previous, reason: next }));
   const [importing, setImporting] = useState(false);
-  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const saveMutation = useScopedMutation(saveTeacherAssessment);
@@ -296,8 +308,6 @@ function AssessmentEditor({
         await correctionMutation.mutateAsync({
           request: { ...ref, reason, items: entries(), applyNow: false },
         });
-        setCorrecting(false);
-        setReason("");
         setNotice("Correction sent for approval.");
       } else {
         await saveMutation.mutateAsync({
@@ -474,8 +484,6 @@ function AssessmentEditor({
           disabled={(!dirty && !absenceChanged && !correcting) || pending}
           onPress={() => {
             discardWork();
-            setCorrecting(false);
-            setReason("");
             setError("");
           }}
         />
@@ -491,7 +499,7 @@ function AssessmentEditor({
           <Button
             label="Request correction"
             variant="secondary"
-            onPress={() => setCorrecting(true)}
+            onPress={() => setReason("")}
           />
         ) : null}
         {sheet.canSubmit && sheet.students.length && !correcting ? (

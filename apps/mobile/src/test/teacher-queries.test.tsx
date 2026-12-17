@@ -17,7 +17,7 @@ function setup() {
   );
   return { client, wrapper };
 }
-test("teacher data is school and role scoped, never opted into disk persistence", async () => {
+test("teacher data is school and role scoped, only offline teaching data is opted into disk", async () => {
   const { client, wrapper } = setup();
   const load = jest.fn(async () => [{ id: "fixture" }]);
   const { result, unmount } = await renderHook(
@@ -29,8 +29,19 @@ test("teacher data is school and role scoped, never opted into disk persistence"
   expect(query?.queryKey).toEqual(
     teacherKey("school", "register", "class", "2026-11-03"),
   );
-  expect(query?.meta?.persist).toBe(false);
+  expect(query?.meta).toEqual({ persist: true, privacy: "offline" });
   expect(load).toHaveBeenCalledWith(expect.any(AbortSignal));
+  await unmount();
+  client.clear();
+});
+test("pupil profiles stay in memory", async () => {
+  const { client, wrapper } = setup();
+  const { result, unmount } = await renderHook(
+    () => useTeacherQuery(["pupil", "fixture"], async () => ({})),
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(client.getQueryCache().getAll()[0]?.meta?.persist).toBe(false);
   await unmount();
   client.clear();
 });

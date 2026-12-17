@@ -11,6 +11,7 @@ import {
   listAbsenceRequests,
   type absenceStatuses,
 } from "@/api/guardian";
+import { offlineQuery } from "@/lib/query-client";
 import { useSession } from "@/lib/session";
 
 function useGuardianScope() {
@@ -46,7 +47,7 @@ export function useMyWardsQuery() {
     queryKey: guardianKeys.wards(scope.school),
     queryFn: ({ signal }) => listMyWards({ signal }),
     enabled: scope.enabled,
-    meta: { persist: false },
+    ...offlineQuery,
   });
 }
 export function useMyWardQuery(id: string) {
@@ -82,7 +83,7 @@ export function useWardTimetableQuery(id: string) {
     queryKey: guardianKeys.timetable(scope.school, id),
     queryFn: ({ signal }) => getWardTimetable(id, { signal }),
     enabled: scope.enabled && !!id,
-    meta: { persist: false },
+    ...offlineQuery,
   });
 }
 export function useGuardianReportsQuery() {

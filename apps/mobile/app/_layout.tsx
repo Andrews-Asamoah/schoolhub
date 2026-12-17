@@ -2,8 +2,6 @@
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
-import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
-import { Inter_800ExtraBold } from "@expo-google-fonts/inter/800ExtraBold";
 import { useFonts } from "expo-font";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -18,7 +16,8 @@ import { openPortalTool } from "@/lib/portal-tools";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { persistOptions, queryClient } from "@/lib/query-client";
 import { useSession, onSessionEvent } from "@/lib/session";
-import { restoreSession } from "@/lib/restore-session";
+import { restoreSession, retrySession } from "@/lib/restore-session";
+import { onlineManager } from "@tanstack/react-query";
 import { connectQueryLifecycle } from "@/lib/query-lifecycle";
 import { canEnterRole, isAuthorizedSession } from "@/lib/permissions";
 import { useSchoolPush } from "@/features/shared/push";
@@ -38,6 +37,19 @@ function Shell() {
   const session = useSession();
   const { show } = useToast();
   useSchoolPush(openPushUpdates);
+  // Ask the server to confirm an offline session as soon as it can.
+  useEffect(() => {
+    if (!session.offline) return;
+    const verify = () => void retrySession().catch(() => undefined);
+    const unsubscribe = onlineManager.subscribe((online) => {
+      if (online) verify();
+    });
+    const timer = setInterval(verify, 60_000);
+    return () => {
+      unsubscribe();
+      clearInterval(timer);
+    };
+  }, [session.offline]);
   useEffect(
     () =>
       onSessionEvent((event) => {
@@ -91,8 +103,6 @@ export default function RootLayout() {
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
   });
   const session = useSession();
   useEffect(() => {

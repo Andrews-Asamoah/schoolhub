@@ -18,7 +18,7 @@ const {
   contrast,
   brandPalette,
   blend,
-  backdropWashes,
+  ensureContrast,
 } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
@@ -98,11 +98,16 @@ for (const scheme of ["light", "dark"]) {
   ]) {
     const b = brandPalette(primary, "#00FFFF", scheme);
     check(`${scheme} focus`, b.focus, n.card, 3);
-    // Backdrop glows are dimmed per colour; text must stay readable on the
-    // worst case where the primary and secondary glows overlap.
-    const w = backdropWashes(b.focus, b.gradient[1], scheme);
-    check(`${scheme} backdrop body`, n.foreground, w.composite);
-    check(`${scheme} backdrop muted`, n.mutedForeground, w.composite);
+    // The school colour is also the primary button and selected-item colour.
+    const wash = blend(n.card, b.focus, scheme === "dark" ? 0.16 : 0.1);
+    check(
+      `${scheme} primary button`,
+      contrast("#FFFFFF", b.focus) >= contrast("#0B1220", b.focus)
+        ? "#FFFFFF"
+        : "#0B1220",
+      b.focus,
+    );
+    check(`${scheme} selected item`, ensureContrast(b.focus, wash), wash);
 
     for (let i = 0; i <= 20; i++) {
       const bg = blend(...b.gradient, i / 20);

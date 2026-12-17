@@ -39,7 +39,7 @@ export function StudentProfileCard({ student }: { student: StudentProfile }) {
   ];
 
   return (
-    <Surface hue="violet" style={styles.profile} padding={spacing.xl}>
+    <Surface style={styles.profile} padding={spacing.xl}>
       <View style={styles.identity}>
         <Avatar name={name} uri={profile.image} size={76} cachePolicy="none" />
         <View style={styles.name}>

@@ -7,7 +7,13 @@ import {
   type ReactNode,
 } from "react";
 import { AccessibilityInfo, useColorScheme } from "react-native";
-import { brandPalette, neutrals } from "./palette";
+import {
+  blend,
+  brandPalette,
+  contrast,
+  ensureContrast,
+  neutrals,
+} from "./palette";
 import { darkTokens, lightTokens, type ColorTokens } from "./tokens.generated";
 
 export type Scheme = "light" | "dark";
@@ -22,12 +28,13 @@ export const spacing = {
   xxxl: 32,
   huge: 48,
 } as const;
+/** 8 for inputs, 12 for cards, full for pills. */
 export const radius = {
-  sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 28,
-  sheet: 32,
+  sm: 8,
+  md: 12,
+  lg: 12,
+  xl: 12,
+  sheet: 20,
   pill: 999,
 } as const;
 
@@ -36,8 +43,9 @@ export const fonts = {
   regular: "Inter_400Regular",
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
-  extrabold: "Inter_800ExtraBold",
+  // Three weights only; heavier names map to semibold.
+  bold: "Inter_600SemiBold",
+  extrabold: "Inter_600SemiBold",
 } as const;
 
 export const type = {
@@ -117,20 +125,30 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ThemeValue>(() => {
     const base = scheme === "dark" ? darkTokens : lightTokens;
     const mobile = neutrals[scheme];
+    const brand = brandPalette(
+      tenant?.primaryColor,
+      tenant?.secondaryColor,
+      scheme,
+    );
+    // Every action, link and selected item takes the school colour.
+    const accent = brand.focus;
+    const accentSecondary = brand.gradient[1];
+    const wash = blend(mobile.card, accent, scheme === "dark" ? 0.16 : 0.1);
     const colors: ColorTokens = {
       ...base,
       ...mobile,
       cardForeground: mobile.foreground,
       popover: mobile.elevated,
       popoverForeground: mobile.foreground,
+      primary: accent,
+      ring: accent,
+      primaryForeground:
+        contrast("#FFFFFF", accent) >= contrast("#0B1220", accent)
+          ? "#FFFFFF"
+          : "#0B1220",
+      accent: wash,
+      accentForeground: ensureContrast(accent, wash),
     };
-    const brand = brandPalette(
-      tenant?.primaryColor,
-      tenant?.secondaryColor,
-      scheme,
-    );
-    const accent = brand.focus;
-    const accentSecondary = brand.gradient[1];
     return {
       scheme,
       isDark: scheme === "dark",
@@ -172,32 +190,17 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * Layered, tinted shadows (the depth system). Level 1 rests on the canvas,
- * 2 floats above it (menus, toasts), 3 is chrome. Pass `glow` for a coloured
- * halo under hero cards and primary buttons. Dark mode drops shadows for a
- * faint top highlight, since shadows vanish on dark canvases.
+ * Quiet, neutral shadows. Level 1 rests on the canvas, 2 floats above it
+ * (menus, toasts), 3 is chrome. Dark mode uses a faint top highlight.
  */
 export function elevation(
   scheme: Scheme,
   level: 0 | 1 | 2 | 3 = 1,
-  glow?: string,
 ): { boxShadow: string } | Record<string, never> {
-  if (level === 0 && !glow) return {};
-  if (glow)
-    return {
-      boxShadow: `0px ${6 + level * 4}px ${14 + level * 8}px ${withAlpha(glow, scheme === "dark" ? 0.4 : 0.34)}`,
-    };
+  if (level === 0) return {};
   if (scheme === "dark")
-    return {
-      boxShadow: [
-        "0px 1px 0px rgba(255,255,255,0.05) inset",
-        `0px ${level * 6}px ${level * 14}px rgba(0,0,0,${0.25 + level * 0.1})`,
-      ].join(", "),
-    };
+    return { boxShadow: "0px 1px 0px rgba(255,255,255,0.05) inset" };
   return {
-    boxShadow: [
-      "0px 1px 2px rgba(40,30,120,0.05)",
-      `0px ${level * 4}px ${level * 12}px rgba(60,50,160,${0.05 + level * 0.025})`,
-    ].join(", "),
+    boxShadow: `0px ${level}px ${level * 4}px rgba(16,24,40,${0.04 + level * 0.02})`,
   };
 }

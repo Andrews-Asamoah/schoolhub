@@ -13,6 +13,7 @@ import {
   listMyAssignments,
   listMyPublishedReports,
 } from "@/api/student";
+import { offlineQuery } from "@/lib/query-client";
 import { useSession } from "@/lib/session";
 
 function useStudentScope() {
@@ -54,13 +55,14 @@ export const studentKeys = {
 function useStudentQuery<T>(
   key: readonly unknown[],
   queryFn: (signal: AbortSignal) => Promise<T>,
+  offline = false,
 ) {
   const scope = useStudentScope();
   return useQuery({
     queryKey: key,
     queryFn: ({ signal }) => queryFn(signal),
     enabled: scope.enabled,
-    meta: { persist: false },
+    ...(offline ? offlineQuery : { meta: { persist: false } }),
   });
 }
 export function useMyStudentProfileQuery() {
@@ -107,8 +109,10 @@ export function useSchoolHousesQuery() {
 }
 export function useMyTimetableQuery() {
   const { school } = useStudentScope();
-  return useStudentQuery(studentKeys.timetable(school), (signal) =>
-    getMyTimetable({ signal }),
+  return useStudentQuery(
+    studentKeys.timetable(school),
+    (signal) => getMyTimetable({ signal }),
+    true,
   );
 }
 export function useMyAttendanceQuery() {
@@ -119,8 +123,10 @@ export function useMyAttendanceQuery() {
 }
 export function useMyAssignmentsQuery() {
   const { school } = useStudentScope();
-  return useStudentQuery(studentKeys.assignments(school), (signal) =>
-    listMyAssignments({ signal }),
+  return useStudentQuery(
+    studentKeys.assignments(school),
+    (signal) => listMyAssignments({ signal }),
+    true,
   );
 }
 export function useMyAssessmentReportQuery() {

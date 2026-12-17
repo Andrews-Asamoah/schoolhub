@@ -1,12 +1,5 @@
-import {
-  AESEncryptionKey,
-  AESKeySize,
-  AESSealedData,
-  aesDecryptAsync,
-  aesEncryptAsync,
-} from "expo-crypto";
-import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { secureBox } from "./secure-box";
 
 /**
  * Unsaved teacher work (register marks and score sheets), kept so that leaving a
@@ -16,7 +9,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * days and holds at most 40 drafts (oldest dropped first).
  */
 export const DRAFTS_KEY = "schoolhub:drafts";
-const SECRET_KEY = "schoolhub.drafts-key";
+const box = secureBox(DRAFTS_KEY, "schoolhub.drafts-key");
 const MAX_DRAFTS = 40;
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -31,13 +24,9 @@ function locked<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function load(): Promise<Stored> {
-  const raw = await AsyncStorage.getItem(DRAFTS_KEY);
-  if (!raw) return {};
-  const secret = await SecureStore.getItemAsync(SECRET_KEY);
-  if (!secret) return {};
-  const key = await AESEncryptionKey.import(secret, "base64");
-  const bytes = await aesDecryptAsync(AESSealedData.fromCombined(raw), key);
-  const all = JSON.parse(new TextDecoder().decode(bytes)) as Stored;
+  const text = await box.read();
+  if (!text) return {};
+  const all = JSON.parse(text) as Stored;
   const cutoff = Date.now() - MAX_AGE_MS;
   return Object.fromEntries(
     Object.entries(all).filter(([, draft]) => draft.at >= cutoff),
@@ -52,17 +41,7 @@ async function store(drafts: Stored) {
     await AsyncStorage.removeItem(DRAFTS_KEY);
     return;
   }
-  const secret = await SecureStore.getItemAsync(SECRET_KEY);
-  const key = secret
-    ? await AESEncryptionKey.import(secret, "base64")
-    : await AESEncryptionKey.generate(AESKeySize.AES256);
-  if (!secret)
-    await SecureStore.setItemAsync(SECRET_KEY, await key.encoded("base64"));
-  const sealed = await aesEncryptAsync(
-    new TextEncoder().encode(JSON.stringify(Object.fromEntries(newest))),
-    key,
-  );
-  await AsyncStorage.setItem(DRAFTS_KEY, await sealed.combined("base64"));
+  await box.write(JSON.stringify(Object.fromEntries(newest)));
 }
 
 export const draftKey = (subdomain: string, ...parts: string[]) =>
@@ -91,10 +70,5 @@ export function draftCount(subdomain: string): Promise<number> {
 }
 
 export function clearDrafts(): Promise<void> {
-  return locked(async () => {
-    await Promise.allSettled([
-      AsyncStorage.removeItem(DRAFTS_KEY),
-      SecureStore.deleteItemAsync(SECRET_KEY),
-    ]);
-  });
+  return locked(() => box.clear());
 }

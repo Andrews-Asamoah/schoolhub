@@ -5,13 +5,15 @@ import {
   createSessionStore,
   type SessionStorage,
   type SessionEvent,
+  type OfflineGrant,
 } from "./session-core";
-import { wipeQueryCache } from "./query-client";
+import { OFFLINE_DAYS, wipeQueryCache } from "./query-client";
 import { log } from "./log";
 
 const TOKEN_KEY = "schoolhub.bearer-token";
 const SUBDOMAIN_KEY = "schoolhub:subdomain";
 const ROLE_KEY = "schoolhub:active-role";
+const GRANT_KEY = "schoolhub.offline-grant";
 const LOGOUT_MARKER_KEY = "schoolhub:session-disabled";
 export const sessionStorage: SessionStorage = {
   async readToken() {
@@ -54,12 +56,21 @@ export const sessionStorage: SessionStorage = {
     if (role) entries.push([ROLE_KEY, role]);
     if (entries.length) await AsyncStorage.multiSet(entries);
   },
+  async readGrant() {
+    const raw = await SecureStore.getItemAsync(GRANT_KEY);
+    return raw ? (JSON.parse(raw) as OfflineGrant) : null;
+  },
+  async writeGrant(grant) {
+    if (grant) await SecureStore.setItemAsync(GRANT_KEY, JSON.stringify(grant));
+    else await SecureStore.deleteItemAsync(GRANT_KEY);
+  },
 };
 export const sessionStore = createSessionStore(
   sessionStorage,
-  async (preserveRegister) => {
-    await wipeQueryCache(preserveRegister);
+  async (preserve) => {
+    await wipeQueryCache(preserve);
   },
+  OFFLINE_DAYS * 24 * 60 * 60 * 1000,
 );
 export const useSession = () =>
   useSyncExternalStore(

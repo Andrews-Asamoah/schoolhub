@@ -45,9 +45,7 @@ test("Button exposes its accessible state and blocks disabled/loading actions", 
     screen.getByRole("button", { name: "Continue" }).props.accessibilityState
       .busy,
   ).toBe(true);
-  await result.rerender(
-    <Button label="Continue" onPress={press} haptic={false} />,
-  );
+  await result.rerender(<Button label="Continue" onPress={press} />);
   await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
   expect(press).toHaveBeenCalledTimes(1);
 });
@@ -134,7 +132,7 @@ test("TanStack Form and Zod block incomplete login data and submit validated val
         </form.Field>
         <Button
           label="Submit"
-          haptic={false}
+
           onPress={() => void form.handleSubmit()}
         />
       </>

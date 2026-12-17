@@ -23,13 +23,6 @@ export default function TeacherTabs() {
             <PortalTabBar
               {...props}
               preloadFromHome="/(teacher)/teacher-classes"
-              hues={{
-                index: "indigo",
-                "teacher-classes": "violet",
-                "teacher-assess": "orange",
-                "teacher-assignments": "emerald",
-                "teacher-inbox": "sky",
-              }}
             />
           )}
           screenOptions={{ headerShown: false, lazy: true }}

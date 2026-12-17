@@ -23,13 +23,6 @@ export default function GuardianTabs() {
             <PortalTabBar
               {...props}
               preloadFromHome="/(guardian)/attendance-history"
-              hues={{
-                index: "indigo",
-                "attendance-history": "violet",
-                "account-fees": "emerald",
-                "guardian-inbox": "sky",
-                "guardian-more": "amber",
-              }}
             />
           )}
           screenOptions={{ headerShown: false, lazy: true }}

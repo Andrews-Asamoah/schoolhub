@@ -1,9 +1,4 @@
-import {
-  contrast,
-  neutrals,
-  backdropWashes,
-  modulePalette,
-} from "@/theme/palette";
+import { contrast, neutrals, modulePalette } from "@/theme/palette";
 
 describe("mobile dark palette", () => {
   const dark = neutrals.dark;
@@ -19,24 +14,14 @@ describe("mobile dark palette", () => {
 
   it("keeps controls and accents distinct from the dark canvas", () => {
     expect(contrast(dark.primary, dark.card)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark.primaryForeground, dark.primary)).toBeGreaterThanOrEqual(
-      4.5,
-    );
+    expect(
+      contrast(dark.primaryForeground, dark.primary),
+    ).toBeGreaterThanOrEqual(4.5);
     expect(contrast(dark.accentForeground, dark.accent)).toBeGreaterThanOrEqual(
       4.5,
     );
     expect(
       contrast(dark.secondaryForeground, dark.secondary),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("preserves readable text over tenant-colour backdrop washes", () => {
-    const washes = backdropWashes("#4F46E5", "#0F766E", "dark");
-    expect(
-      contrast(dark.foreground, washes.composite),
-    ).toBeGreaterThanOrEqual(4.5);
-    expect(
-      contrast(dark.mutedForeground, washes.composite),
     ).toBeGreaterThanOrEqual(4.5);
   });
 

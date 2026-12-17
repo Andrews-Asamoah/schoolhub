@@ -56,9 +56,10 @@ async function restoreSavedSession(retry: boolean) {
       (sessionStore.getSnapshot().status !== "loading" &&
         !(
           retry &&
-          ["subscriptionInactive", "restoreUnavailable"].includes(
-            sessionStore.getSnapshot().status,
-          )
+          (sessionStore.getSnapshot().offline ||
+            ["subscriptionInactive", "restoreUnavailable"].includes(
+              sessionStore.getSnapshot().status,
+            ))
         ))
     )
       return;
@@ -88,6 +89,8 @@ async function restoreSavedSession(retry: boolean) {
           error.status === 429 ||
           error.status >= 500))
     ) {
+      // Try the saved grant first, so the reconnect screen never flashes past.
+      await sessionStore.openOffline(ownerRevision);
       sessionStore.markRestoreUnavailable(ownerRevision);
       if (retry)
         throw new Error(
@@ -95,6 +98,7 @@ async function restoreSavedSession(retry: boolean) {
         );
       return;
     }
+    // A passing fault must not end an offline session.
     if (retry)
       throw new Error(
         "Unable to refresh your school session. Try again shortly.",

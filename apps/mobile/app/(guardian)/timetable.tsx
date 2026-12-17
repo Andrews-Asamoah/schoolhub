@@ -39,7 +39,7 @@ export default function GuardianTimetableScreen() {
             <SkeletonRow />
             <SkeletonRow />
           </Card>
-        ) : query.isError ? (
+        ) : query.isError && !query.data ? (
           <ErrorState
             title="Unable to load timetable"
             message="Check your connection and try again."

@@ -21,12 +21,22 @@ export type SessionState = Readonly<{
   roles: readonly MobileRole[];
   activeRole: MobileRole | null;
   rememberedRole: MobileRole | null;
+  /** Opened from a saved grant; the server has not been asked yet. */
+  offline: boolean;
 }>;
+export type OfflineGrant = {
+  subdomain: string;
+  role: MobileRole;
+  roles: readonly MobileRole[];
+  verifiedAt: number;
+};
 export type SessionStorage = {
   readToken(): Promise<string | null>;
   writeToken(value: string | null): Promise<void>;
   readContext(): Promise<{ subdomain: string | null; role: string | null }>;
   writeContext(subdomain: string | null, role: string | null): Promise<void>;
+  readGrant?(): Promise<OfflineGrant | null>;
+  writeGrant?(grant: OfflineGrant | null): Promise<void>;
 };
 const initial = (): SessionState => ({
   status: "loading",
@@ -35,10 +45,12 @@ const initial = (): SessionState => ({
   roles: [],
   activeRole: null,
   rememberedRole: null,
+  offline: false,
 });
 export function createSessionStore(
   storage: SessionStorage,
-  onScopeChange: (preserveRegister?: boolean) => Promise<void> = async () => {},
+  onScopeChange: (preserve?: boolean) => Promise<void> = async () => {},
+  offlineMs = 0,
 ) {
   let state: SessionState = Object.freeze({
     ...initial(),
@@ -61,6 +73,14 @@ export function createSessionStore(
     writes = writes.then(operation, operation);
     return writes;
   }
+  // A grant that cannot be saved only costs offline access.
+  const saveGrant = (grant: OfflineGrant | null) =>
+    persist(async () => storage.writeGrant?.(grant)).catch(() => undefined);
+  const grantFor = (
+    subdomain: string,
+    role: MobileRole,
+    roles: readonly MobileRole[],
+  ) => saveGrant({ subdomain, role, roles, verifiedAt: Date.now() });
   const store = {
     getSnapshot: () => state,
     getRevision: () => epoch,
@@ -111,6 +131,7 @@ export function createSessionStore(
         status: token ? "loading" : "signedOut",
         roles: [],
         activeRole: null,
+        offline: false,
       });
       try {
         await persist(() => storage.writeToken(token));
@@ -131,6 +152,28 @@ export function createSessionStore(
     markRestoreUnavailable(revision: number) {
       if (revision === epoch && state.status === "loading" && state.token)
         publish({ status: "restoreUnavailable" });
+    },
+    /** Opens a saved session read-only-first when the server cannot be reached. */
+    async openOffline(revision: number) {
+      const grant = await storage.readGrant?.().catch(() => null);
+      if (!grant || revision !== epoch) return;
+      const age = Date.now() - grant.verifiedAt;
+      if (
+        !["loading", "restoreUnavailable"].includes(state.status) ||
+        !state.token ||
+        grant.subdomain !== state.subdomain ||
+        grant.role !== state.rememberedRole ||
+        !grant.roles.includes(grant.role) ||
+        age < 0 ||
+        age > offlineMs
+      )
+        return;
+      publish({
+        roles: mobileRoles(grant.roles),
+        activeRole: grant.role,
+        status: "ready",
+        offline: true,
+      });
     },
     async establish(input: {
       token: string;
@@ -154,29 +197,33 @@ export function createSessionStore(
         if (!supported.includes(requested))
           throw new Error("Role is not assigned to this account.");
       }
-      const preserveRegister =
+      const subdomain = input.subdomain.trim().toLowerCase();
+      const preserve =
         input.restoring === true &&
-        requested === "teacher" &&
-        state.rememberedRole === "teacher" &&
+        !!requested &&
+        state.rememberedRole === requested &&
         state.token === input.token &&
-        state.subdomain === input.subdomain &&
+        state.subdomain === subdomain &&
         !input.mustChangePassword;
+      // Confirming an offline session must not unmount the screens in use.
+      if (preserve && state.offline && state.activeRole === requested) {
+        publish({ roles: supported, offline: false });
+        await grantFor(subdomain, requested, supported);
+        return;
+      }
       const version = ++epoch;
-      publish({ status: "loading", activeRole: null });
+      publish({ status: "loading", activeRole: null, offline: false });
       try {
-        await onScopeChange(preserveRegister);
+        await onScopeChange(preserve);
         if (version !== epoch) return;
         await persist(async () => {
           await storage.writeToken(input.token);
-          await storage.writeContext(
-            input.subdomain.trim().toLowerCase(),
-            requested ?? null,
-          );
+          await storage.writeContext(subdomain, requested ?? null);
         });
         if (version !== epoch) return;
         publish({
           token: input.token,
-          subdomain: input.subdomain.trim().toLowerCase(),
+          subdomain,
           roles: supported,
           activeRole: requested ?? null,
           rememberedRole: requested ?? null,
@@ -186,6 +233,9 @@ export function createSessionStore(
               ? "ready"
               : "needsRoleSelection",
         });
+        await (requested && !input.mustChangePassword
+          ? grantFor(subdomain, requested, supported)
+          : saveGrant(null));
       } catch {
         if (version === epoch) await store.clear();
         throw new Error("Unable to save the session securely.");
@@ -204,8 +254,10 @@ export function createSessionStore(
         await onScopeChange();
         if (version !== epoch) return;
         await persist(() => storage.writeContext(subdomain, role));
-        if (version === epoch)
+        if (version === epoch) {
           publish({ activeRole: role, rememberedRole: role, status: "ready" });
+          await grantFor(subdomain, role, mobileRoles(state.roles));
+        }
       } catch {
         if (version === epoch) await store.clear();
         throw new Error("Unable to switch role securely.");
@@ -221,8 +273,10 @@ export function createSessionStore(
         activeRole: null,
         rememberedRole: null,
         status: "signedOut",
+        offline: false,
       });
       await Promise.all([
+        saveGrant(null),
         onScopeChange(),
         persist(async () => {
           await storage.writeToken(null);
@@ -238,8 +292,8 @@ export function createSessionStore(
         "two-factor-required": "needsTwoFactorSetup",
         "subscription-inactive": "subscriptionInactive",
       } as const;
-      publish({ status: status[event.type] });
-      await onScopeChange();
+      publish({ status: status[event.type], offline: false });
+      await Promise.all([saveGrant(null), onScopeChange()]);
     },
   };
   return store;
