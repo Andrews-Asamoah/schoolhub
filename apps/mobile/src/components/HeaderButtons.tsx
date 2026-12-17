@@ -1,9 +1,10 @@
 import { router, type Href } from "expo-router";
-import { ArrowLeft, UserRound } from "lucide-react-native";
+import { ArrowLeft, LayoutGrid } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { useTheme } from "@/theme/theme";
+import { type, useTheme } from "@/theme/theme";
 import { useNavEntry } from "./navigation-context";
+import { Text } from "./Typography";
 
 /** Round 44 pt icon button used for every control in the app bar. */
 export function HeaderIconButton({
@@ -54,20 +55,43 @@ export function HeaderBackButton({ fallback = "/" }: { fallback?: Href }) {
   );
 }
 
-/** Teachers have no More tab, so their tabs open it from the app bar. */
+/**
+ * Teachers have no More tab, so their tabs open it from the app bar. It carries
+ * a visible label because an icon alone does not say where it goes.
+ */
 export function AccountButton() {
   const { colors } = useTheme();
   return (
-    <HeaderIconButton
-      label="Account and more"
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="More"
+      accessibilityHint="Opens teaching tools and account settings"
+      hitSlop={6}
       onPress={() => router.push("/(teacher)/teacher-more" as Href)}
+      style={({ pressed }) => [
+        styles.labelled,
+        {
+          backgroundColor: pressed ? colors.muted : colors.card,
+          borderColor: colors.border,
+        },
+      ]}
     >
-      <UserRound size={20} color={colors.foreground} />
-    </HeaderIconButton>
+      <LayoutGrid size={18} color={colors.foreground} accessible={false} />
+      {/* <Text style={[type.bodyStrong, { color: colors.foreground }]}>More</Text> */}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  labelled: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   button: {
     width: 44,
     height: 44,
