@@ -1,12 +1,15 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { AccessibilityInfo, useColorScheme } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AccessibilityInfo, Appearance, useColorScheme } from "react-native";
 import {
   blend,
   brandPalette,
@@ -17,6 +20,10 @@ import {
 import { darkTokens, lightTokens, type ColorTokens } from "./tokens.generated";
 
 export type Scheme = "light" | "dark";
+export type ThemePreference = Scheme | "system";
+
+/** A device setting, not account data: it survives sign-out. */
+export const THEME_KEY = "schoolhub:theme";
 
 export const spacing = {
   xs: 4,
@@ -94,6 +101,9 @@ export type TenantBranding = {
 type ThemeValue = {
   scheme: Scheme;
   isDark: boolean;
+  /** What the user chose; `scheme` is what that resolves to right now. */
+  preference: ThemePreference;
+  setPreference: (value: ThemePreference) => void;
   colors: ColorTokens;
   /** Brand accent: the school's primary colour when set, otherwise the platform primary. */
   accent: string;
@@ -111,6 +121,31 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [tenant, setTenant] = useState<TenantBranding | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
 
+  const [preference, setPreferenceState] = useState<ThemePreference>("system");
+
+  // Also tells native surfaces (keyboard, alerts, pickers) which to use.
+  const apply = useCallback((value: ThemePreference) => {
+    setPreferenceState(value);
+    Appearance.setColorScheme?.(value === "system" ? "unspecified" : value);
+  }, []);
+  const chosen = useRef(false);
+  const setPreference = useCallback(
+    (value: ThemePreference) => {
+      chosen.current = true;
+      apply(value);
+      void AsyncStorage.setItem(THEME_KEY, value).catch(() => undefined);
+    },
+    [apply],
+  );
+  useEffect(() => {
+    void AsyncStorage.getItem(THEME_KEY)
+      .then((saved) => {
+        if (!chosen.current && (saved === "light" || saved === "dark"))
+          apply(saved);
+      })
+      .catch(() => undefined);
+  }, [apply]);
+
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     const motionSub = AccessibilityInfo.addEventListener(
@@ -120,7 +155,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => motionSub.remove();
   }, []);
 
-  const scheme: Scheme = system === "dark" ? "dark" : "light";
+  const resolved = preference === "system" ? system : preference;
+  const scheme: Scheme = resolved === "dark" ? "dark" : "light";
 
   const value = useMemo<ThemeValue>(() => {
     const base = scheme === "dark" ? darkTokens : lightTokens;
@@ -152,6 +188,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return {
       scheme,
       isDark: scheme === "dark",
+      preference,
+      setPreference,
       colors,
       accent,
       accentSecondary,
@@ -160,7 +198,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       reduceMotion,
       setTenant,
     };
-  }, [scheme, tenant, reduceMotion]);
+  }, [scheme, preference, setPreference, tenant, reduceMotion]);
 
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

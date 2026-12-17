@@ -14,6 +14,7 @@ import { useTabBarInset } from "./TabBarInset";
 import { OfflineBanner } from "./OfflineBanner";
 import { AccountButton, HeaderBackButton } from "./HeaderButtons";
 import { useHeaderOverride, useNavEntry } from "./navigation-context";
+import { ThemeButton } from "./ThemeButton";
 
 type Props = {
   title?: string;
@@ -52,7 +53,9 @@ export function Screen({
     ) : entry === "detail" ? (
       <HeaderBackButton />
     ) : null);
-  const hasHeader = !!(heading || leading || right || override);
+  // Top-level tabs carry the theme switch; pushed screens stay uncluttered.
+  const themed = entry === "tab" || entry === "account";
+  const hasHeader = !!(heading || leading || right || override || themed);
   const top = spacing.lg + (hasHeader ? 0 : insets.top);
   const bottom = Math.max(insets.bottom, bottomInset);
 
@@ -87,6 +90,7 @@ export function Screen({
               <View style={styles.heading} />
             )}
             {right ? <View style={styles.action}>{right}</View> : null}
+            {themed ? <ThemeButton /> : null}
           </View>
           {override ? <View style={styles.below}>{override.below}</View> : null}
         </View>
