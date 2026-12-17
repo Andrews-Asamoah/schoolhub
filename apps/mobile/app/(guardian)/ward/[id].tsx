@@ -68,7 +68,7 @@ export default function WardProfileScreen() {
                 leading={<CalendarDays size={20} color={colors.primary} />}
                 onPress={() => {
                   selectWard(ward.id);
-                  router.push("/(guardian)/attendance-history" as Href);
+                  router.dismissTo("/(guardian)/attendance-history" as Href);
                 }}
                 divider
               />

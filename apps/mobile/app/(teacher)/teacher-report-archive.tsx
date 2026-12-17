@@ -49,6 +49,7 @@ export default function TeacherReportArchive() {
       <Panel title="Filter reports">
         <TextField
           label="Find pupil or report"
+          returnKeyType="search"
           value={search}
           onChangeText={(value) => {
             setSearch(value);

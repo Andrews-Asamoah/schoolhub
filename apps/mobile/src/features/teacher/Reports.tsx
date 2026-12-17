@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { Alert } from "react-native";
 import {
   bulkRecommendTeacherReports,
@@ -23,6 +24,7 @@ export function TeacherReports() {
   const [selected, setSelected] = useState<string[]>([]);
   const [previewId, setPreview] = useState("");
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
   const preview = useTeacherQuery(
     ["report-preview", previewId],
     (signal) => getTeacherReportPreview({ signal, params: { id: previewId } }),
@@ -44,9 +46,11 @@ export function TeacherReports() {
 
   async function run(action: () => Promise<string>) {
     setNotice("");
+    setFailed(false);
     try {
       setNotice(await action());
     } catch (failure) {
+      setFailed(true);
       setNotice(
         failure instanceof Error
           ? failure.message
@@ -57,7 +61,9 @@ export function TeacherReports() {
 
   return (
     <TeacherPage title="Report review" query={q}>
-      {notice ? <Copy alert>{notice}</Copy> : null}
+      {notice ? (
+        <InlineAlert tone={failed ? "error" : "success"}>{notice}</InlineAlert>
+      ) : null}
       {chosen.length ? (
         <Button
           label={`Sign off ${chosen.length} selected`}

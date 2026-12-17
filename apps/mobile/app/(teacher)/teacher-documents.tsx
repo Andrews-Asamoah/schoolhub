@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { FileText } from "lucide-react-native";
 import { listStaffDocuments, shareStaffDocument } from "@/api/documents";
 import { isDownloadMimeType } from "@/api/endpoint";
@@ -9,7 +10,7 @@ import { ListRow } from "@/components/ListRow";
 import { sessionStore, useSession } from "@/lib/session";
 import { canEnterRole } from "@/lib/permissions";
 import { teacherKey } from "@/features/teacher/queries";
-import { Copy, Panel, QueryState, TeacherPage } from "@/features/teacher/ui";
+import { Panel, QueryState, TeacherPage } from "@/features/teacher/ui";
 import { useTheme } from "@/theme/theme";
 
 export default function TeacherDocuments() {
@@ -95,12 +96,14 @@ export default function TeacherDocuments() {
             );
           })}
           {failed ? (
-            <Copy alert>
+            <InlineAlert tone="error">
               Could not open the document. Check your connection and try again.
-            </Copy>
+            </InlineAlert>
           ) : null}
           {documents.isFetchNextPageError ? (
-            <Copy alert>Could not load more documents.</Copy>
+            <InlineAlert tone="error">
+              Could not load more documents.
+            </InlineAlert>
           ) : null}
           {documents.hasNextPage ? (
             <Button

@@ -1,9 +1,7 @@
 import { router, type Href } from "expo-router";
 import {
-  Bell,
   CalendarDays,
   LockKeyhole,
-  MessageCircle,
   UserRound,
   type LucideIcon,
 } from "lucide-react-native";
@@ -11,6 +9,8 @@ import { StyleSheet, View } from "react-native";
 import { ListRow } from "@/components/ListRow";
 import { Surface } from "@/components/Surface";
 import { Text } from "@/components/Typography";
+import type { MobileRole } from "@/lib/permissions";
+import { portalToolHref } from "@/lib/portal-tools";
 import { modulePalette, type Hue } from "@/theme/palette";
 import { spacing, type, useTheme } from "@/theme/theme";
 
@@ -61,50 +61,29 @@ export function PortalMenu({
   );
 }
 
-export function SchoolAccountMenu({
-  unread,
-  messagesHref,
-}: {
-  unread?: number;
-  messagesHref: Href;
-}) {
+export function SchoolAccountMenu({ role }: { role: MobileRole }) {
   return (
-    <>
-      <PortalMenu
-        title="Communication"
-        hue="sky"
-        links={[
-          {
-            label: "Messages",
-            href: messagesHref,
-            icon: MessageCircle,
-          },
-          {
-            label: "Notifications",
-            href: "/(shared)/notifications",
-            icon: Bell,
-            status: unread ? `${unread} unread` : undefined,
-          },
-        ]}
-      />
-      <PortalMenu
-        title="Account"
-        hue="indigo"
-        links={[
-          {
-            label: "Profile and settings",
-            href: "/(shared)/profile",
-            icon: UserRound,
-          },
-          {
-            label: "Academic context",
-            href: "/(shared)/academic-context",
-            icon: CalendarDays,
-          },
-          { label: "Security", href: "/(shared)/security", icon: LockKeyhole },
-        ]}
-      />
-    </>
+    <PortalMenu
+      title="Account"
+      hue="indigo"
+      links={[
+        {
+          label: "Profile and settings",
+          href: portalToolHref(role, "/profile"),
+          icon: UserRound,
+        },
+        {
+          label: "Academic context",
+          href: portalToolHref(role, "/academic-context"),
+          icon: CalendarDays,
+        },
+        {
+          label: "Security",
+          href: portalToolHref(role, "/security"),
+          icon: LockKeyhole,
+        },
+      ]}
+    />
   );
 }
 

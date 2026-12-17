@@ -1,8 +1,9 @@
 import { router, type Href } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, UserRound } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { useTheme } from "@/theme/theme";
+import { useNavEntry } from "./navigation-context";
 
 /** Round 44 pt icon button used for every control in the app bar. */
 export function HeaderIconButton({
@@ -37,6 +38,9 @@ export function HeaderIconButton({
 /** Icon-only back control; falls back to `fallback` when there is no history. */
 export function HeaderBackButton({ fallback = "/" }: { fallback?: Href }) {
   const { colors } = useTheme();
+  const entry = useNavEntry();
+  // A screen shown as a top-level tab has nothing to go back to.
+  if (entry === "tab" || entry === "account") return null;
   return (
     <HeaderIconButton
       label="Go back"
@@ -46,6 +50,19 @@ export function HeaderBackButton({ fallback = "/" }: { fallback?: Href }) {
       }}
     >
       <ArrowLeft size={20} color={colors.foreground} />
+    </HeaderIconButton>
+  );
+}
+
+/** Teachers have no More tab, so their tabs open it from the app bar. */
+export function AccountButton() {
+  const { colors } = useTheme();
+  return (
+    <HeaderIconButton
+      label="Account and more"
+      onPress={() => router.push("/(teacher)/teacher-more" as Href)}
+    >
+      <UserRound size={20} color={colors.foreground} />
     </HeaderIconButton>
   );
 }

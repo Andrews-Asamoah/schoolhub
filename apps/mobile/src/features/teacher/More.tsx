@@ -5,18 +5,15 @@ import {
   GraduationCap,
   ClipboardList,
   Files,
-  Megaphone,
   ReceiptText,
   UsersRound,
 } from "lucide-react-native";
 import { PortalMenu, SchoolAccountMenu } from "@/components/PortalMenu";
-import { useNotificationsQuery } from "@/features/shared/queries";
 import { TeacherPage } from "./ui";
 
 export default function TeacherMore() {
-  const notifications = useNotificationsQuery();
   return (
-    <TeacherPage title="More">
+    <TeacherPage title="More" back>
       <PortalMenu
         title="Teaching tools"
         hue="violet"
@@ -58,11 +55,6 @@ export default function TeacherMore() {
         hue="amber"
         links={[
           {
-            label: "Announcements",
-            href: "/(shared)/announcements",
-            icon: Megaphone,
-          },
-          {
             label: "My payroll",
             href: "/(teacher)/teacher-payroll",
             icon: ReceiptText,
@@ -74,10 +66,7 @@ export default function TeacherMore() {
           },
         ]}
       />
-      <SchoolAccountMenu
-        messagesHref="/(teacher)/teacher-messages"
-        unread={notifications.data?.unreadCount}
-      />
+      <SchoolAccountMenu role="teacher" />
     </TeacherPage>
   );
 }

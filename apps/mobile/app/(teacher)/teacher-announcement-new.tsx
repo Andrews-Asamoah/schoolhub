@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { InlineAlert } from "@/components/InlineAlert";
 import { useRef, useState } from "react";
 import { Pressable } from "react-native";
 import {
@@ -138,10 +139,10 @@ export default function NewClassAnnouncement() {
             editable={!publish.isPending}
           />
           {publish.isError ? (
-            <Copy alert>
+            <InlineAlert tone="error">
               schoolHub could not confirm publication. Check Announcements
               before trying again.
-            </Copy>
+            </InlineAlert>
           ) : null}
           <Button
             label="Review announcement"

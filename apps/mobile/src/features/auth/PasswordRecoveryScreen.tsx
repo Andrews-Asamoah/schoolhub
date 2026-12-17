@@ -154,6 +154,7 @@ export default function PasswordRecoveryScreen({
                   value={token}
                   onChangeText={setToken}
                   autoCapitalize="none"
+                  autoCorrect={false}
                   editable={!loading}
                 />
               )}

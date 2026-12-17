@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { File } from "expo-file-system";
 import { getDocumentAsync } from "expo-document-picker";
 import {
@@ -151,7 +152,7 @@ export function MarksImport({
         Choose a CSV or Excel file and review its changes before saving. Blank
         cells leave existing marks intact.
       </Copy>
-      {message ? <Copy alert>{message}</Copy> : null}
+      {message ? <InlineAlert tone="warning">{message}</InlineAlert> : null}
       <Button
         label="Share Excel template"
         disabled={busy || !columns.length}
@@ -202,12 +203,19 @@ export function MarksImport({
           {preview.notices.map((notice) => (
             <Copy key={notice}>{notice}</Copy>
           ))}
-          {preview.rows.map((row) => (
-            <Copy key={row.rowNumber} alert={row.status === "error"}>
-              {row.name || `Row ${row.rowNumber}`} · {row.status}:{" "}
-              {[row.detail, ...row.errors].filter(Boolean).join(" ")}
-            </Copy>
-          ))}
+          {preview.rows.map((row) =>
+            row.status === "error" ? (
+              <InlineAlert key={row.rowNumber} tone="error">
+                {row.name || `Row ${row.rowNumber}`} · {row.status}:{" "}
+                {[row.detail, ...row.errors].filter(Boolean).join(" ")}
+              </InlineAlert>
+            ) : (
+              <Copy key={row.rowNumber}>
+                {row.name || `Row ${row.rowNumber}`} · {row.status}:{" "}
+                {[row.detail, ...row.errors].filter(Boolean).join(" ")}
+              </Copy>
+            ),
+          )}
           <Button
             label={`Save ${rows.length} pupil rows`}
             disabled={!rows.length || busy}

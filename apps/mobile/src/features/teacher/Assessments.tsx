@@ -1,4 +1,8 @@
 import { MarksImport } from "./MarksImport";
+import { draftKey } from "@/lib/drafts";
+import { useDraft } from "@/lib/use-draft";
+import { useSession } from "@/lib/session";
+import { InlineAlert } from "@/components/InlineAlert";
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
@@ -157,7 +161,11 @@ export function TeacherScoreEntry() {
   if (areaOptions) {
     const only = areaOptions.length === 1 ? areaOptions[0]!.id : "";
     const stillOffered = areaOptions.some((area) => area.id === areaId);
-    const next = !areaId ? only : areaOptions.length && !stillOffered ? "" : areaId;
+    const next = !areaId
+      ? only
+      : areaOptions.length && !stillOffered
+        ? ""
+        : areaId;
     if (next !== areaId) setArea(next);
   }
   return (
@@ -175,6 +183,11 @@ export function TeacherScoreEntry() {
     </TeacherPage>
   );
 }
+type Marks = Record<string, { text: string; expectedMarks: number | null }>;
+type Work = { marks: Marks; excused: string[] | null };
+const noWork: Work = { marks: {}, excused: null };
+const hasNoWork = (work: Work) =>
+  work.excused === null && !Object.keys(work.marks).length;
 function AssessmentEditor({
   sheet,
   onTemplate,
@@ -184,14 +197,42 @@ function AssessmentEditor({
   onTemplate: (id: string) => void;
   onArea: (id: string) => void;
 }) {
-  const [draft, setDraft] = useState<
-    Record<string, { text: string; expectedMarks: number | null }>
-  >({});
-  const [excused, setExcused] = useState<string[]>(() =>
-    sheet.students
-      .filter((student) => student.excused)
-      .map((student) => student.studentId),
+  const subdomain = useSession().subdomain;
+  const {
+    value: work,
+    setValue: setWork,
+    discard: discardWork,
+    restored,
+  } = useDraft(
+    draftKey(
+      subdomain ?? "",
+      "scores",
+      sheet.class.id,
+      sheet.subject.id,
+      sheet.term.id,
+      sheet.template?.id ?? "",
+      sheet.area?.id ?? "",
+    ),
+    noWork,
+    hasNoWork,
   );
+  const draft = work.marks;
+  const serverExcused = sheet.students
+    .filter((student) => student.excused)
+    .map((student) => student.studentId);
+  const excused = work.excused ?? serverExcused;
+  const setDraft = (next: (previous: Marks) => Marks) =>
+    setWork((previous) => ({ ...previous, marks: next(previous.marks) }));
+  const clearMarks = () => setWork((previous) => ({ ...previous, marks: {} }));
+  // Only a choice that differs from the server counts as unsaved work.
+  const setExcused = (next: (previous: string[]) => string[]) =>
+    setWork((previous) => {
+      const ids = next(previous.excused ?? serverExcused);
+      const unchanged =
+        ids.length === serverExcused.length &&
+        ids.every((id) => serverExcused.includes(id));
+      return { ...previous, excused: unchanged ? null : ids };
+    });
   const [pupilSearch, setPupilSearch] = useState("");
   const pupils = sheet.students.filter((pupil) =>
     pupil.name.toLowerCase().includes(pupilSearch.trim().toLowerCase()),
@@ -264,7 +305,7 @@ function AssessmentEditor({
         });
         setNotice("Marks saved.");
       }
-      setDraft({});
+      clearMarks();
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -332,6 +373,7 @@ function AssessmentEditor({
       await submitMutation.mutateAsync({
         request: { ...ref, excusedStudentIds: excused },
       });
+      discardWork();
       setNotice("Marks submitted.");
     } catch (failure) {
       setError(
@@ -383,14 +425,19 @@ function AssessmentEditor({
           {sheet.readOnlyReason ??
             "Blank clears a mark; zero is a recorded score."}
         </Copy>
-        {dirty ? (
-          <Copy alert>
-            Unsaved marks: save or discard before changing template, teaching area or
-            refreshing.
-          </Copy>
+        {restored && (dirty || absenceChanged) ? (
+          <InlineAlert tone="warning">
+            Restored unsaved work from earlier. Save, submit or discard it.
+          </InlineAlert>
         ) : null}
-        {error ? <Copy alert>{error}</Copy> : null}
-        {notice ? <Copy>{notice}</Copy> : null}
+        {dirty ? (
+          <InlineAlert tone="warning">
+            Unsaved marks: save or discard before changing template, teaching
+            area or refreshing.
+          </InlineAlert>
+        ) : null}
+        {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
+        {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
         {sheet.submission ? (
           <Copy>
             Submitted on{" "}
@@ -424,9 +471,9 @@ function AssessmentEditor({
         <Button
           label={correcting ? "Cancel correction" : "Discard marks"}
           variant="ghost"
-          disabled={(!dirty && !correcting) || pending}
+          disabled={(!dirty && !absenceChanged && !correcting) || pending}
           onPress={() => {
-            setDraft({});
+            discardWork();
             setCorrecting(false);
             setReason("");
             setError("");

@@ -113,7 +113,26 @@ jest.mock("@shopify/flash-list", () => ({
   },
 }));
 jest.mock("@/components/Dialogs", () => ({
-  ConfirmDialog: () => null,
+  // Only the register's reset confirmation is exercised here.
+  ConfirmDialog: ({
+    visible,
+    confirmLabel,
+    onConfirm,
+  }: {
+    visible: boolean;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  }) => {
+    if (!visible || confirmLabel !== "Reset all") return null;
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { Pressable, Text } =
+      jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(
+      Pressable,
+      { accessibilityRole: "button", onPress: onConfirm },
+      React.createElement(Text, null, confirmLabel),
+    );
+  },
   // Renders an open picker's options inline so tests can choose one.
   Dialog: ({ children }: { children: ReactNode }) => children,
 }));
@@ -495,7 +514,7 @@ test("subject-only teachers cannot mark or bulk-fill a register", async () => {
   }));
   await render(<RegisterScreen />);
   expect(
-    screen.getByRole("button", { name: "Mark all present" }),
+    screen.getByRole("button", { name: "Mark remaining present" }),
   ).toBeDisabled();
   expect(
     screen.getByRole("button", { name: "Pupil Fixture: PRESENT" }),
@@ -737,7 +756,9 @@ describe("assessment teaching areas", () => {
     mockQuery.mockImplementation((parts: string[]) => ({
       ...baseQuery,
       data:
-        parts[0] === "assessment" ? { ...sheet, areaOptions: areas, ...extra } : fixture[parts[0]!],
+        parts[0] === "assessment"
+          ? { ...sheet, areaOptions: areas, ...extra }
+          : fixture[parts[0]!],
     }));
     return sheet;
   };
@@ -750,13 +771,25 @@ describe("assessment teaching areas", () => {
   });
 
   test("asks which teaching area to enter and requests it by id", async () => {
-    withAreas({ area: null, template: null, readOnlyReason: "Choose your teaching area." });
+    withAreas({
+      area: null,
+      template: null,
+      readOnlyReason: "Choose your teaching area.",
+    });
     await render(<TeacherScoreEntry />);
     expect(screen.getByRole("button", { name: "Teaching area" })).toBeTruthy();
     expect(screen.getByText("Choose your teaching area.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Teaching area" }));
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Teaching area" }),
+    );
     await fireEvent.press(screen.getByText("GEO · 40%"));
-    expect(mockQuery).toHaveBeenLastCalledWith(["assessment", "c", "math", "", "area-b"]);
+    expect(mockQuery).toHaveBeenLastCalledWith([
+      "assessment",
+      "c",
+      "math",
+      "",
+      "area-b",
+    ]);
   });
 
   test("automatically selects a teacher's only teaching area", async () => {
@@ -764,7 +797,13 @@ describe("assessment teaching areas", () => {
     withAreas({ areaOptions: [areas[0]], area: null, template: null });
     await render(<TeacherScoreEntry />);
     await waitFor(() =>
-      expect(mockQuery).toHaveBeenLastCalledWith(["assessment", "c", "math", "", "area-a"]),
+      expect(mockQuery).toHaveBeenLastCalledWith([
+        "assessment",
+        "c",
+        "math",
+        "",
+        "area-a",
+      ]),
     );
   });
 
@@ -774,12 +813,27 @@ describe("assessment teaching areas", () => {
       const sheet = withAreas({
         area: areas[0],
         canSubmit: true,
-        students: [{ studentId: "p", name: "Pupil Fixture", marks: [], percentage: null, grade: null, complete: false }],
+        students: [
+          {
+            studentId: "p",
+            name: "Pupil Fixture",
+            marks: [],
+            percentage: null,
+            grade: null,
+            complete: false,
+          },
+        ],
       });
       await render(<TeacherScoreEntry />);
-      await fireEvent.press(screen.getByRole("button", { name: "Mark absent / excused" }));
-      await fireEvent.press(screen.getByRole("button", { name: "Submit marks" }));
-      const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.text === "Submit marks");
+      await fireEvent.press(
+        screen.getByRole("button", { name: "Mark absent / excused" }),
+      );
+      await fireEvent.press(
+        screen.getByRole("button", { name: "Submit marks" }),
+      );
+      const confirm = alert.mock.calls[0]?.[2]?.find(
+        (button) => button.text === "Submit marks",
+      );
       await act(async () => {
         confirm?.onPress?.();
       });
@@ -849,4 +903,43 @@ test("marking a pupil absent clears saved marks only after confirmation", async 
   } finally {
     alert.mockRestore();
   }
+});
+
+test("bulk marking leaves recorded exceptions alone unless reset is confirmed", async () => {
+  const student = (studentId: string, status: string | null) => ({
+    studentId,
+    name: `Pupil ${studentId}`,
+    admissionNo: studentId,
+    attendance: status ? { status } : null,
+  });
+  const rows = [student("a", "ABSENT"), student("b", null)];
+  const previous = mockQuery.getMockImplementation()!;
+  mockQuery.mockImplementation((parts: string[]) =>
+    parts[0] === "register" ? { ...baseQuery, data: rows } : previous(parts),
+  );
+  await render(<RegisterScreen />);
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Mark remaining present" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Save register" }));
+  await waitFor(() =>
+    expect(mockMutate).toHaveBeenLastCalledWith({
+      date: expect.any(String),
+      records: [{ studentId: "b", status: "PRESENT" }],
+    }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Reset all to present" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "Reset all" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Save register" }));
+  await waitFor(() =>
+    expect(mockMutate).toHaveBeenLastCalledWith({
+      date: expect.any(String),
+      records: [
+        { studentId: "a", status: "PRESENT" },
+        { studentId: "b", status: "PRESENT" },
+      ],
+    }),
+  );
 });

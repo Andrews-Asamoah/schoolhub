@@ -26,6 +26,14 @@ type Props = Omit<TextInputProps, "style"> & {
   secret?: boolean;
 };
 
+const literalContent = new Set([
+  "username",
+  "password",
+  "newPassword",
+  "emailAddress",
+  "oneTimeCode",
+]);
+
 export type TextFieldHandle = ComponentRef<typeof TextInput>;
 
 export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
@@ -33,6 +41,13 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
   ref,
 ) {
   const inputStyle = usePreviewTextStyle(styles.input);
+  // Credentials, codes, numbers and searches are typed literally; everything
+  // else is prose and gets the keyboard's usual help.
+  const literal =
+    !!secret ||
+    input.returnKeyType === "search" ||
+    (!!input.keyboardType && input.keyboardType !== "default") ||
+    literalContent.has(input.textContentType ?? "");
   const { colors, accent } = useTheme();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -72,8 +87,8 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
           placeholderTextColor={colors.mutedForeground}
           selectionColor={accent}
           secureTextEntry={secret && !revealed}
-          autoCapitalize="none"
-          autoCorrect={false}
+          autoCapitalize={literal ? "none" : "sentences"}
+          autoCorrect={!literal}
           {...input}
           onFocus={(e) => {
             setFocused(true);

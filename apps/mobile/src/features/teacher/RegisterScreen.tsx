@@ -1,4 +1,5 @@
 import { memo, useRef, useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
@@ -27,6 +28,8 @@ import {
   registerStatus,
   type RegisterDraft,
 } from "./register";
+import { draftKey } from "@/lib/drafts";
+import { useDraft } from "@/lib/use-draft";
 import { TeacherPage, QueryState, Panel, Copy } from "./ui";
 import { Button } from "@/components/Button";
 import { SearchBar } from "@/components/Fields";
@@ -35,6 +38,9 @@ import { Text } from "@/components/Typography";
 import { modulePalette } from "@/theme/palette";
 import { ActionSheet, ConfirmDialog } from "@/components/Dialogs";
 import { spacing, type, useTheme } from "@/theme/theme";
+const noMarks: RegisterDraft = {};
+const hasNoMarks = (draft: RegisterDraft) => !Object.keys(draft).length;
+
 export default function TeacherRegister() {
   const params = useLocalSearchParams<{ classId: string }>();
   return <RegisterBody key={params.classId} />;
@@ -44,7 +50,18 @@ function RegisterBody() {
   const [date, setDate] = useState(
     params.date ?? new Date().toISOString().slice(0, 10),
   );
-  const [draft, setDraft] = useState<RegisterDraft>({});
+  const subdomain = useSession().subdomain;
+  const {
+    value: draft,
+    setValue: setDraft,
+    discard: discardDraft,
+    restored,
+  } = useDraft(
+    draftKey(subdomain ?? "", "register", params.classId, date),
+    noMarks,
+    hasNoMarks,
+  );
+  const [resetAll, setResetAll] = useState(false);
   const [search, setSearch] = useState("");
   const [discard, setDiscard] = useState<string | null>(null);
   const teaching = useTeacherQuery(["overview"], (signal) =>
@@ -82,7 +99,6 @@ function RegisterBody() {
       getRegisterGaps({ signal, params: { classId: params.classId } }),
     !!klass,
   );
-  const subdomain = useSession().subdomain;
   const revision = sessionStore.getRevision();
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const isCurrent = () => sessionStore.getRevision() === revision;
@@ -170,7 +186,7 @@ function RegisterBody() {
     try {
       const outcome = await mutation.mutateAsync(batch);
       attempt.current = null;
-      setDraft({});
+      discardDraft();
       if (outcome === "queued" && subdomain) {
         mutation.reset();
         setQueuedNote(true);
@@ -208,16 +224,17 @@ function RegisterBody() {
                       disabled={mutation.isPending}
                     />
                     {dirty ? (
-                      <Copy alert>
+                      <InlineAlert tone="warning">
+                        {restored ? "Restored from earlier: " : ""}
                         {Object.keys(draft).length} unsaved marks. Save before
                         changing dates.
-                      </Copy>
+                      </InlineAlert>
                     ) : null}
                     {!klass?.isClassTeacher ? (
-                      <Copy alert>
+                      <InlineAlert tone="warning">
                         View only: the assigned class teacher marks this
                         register.
-                      </Copy>
+                      </InlineAlert>
                     ) : null}
                     <QueryState
                       query={{
@@ -225,34 +242,36 @@ function RegisterBody() {
                         isError: calendar.isError && !calendar.data,
                       }}
                     >
-                      {block ? <Copy alert>{block}</Copy> : null}
+                      {block ? (
+                        <InlineAlert tone="warning">{block}</InlineAlert>
+                      ) : null}
                     </QueryState>
                     {mutation.isError ? (
-                      <Copy alert>
+                      <InlineAlert tone="error">
                         Register not saved. The server may have rejected a
                         closure, approved exclusion or changed assignment.
                         Unsaved marks remain here; review or discard them and
                         refresh before retrying.
-                      </Copy>
+                      </InlineAlert>
                     ) : null}
                     {mutation.isSuccess ? (
-                      <Copy alert>
+                      <InlineAlert tone="success">
                         Register saved and confirmed by the server.
-                      </Copy>
+                      </InlineAlert>
                     ) : null}
                     {queuedNote && pending > 0 ? (
-                      <Copy alert>
+                      <InlineAlert tone="warning">
                         The register is saved on this device. It will sync when
                         your connection returns.
-                      </Copy>
+                      </InlineAlert>
                     ) : null}
                     {pending > 0 ? (
                       <>
-                        <Copy alert>
+                        <InlineAlert tone="warning">
                           {pending} register{pending === 1 ? "" : "s"} waiting
                           to sync. Server-confirmed marks may be out of date
                           until it finishes.
-                        </Copy>
+                        </InlineAlert>
                         <Button
                           label="Sync now"
                           variant="secondary"
@@ -263,7 +282,9 @@ function RegisterBody() {
                         />
                       </>
                     ) : null}
-                    {notice ? <Copy alert>{notice}</Copy> : null}
+                    {notice ? (
+                      <InlineAlert tone="warning">{notice}</InlineAlert>
+                    ) : null}
                     <View style={styles.summary}>
                       {[
                         {
@@ -306,16 +327,25 @@ function RegisterBody() {
                       })}
                     </View>
                     <Button
-                      label="Mark all present"
-                      disabled={!editable}
+                      label="Mark remaining present"
+                      disabled={!editable || !totals.unmarked}
                       onPress={() => {
                         mutation.reset();
-                        setDraft(
-                          Object.fromEntries(
-                            rows.map((r) => [r.studentId, "PRESENT"]),
+                        setDraft((previous) => ({
+                          ...previous,
+                          ...Object.fromEntries(
+                            rows
+                              .filter((r) => !registerStatus(r, previous))
+                              .map((r) => [r.studentId, "PRESENT" as const]),
                           ),
-                        );
+                        }));
                       }}
+                    />
+                    <Button
+                      label="Reset all to present"
+                      variant="ghost"
+                      disabled={!editable}
+                      onPress={() => setResetAll(true)}
                     />
                     {dirty ? (
                       <Button
@@ -428,12 +458,27 @@ function RegisterBody() {
         onClose={() => setDiscard(null)}
         onConfirm={() => {
           if (discard) {
-            setDraft({});
+            discardDraft();
             setDate(discard);
             setDiscard(null);
             mutation.reset();
             refresh();
           }
+        }}
+      />
+      <ConfirmDialog
+        visible={resetAll}
+        title="Mark every pupil present?"
+        message="This replaces all statuses for this date, including absent, late, sick, excused and permission."
+        confirmLabel="Reset all"
+        destructive
+        onClose={() => setResetAll(false)}
+        onConfirm={() => {
+          mutation.reset();
+          setDraft(
+            Object.fromEntries(rows.map((r) => [r.studentId, "PRESENT"])),
+          );
+          setResetAll(false);
         }}
       />
     </TeacherPage>

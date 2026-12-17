@@ -135,12 +135,16 @@ function ProfileEditor({ account }: { account: MyProfile }) {
               <TextField
                 label="First name"
                 value={draft.firstName}
+                autoCapitalize="words"
+                autoCorrect={false}
                 onChangeText={(value) => setField("firstName", value)}
                 maxLength={100}
               />
               <TextField
                 label="Last name"
                 value={draft.lastName}
+                autoCapitalize="words"
+                autoCorrect={false}
                 onChangeText={(value) => setField("lastName", value)}
                 maxLength={100}
               />
@@ -154,6 +158,8 @@ function ProfileEditor({ account }: { account: MyProfile }) {
           <TextField
             label="Other names"
             value={draft.otherNames}
+            autoCapitalize="words"
+            autoCorrect={false}
             onChangeText={(value) => setField("otherNames", value)}
             maxLength={100}
           />
@@ -199,6 +205,8 @@ function ProfileEditor({ account }: { account: MyProfile }) {
           <TextField
             label="Contact name"
             value={draft.emergencyContactName}
+            autoCapitalize="words"
+            autoCorrect={false}
             onChangeText={(value) => setField("emergencyContactName", value)}
             maxLength={150}
           />

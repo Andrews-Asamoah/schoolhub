@@ -14,17 +14,18 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AnimatedSplash } from "@/components/AnimatedSplash";
-import { PortalDrawerProvider } from "@/components/PortalDrawer";
 import { openPortalTool } from "@/lib/portal-tools";
 import { ToastProvider, useToast } from "@/components/Toast";
 import { persistOptions, queryClient } from "@/lib/query-client";
 import { useSession, onSessionEvent } from "@/lib/session";
 import { restoreSession } from "@/lib/restore-session";
+import { connectQueryLifecycle } from "@/lib/query-lifecycle";
 import { canEnterRole, isAuthorizedSession } from "@/lib/permissions";
 import { useSchoolPush } from "@/features/shared/push";
 import { ThemeProvider, useTheme } from "@/theme/theme";
 
 void SplashScreen.preventAutoHideAsync();
+connectQueryLifecycle();
 
 export { AppErrorBoundary as ErrorBoundary } from "@/components/AppErrorBoundary";
 
@@ -54,7 +55,7 @@ function Shell() {
   );
   const ready = isAuthorizedSession(session);
   return (
-    <PortalDrawerProvider role={ready ? session.activeRole : null}>
+    <>
       <StatusBar style={isDark ? "light" : "dark"} />
       <Stack
         screenOptions={{
@@ -81,7 +82,7 @@ function Shell() {
           <Stack.Screen name="(guardian)" />
         </Stack.Protected>
       </Stack>
-    </PortalDrawerProvider>
+    </>
   );
 }
 

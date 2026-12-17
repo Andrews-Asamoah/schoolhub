@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Linking } from "react-native";
 import ChildrenScreen from "../../app/(guardian)/family";
-import FeesScreen from "../../app/(guardian)/account-fees";
+import FeesScreen from "../../app/(guardian)/(tabs)/account-fees";
 
 const mockUseGuardian = jest.fn();
 const mockUseWardFeesQuery = jest.fn();

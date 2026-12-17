@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { clearDrafts } from "./drafts";
 import { clearRegisterQueue } from "./register-queue";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient } from "@tanstack/react-query";
@@ -10,6 +11,10 @@ export const queryClient = new QueryClient({
     mutations: { retry: false, networkMode: "always" },
     queries: {
       staleTime: 60_000,
+      // Run while offline too, so screens show an error rather than loading
+      // for ever; `query-lifecycle` supplies the reconnect signal.
+      networkMode: "always",
+      refetchOnReconnect: true,
       gcTime: 24 * 60 * 60 * 1000,
       retry: (count, error) => {
         if (error instanceof SessionChangedError) return false;
@@ -55,5 +60,6 @@ export async function wipeQueryCache(preserveRegister = false) {
   await Promise.all([
     AsyncStorage.removeItem(STORAGE_KEY),
     preserveRegister ? undefined : clearRegisterQueue(),
+    preserveRegister ? undefined : clearDrafts(),
   ]);
 }

@@ -12,7 +12,8 @@ import { spacing, type, useTheme } from "@/theme/theme";
 import { Text } from "./Typography";
 import { useTabBarInset } from "./TabBarInset";
 import { OfflineBanner } from "./OfflineBanner";
-import { PortalDrawerButton, useOpenPortalDrawer } from "./PortalDrawer";
+import { AccountButton, HeaderBackButton } from "./HeaderButtons";
+import { useHeaderOverride, useNavEntry } from "./navigation-context";
 import { Backdrop } from "./Backdrop";
 
 type Props = {
@@ -42,8 +43,17 @@ export function Screen({
   const { colors, accent } = useTheme();
   const bottomInset = useTabBarInset();
   const insets = useSafeAreaInsets();
-  const drawer = useOpenPortalDrawer();
-  const hasHeader = !!(title || left || right || drawer);
+  const entry = useNavEntry();
+  const override = useHeaderOverride();
+  const heading = override?.title ?? title;
+  const leading =
+    left ??
+    (entry === "account" ? (
+      <AccountButton />
+    ) : entry === "detail" ? (
+      <HeaderBackButton />
+    ) : null);
+  const hasHeader = !!(heading || leading || right || override);
   const top = spacing.lg + (hasHeader ? 0 : insets.top);
   const bottom = Math.max(insets.bottom, bottomInset);
 
@@ -53,20 +63,20 @@ export function Screen({
       {hasHeader ? (
         <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
           <View style={styles.bar}>
-            {left ?? (drawer ? <PortalDrawerButton onPress={drawer} /> : null)}
-            {title ? (
+            {leading}
+            {heading ? (
               <View style={styles.heading}>
                 <Text
                   accessibilityRole="header"
                   numberOfLines={1}
                   style={[
-                    drawer || right || left ? type.title : type.largeTitle,
+                    leading || right ? type.title : type.largeTitle,
                     { color: colors.foreground },
                   ]}
                 >
-                  {title}
+                  {heading}
                 </Text>
-                {subtitle ? (
+                {subtitle && !override ? (
                   <Text
                     numberOfLines={1}
                     style={[type.caption, { color: colors.mutedForeground }]}
@@ -80,6 +90,7 @@ export function Screen({
             )}
             {right ? <View style={styles.action}>{right}</View> : null}
           </View>
+          {override ? <View style={styles.below}>{override.below}</View> : null}
         </View>
       ) : null}
       {scroll ? (
@@ -128,5 +139,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   heading: { flex: 1, minWidth: 0, gap: 2 },
   action: { flexShrink: 0, maxWidth: "50%" },
+  below: { marginTop: spacing.md },
   content: { paddingHorizontal: spacing.lg },
 });

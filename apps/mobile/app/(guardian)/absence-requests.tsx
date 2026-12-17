@@ -255,12 +255,14 @@ function AbsenceForm({
         <TextField
           label="First day (YYYY-MM-DD)"
           value={fromDate}
+          keyboardType="numbers-and-punctuation"
           onChangeText={setFrom}
           editable={!busy}
         />
         <TextField
           label="Last day (YYYY-MM-DD)"
           value={toDate}
+          keyboardType="numbers-and-punctuation"
           onChangeText={setTo}
           editable={!busy}
         />

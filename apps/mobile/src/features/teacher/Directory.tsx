@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { InlineAlert } from "@/components/InlineAlert";
 import { useDeferredValue, useState } from "react";
 import {
   listTeacherClasses,
@@ -150,7 +151,7 @@ export function TeacherStudents() {
           );
         })}
         {students.isFetchNextPageError ? (
-          <Copy alert>Could not load more students.</Copy>
+          <InlineAlert tone="error">Could not load more students.</InlineAlert>
         ) : null}
         {students.hasNextPage ? (
           <Button
@@ -406,7 +407,7 @@ function DirectoryExport({
         disabled={busy}
         onChange={(value) => void exportRows(value)}
       />
-      {error ? <Copy alert>{error}</Copy> : null}
+      {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
     </>
   );
 }

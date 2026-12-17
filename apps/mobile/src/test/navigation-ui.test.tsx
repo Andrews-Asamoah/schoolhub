@@ -1,4 +1,3 @@
-import { detailTabButton } from "@/components/detailTabButton";
 import { act, render, screen, fireEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Keyboard, StyleSheet } from "react-native";
@@ -102,35 +101,6 @@ test("200 percent gallery typography grows font and line height without disablin
     lineHeight: 44,
   });
   expect(element.props.allowFontScaling).not.toBe(false);
-});
-
-test("a hidden detail keeps its parent selected and the parent is still reachable", async () => {
-  const navigateToTab = jest.fn();
-  const props = {
-    state: {
-      index: 1,
-      routes: [
-        { key: "family", name: "family" },
-        { key: "details", name: "ward/[id]" },
-      ],
-    },
-    descriptors: {
-      family: { options: { title: "Children" } },
-      details: {
-        options: { title: "Ward details", tabBarButton: detailTabButton },
-      },
-    },
-    emitter: { emit: jest.fn(() => ({ defaultPrevented: false })) },
-    navigateToTab,
-  } as unknown as TabBarProps;
-  await render(
-    <PortalTabBar {...props} parentTabs={{ "ward/[id]": "family" }} />,
-  );
-  expect(screen.queryByRole("tab", { name: "Ward details" })).toBeNull();
-  const tab = screen.getByRole("tab", { name: "Children" });
-  expect(tab.props.accessibilityState.selected).toBe(true);
-  await fireEvent.press(tab);
-  expect(navigateToTab).toHaveBeenCalledWith("family");
 });
 
 test("the tab strip keeps long labels available at 200 percent text size", async () => {

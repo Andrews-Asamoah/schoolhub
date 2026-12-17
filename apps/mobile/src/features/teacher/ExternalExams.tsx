@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { ListRow } from "@/components/ListRow";
 import { Button } from "@/components/Button";
 import { SearchBar } from "@/components/Fields";
@@ -217,6 +218,7 @@ function PaperEditor({
               hint="Identify the school-held result statement used for these entries."
               value={source}
               onChangeText={setSource}
+              autoCorrect={false}
               maxLength={200}
               editable={editable}
             />
@@ -249,12 +251,14 @@ function PaperEditor({
               />
             ) : null}
             {entries.length > 120 ? (
-              <Copy alert>Save at most 120 changes at a time.</Copy>
+              <InlineAlert tone="warning">
+                Save at most 120 changes at a time.
+              </InlineAlert>
             ) : null}
             {invalid ? (
-              <Copy alert>
+              <InlineAlert tone="warning">
                 Choose a grade from 1 to 9 for each graded result.
-              </Copy>
+              </InlineAlert>
             ) : null}
             <MutationState mutation={mutation} />
           </>

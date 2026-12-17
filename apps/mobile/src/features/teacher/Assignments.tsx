@@ -1,4 +1,5 @@
 import { useForm } from "@tanstack/react-form";
+import { InlineAlert } from "@/components/InlineAlert";
 import { useLocalSearchParams, router, type Href } from "expo-router";
 import { useState } from "react";
 import { BookOpen, Check, ClipboardList } from "lucide-react-native";
@@ -316,7 +317,7 @@ export function NewTeacherAssignment() {
             Due dates use 23:59 Ghana time. Publishing notifies students in the
             selected classes.
           </Copy>
-          {error ? <Copy alert>{error}</Copy> : null}
+          {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
           <MutationState mutation={mutation} />
           <Button
             label={
@@ -414,7 +415,7 @@ function GradeForm({
           />
         )}
       </form.Field>
-      {error ? <Copy alert>{error}</Copy> : null}
+      {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
       <MutationState mutation={mutation} />
       <Button
         label="Save grade"

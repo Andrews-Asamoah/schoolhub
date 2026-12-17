@@ -6,22 +6,21 @@ import { Screen } from "@/components/Screen";
 import { Card } from "@/components/Surface";
 import { Text } from "@/components/Typography";
 import { Button } from "@/components/Button";
+import { InlineAlert } from "@/components/InlineAlert";
 import { SkeletonRow } from "@/components/Skeleton";
 import { ErrorState, EmptyState } from "@/components/States";
 import { spacing, type, useTheme } from "@/theme/theme";
 export function Copy({
   children,
   heading = false,
-  alert = false,
 }: {
   children: ReactNode;
   heading?: boolean;
-  alert?: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Text
-      accessibilityRole={alert ? "alert" : heading ? "header" : undefined}
+      accessibilityRole={heading ? "header" : undefined}
       style={[
         heading ? type.headline : type.body,
         { color: colors.foreground },
@@ -118,12 +117,12 @@ export function MutationState({
   mutation: { isError: boolean; isSuccess: boolean };
 }) {
   return mutation.isError ? (
-    <Copy alert>
+    <InlineAlert tone="error">
       The server did not confirm this change. Check the current policy or
       refresh to resolve changed records, then try again.
-    </Copy>
+    </InlineAlert>
   ) : mutation.isSuccess ? (
-    <Copy alert>Saved successfully.</Copy>
+    <InlineAlert tone="success">Saved successfully.</InlineAlert>
   ) : null;
 }
 export function Panel({

@@ -1,8 +1,8 @@
 import {
   BookOpen,
+  ClipboardCheck,
   ClipboardList,
   Landmark,
-  Megaphone,
   UsersRound,
 } from "lucide-react-native";
 import { View } from "react-native";
@@ -18,6 +18,11 @@ export default function StudentResourcesScreen() {
           title="Learning"
           hue="violet"
           links={[
+            {
+              label: "Attendance",
+              href: "/(student)/my-attendance",
+              icon: ClipboardCheck,
+            },
             {
               label: "Reports",
               detail: "Assessment progress and published results",
@@ -39,14 +44,9 @@ export default function StudentResourcesScreen() {
               href: "/(student)/student-community",
               icon: Landmark,
             },
-            {
-              label: "School announcements",
-              href: "/(shared)/announcements",
-              icon: Megaphone,
-            },
           ]}
         />
-        <SchoolAccountMenu messagesHref="/(student)/student-messages" />
+        <SchoolAccountMenu role="student" />
       </View>
     </Screen>
   );

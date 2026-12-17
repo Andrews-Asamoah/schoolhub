@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { InlineAlert } from "@/components/InlineAlert";
 import { View } from "react-native";
 import { ReceiptText } from "lucide-react-native";
 import { getTeacherPayslips, shareTeacherPayslip } from "@/api/teacher";
@@ -7,7 +8,7 @@ import { ListRow } from "@/components/ListRow";
 import { EmptyState } from "@/components/States";
 import { Text } from "@/components/Typography";
 import { useTeacherQuery } from "@/features/teacher/queries";
-import { Copy, Panel, QueryState, TeacherPage } from "@/features/teacher/ui";
+import { Panel, QueryState, TeacherPage } from "@/features/teacher/ui";
 import { sessionStore } from "@/lib/session";
 import { spacing, type, useTheme } from "@/theme/theme";
 
@@ -133,7 +134,9 @@ export default function TeacherPayroll() {
                         onPress={() => void openPdf(slip.id)}
                       />
                       {failed === slip.id && (
-                        <Copy alert>Could not open the PDF. Try again.</Copy>
+                        <InlineAlert tone="error">
+                          Could not open the PDF. Try again.
+                        </InlineAlert>
                       )}
                     </View>
                   )}

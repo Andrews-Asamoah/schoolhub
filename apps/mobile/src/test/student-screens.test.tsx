@@ -6,7 +6,7 @@ import {
 } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import StudentAssignmentScreen from "../../app/(student)/assignment/[id]";
-import StudentLearningScreen from "../../app/(student)/my-learning";
+import StudentLearningScreen from "../../app/(student)/(tabs)/my-learning";
 import StudentAttendanceScreen from "../../app/(student)/my-attendance";
 
 const mockUseMyAssignmentsQuery = jest.fn();

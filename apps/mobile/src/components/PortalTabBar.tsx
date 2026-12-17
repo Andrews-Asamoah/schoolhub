@@ -1,4 +1,3 @@
-import { detailTabButton } from "./detailTabButton";
 import * as Haptics from "expo-haptics";
 import { router, type Href, type Tabs } from "expo-router";
 import {
@@ -41,11 +40,9 @@ export function PortalTabBar({
   emitter,
   navigateToTab,
   hues = {},
-  parentTabs = {},
   preloadFromHome,
 }: TabBarProps & {
   hues?: Readonly<Record<string, Hue>>;
-  parentTabs?: Readonly<Record<string, string>>;
   preloadFromHome?: Href;
 }) {
   const { colors, scheme, reduceMotion } = useTheme();
@@ -106,7 +103,7 @@ export function PortalTabBar({
   const tabs = state.routes
     .filter((route) => {
       const options = descriptors[route.key]?.options;
-      return !options?.hidden && options?.tabBarButton !== detailTabButton;
+      return !options?.hidden;
     })
     .map((route) => {
       const options = descriptors[route.key]?.options;
@@ -134,11 +131,7 @@ export function PortalTabBar({
   const widths = tabs.map(({ minimum }) =>
     canUseEqualWidths ? equalWidth : minimum + extra,
   );
-  const active = tabs.findIndex(
-    ({ route }) =>
-      route.key === activeRoute?.key ||
-      route.name === parentTabs[activeRoute?.name ?? ""],
-  );
+  const active = tabs.findIndex(({ route }) => route.key === activeRoute?.key);
   const activeOffset = widths
     .slice(0, Math.max(active, 0))
     .reduce((sum, value) => sum + value, EDGE);
@@ -161,7 +154,6 @@ export function PortalTabBar({
   ]);
 
   const items = tabs.map(({ route, options, label }, index) => {
-    const current = route.key === activeRoute?.key;
     const selected = index === active;
     const palette = modulePalette(hues[route.name] ?? "indigo", scheme);
     const badge = options?.tabBarBadge;
@@ -183,7 +175,7 @@ export function PortalTabBar({
             target: route.key,
             canPreventDefault: true,
           });
-          if (!current && !event.defaultPrevented) {
+          if (!selected && !event.defaultPrevented) {
             navigateToTab(route.key);
             void Haptics.selectionAsync().catch(() => {});
           }
