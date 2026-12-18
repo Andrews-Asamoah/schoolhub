@@ -116,6 +116,18 @@ type ThemeValue = {
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
+/** Softer than the web tokens, which glare on the mobile charcoal. */
+const darkStatus = {
+  destructive: "#EE8C96",
+  destructiveForeground: "#2B0B10",
+  success: "#5FC99B",
+  successForeground: "#04200F",
+  warning: "#E2B466",
+  warningForeground: "#241603",
+  info: "#72BFE6",
+  infoForeground: "#041B26",
+} as const;
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [tenant, setTenant] = useState<TenantBranding | null>(null);
@@ -173,6 +185,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const colors: ColorTokens = {
       ...base,
       ...mobile,
+      ...(scheme === "dark" ? darkStatus : null),
       cardForeground: mobile.foreground,
       popover: mobile.elevated,
       popoverForeground: mobile.foreground,

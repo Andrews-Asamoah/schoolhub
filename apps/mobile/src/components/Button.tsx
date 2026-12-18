@@ -24,12 +24,14 @@ export function Button({
   icon,
   block = true,
 }: Props) {
-  const { colors, heroGradient } = useTheme();
+  const { colors, heroGradient, isDark } = useTheme();
+  // In dark mode the light accent with a dark label reads better than a fill.
+  const brandFill = isDark ? undefined : heroGradient?.[0];
   const inactive = !!(disabled || loading);
   const theme = {
     primary: {
-      bg: heroGradient?.[0] ?? colors.primary,
-      fg: heroGradient ? "#FFFFFF" : colors.primaryForeground,
+      bg: brandFill ?? colors.primary,
+      fg: brandFill ? "#FFFFFF" : colors.primaryForeground,
       edge: "transparent",
     },
     secondary: { bg: colors.card, fg: colors.foreground, edge: colors.input },

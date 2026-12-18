@@ -13,11 +13,11 @@ export type PaletteScheme = "light" | "dark";
 /** [solid fill (white text ≥ 4.5:1), ink used on dark surfaces]. */
 export const hueValues: Record<Hue, readonly [string, string]> = {
   indigo: ["#4F46E5", "#A5B4FC"],
-  emerald: ["#047857", "#34D399"],
-  amber: ["#B45309", "#FBBF24"],
+  emerald: ["#047857", "#5FC99B"],
+  amber: ["#B45309", "#E2B466"],
   teal: ["#0F766E", "#2DD4BF"],
   sky: ["#0369A1", "#38BDF8"],
-  rose: ["#E11D48", "#FB7185"],
+  rose: ["#E11D48", "#EE8C96"],
   violet: ["#7C3AED", "#C4B5FD"],
   orange: ["#C2410C", "#FB923C"],
   pink: ["#DB2777", "#F472B6"],
@@ -57,22 +57,24 @@ export const neutrals = {
     muted: "#EEF0F3",
     ring: "#7C6CF5",
   },
+  // Charcoal with a faint cool cast. Depth comes from lighter surfaces rather
+  // than shadows; text is off-white and accents are softened to avoid glare.
   dark: {
-    background: "#0B1220",
-    card: "#111C2E",
-    elevated: "#17243A",
-    foreground: "#F1F5F9",
-    mutedForeground: "#A7B4C7",
-    border: "#29384D",
-    input: "#34445C",
-    primary: "#8B9CFF",
-    primaryForeground: "#0B1220",
-    accent: "#202D46",
-    accentForeground: "#E2E8F0",
-    secondary: "#1B2940",
-    secondaryForeground: "#DCE5F1",
-    muted: "#182438",
-    ring: "#9AA9FF",
+    background: "#101113",
+    card: "#18191C",
+    elevated: "#202227",
+    foreground: "#E8E9EB",
+    mutedForeground: "#9CA1AA",
+    border: "#2C2E34",
+    input: "#4A4E57",
+    primary: "#A6B4F2",
+    primaryForeground: "#12141C",
+    accent: "#272A35",
+    accentForeground: "#E3E6F2",
+    secondary: "#25272C",
+    secondaryForeground: "#DBDDE2",
+    muted: "#222428",
+    ring: "#A6B4F2",
   },
 } as const;
 function rgb(hex: string) {
@@ -129,6 +131,33 @@ export function ensureContrast(
   }
   return target;
 }
+/** `hex` with its hue kept, saturation capped and lightness replaced. */
+function tone(hex: string, maxSaturation: number, lightness: number) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  const current = max - delta / 2;
+  const saturation = delta
+    ? Math.min(maxSaturation, delta / (1 - Math.abs(2 * current - 1)))
+    : 0;
+  const hue = !delta
+    ? 0
+    : max === r
+      ? ((g - b) / delta + 6) % 6
+      : max === g
+        ? (b - r) / delta + 2
+        : (r - g) / delta + 4;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const channel = (n: number) => {
+    const k = (n + hue * 2) % 12;
+    const value =
+      lightness - (chroma / 2) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(value * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
 const statusHues = new Set<Hue>(["emerald", "amber", "rose"]);
 const neutralHue = ["#475569", "#CBD5E1"] as const;
 export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {
@@ -138,7 +167,7 @@ export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {
   const tint = blend(
     base.card,
     scheme === "light" ? solid : darkInk,
-    scheme === "light" ? 0.1 : 0.16,
+    scheme === "light" ? 0.1 : 0.12,
   );
   const ink = ensureContrast(scheme === "light" ? solid : darkInk, tint);
   return {
@@ -163,15 +192,26 @@ export function brandPalette(
   secondary?: string | null,
   scheme: PaletteScheme = "light",
 ) {
-  const solid = ensureContrast(safeHex(primary, "#073480"), "#FFFFFF");
-  const end = ensureContrast(
-    blend(solid, safeHex(secondary, "#164C9E"), 0.6),
-    "#FFFFFF",
-  );
+  const brand = safeHex(primary, "#073480");
+  const partner = safeHex(secondary, "#164C9E");
+  if (scheme === "dark") {
+    // A saturated block glares on a dark canvas and a navy one disappears into
+    // it, so dark mode keeps the school's hue and moves its lightness.
+    const deep = (hex: string) =>
+      ensureContrast(tone(hex, 0.45, 0.24), "#FFFFFF");
+    return {
+      solid: deep(brand),
+      gradient: [deep(brand), deep(partner)] as const,
+      focus: ensureContrast(tone(brand, 0.75, 0.75), neutrals.dark.card, 6),
+      onSolid: "#FFFFFF",
+    };
+  }
+  const solid = ensureContrast(brand, "#FFFFFF");
+  const end = ensureContrast(blend(solid, partner, 0.6), "#FFFFFF");
   return {
     solid,
     gradient: [solid, end] as const,
-    focus: ensureContrast(safeHex(primary, "#073480"), neutrals[scheme].card),
+    focus: ensureContrast(brand, neutrals.light.card),
     onSolid: "#FFFFFF",
   };
 }
