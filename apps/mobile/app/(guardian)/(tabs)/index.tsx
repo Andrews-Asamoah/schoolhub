@@ -1,18 +1,11 @@
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { openPortalTool } from "@/lib/portal-tools";
 import { router, type Href } from "expo-router";
-import {
-  CalendarDays,
-  CircleDollarSign,
-  FileText,
-  Megaphone,
-  UserCheck,
-} from "lucide-react-native";
+import { CircleDollarSign, Megaphone } from "lucide-react-native";
 import { View } from "react-native";
-import { ProgressRing } from "@/components/Charts";
 import { HeroCard } from "@/components/HeroCard";
 import { ListRow } from "@/components/ListRow";
 import { SectionHeader } from "@/components/ModulePrimitives";
-import { QuickActions } from "@/components/QuickActions";
 import { Screen } from "@/components/Screen";
 import { SkeletonHero, SkeletonRow } from "@/components/Skeleton";
 import { EmptyState, ErrorState } from "@/components/States";
@@ -60,8 +53,9 @@ export default function GuardianHomeScreen() {
   const notices = useAnnouncementsQuery();
   const { colors } = useTheme();
   const queries = [attendance, fees, timetable, notices];
-  const refresh = () =>
-    void Promise.all([refetch(), ...queries.map((q) => q.refetch())]);
+  const pull = usePullRefresh(() =>
+    Promise.all([refetch(), ...queries.map((q) => q.refetch())]),
+  );
 
   const notice = (notices.data ?? [])
     .filter((n) => n.status === "PUBLISHED")
@@ -71,13 +65,22 @@ export default function GuardianHomeScreen() {
         b.createdAt.localeCompare(a.createdAt),
     )[0];
 
+  const ageing = fees.data?.ageing;
+  const overdue = ageing
+    ? [
+        ageing.days0To30,
+        ageing.days31To60,
+        ageing.days61To90,
+        ageing.days90Plus,
+      ].reduce((sum, value) => sum + (Number(value) || 0), 0)
+    : 0;
+
   return (
     <Screen
       title="Family"
       subtitle="Your child's school day at a glance"
       right={<WardSwitcher />}
-      refreshing={queries.some((q) => q.isRefetching)}
-      onRefresh={refresh}
+      {...pull}
     >
       <View style={{ gap: spacing.xl }}>
         {wardsPending ? (
@@ -120,34 +123,43 @@ export default function GuardianHomeScreen() {
               ]}
             />
 
-            <QuickActions
-              actions={[
-                {
-                  label: "Timetable",
-                  hue: "violet",
-                  icon: <CalendarDays size={22} color={colors.primary} />,
-                  onPress: go("/(guardian)/timetable"),
-                },
-                {
-                  label: "Attendance",
-                  hue: "emerald",
-                  icon: <UserCheck size={22} color={colors.primary} />,
-                  onPress: go("/(guardian)/attendance-history"),
-                },
-                {
-                  label: "Fees",
-                  hue: "amber",
-                  icon: <CircleDollarSign size={22} color={colors.primary} />,
-                  onPress: go("/(guardian)/account-fees"),
-                },
-                {
-                  label: "Reports",
-                  hue: "sky",
-                  icon: <FileText size={22} color={colors.primary} />,
-                  onPress: go("/(guardian)/reports"),
-                },
-              ]}
-            />
+            {overdue > 0 ? (
+              <Card>
+                <ListRow
+                  title="Fees overdue"
+                  subtitle="Open the statement for details"
+                  leading={
+                    <CircleDollarSign size={20} color={colors.primary} />
+                  }
+                  trailing={
+                    <Text
+                      style={[type.headline, { color: colors.destructive }]}
+                    >
+                      {money(String(overdue))}
+                    </Text>
+                  }
+                  onPress={go("/(guardian)/account-fees")}
+                />
+              </Card>
+            ) : null}
+            {attendance.isError && !attendance.data ? (
+              <ErrorState
+                title="Attendance unavailable"
+                message="Your child's attendance could not be loaded."
+                actionLabel="Retry"
+                onAction={() => void attendance.refetch()}
+                hue="emerald"
+              />
+            ) : null}
+            {fees.isError && !fees.data ? (
+              <ErrorState
+                title="Fee balance unavailable"
+                message="The fee statement could not be loaded."
+                actionLabel="Retry"
+                onAction={() => void fees.refetch()}
+                hue="emerald"
+              />
+            ) : null}
 
             <TodaySchedule
               entries={timetable.data?.entries}
@@ -156,93 +168,6 @@ export default function GuardianHomeScreen() {
               onRetry={() => void timetable.refetch()}
               onOpen={go("/(guardian)/timetable")}
             />
-
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader
-                title="This term"
-                actionLabel="History"
-                onPress={go("/(guardian)/attendance-history")}
-              />
-              <Card>
-                {attendance.isPending ? (
-                  <SkeletonRow />
-                ) : attendance.isError ? (
-                  <ErrorState
-                    title="Attendance unavailable"
-                    message="Your child's attendance could not be loaded."
-                    actionLabel="Retry"
-                    onAction={() => void attendance.refetch()}
-                    hue="emerald"
-                  />
-                ) : (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.xl,
-                    }}
-                  >
-                    <ProgressRing
-                      label="Attendance"
-                      value={attendance.data.attendanceRate}
-                      hue="emerald"
-                    />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={[type.title, { color: colors.foreground }]}>
-                        {attendance.data.totalDays}
-                      </Text>
-                      <Text
-                        style={[
-                          type.caption,
-                          { color: colors.mutedForeground },
-                        ]}
-                      >
-                        recorded{" "}
-                        {attendance.data.totalDays === 1 ? "day" : "days"}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-              </Card>
-            </View>
-
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader
-                title="Fees"
-                actionLabel="Statement"
-                onPress={go("/(guardian)/account-fees")}
-              />
-              <Card>
-                {fees.isPending ? (
-                  <SkeletonRow />
-                ) : fees.isError ? (
-                  <ErrorState
-                    title="Fee balance unavailable"
-                    message="The fee statement could not be loaded."
-                    actionLabel="Retry"
-                    onAction={() => void fees.refetch()}
-                    hue="emerald"
-                  />
-                ) : (
-                  <ListRow
-                    title="Fee balance"
-                    subtitle="View-only statement"
-                    leading={
-                      <CircleDollarSign size={20} color={colors.primary} />
-                    }
-                    hue="amber"
-                    trailing={
-                      <Text
-                        style={[type.headline, { color: colors.foreground }]}
-                      >
-                        {money(fees.data.closingBalance)}
-                      </Text>
-                    }
-                    onPress={go("/(guardian)/account-fees")}
-                  />
-                )}
-              </Card>
-            </View>
 
             <View style={{ gap: spacing.sm }}>
               <SectionHeader

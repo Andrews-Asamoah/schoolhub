@@ -1,0 +1,5 @@
+appId: com.schoolhub.mobile
+---
+- runFlow: _sign-in-teacher.yaml
+- assertVisible: "Classes"
+- assertVisible: "Inbox"

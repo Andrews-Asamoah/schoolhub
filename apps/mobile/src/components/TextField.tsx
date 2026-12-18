@@ -102,7 +102,8 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
             inputStyle,
             { color: colors.foreground, fontFamily: fonts.regular },
             // Marks and amounts line up.
-            input.keyboardType === "decimal-pad" && {
+            (input.keyboardType === "decimal-pad" ||
+              input.keyboardType === "numbers-and-punctuation") && {
               fontVariant: ["tabular-nums"],
             },
           ]}

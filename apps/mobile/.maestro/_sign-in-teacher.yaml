@@ -1,0 +1,16 @@
+appId: com.schoolhub.mobile
+---
+- launchApp:
+    clearState: true
+- tapOn: "Find my school"
+- tapOn: "School code or address prefix"
+- inputText: ${SCHOOL}
+- tapOn: "Find school"
+- tapOn: ${SCHOOL}.*
+- tapOn: "Username or email"
+- inputText: ${TEACHER_USER}
+- tapOn: "Password"
+- inputText: ${TEACHER_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- assertVisible: "Today"

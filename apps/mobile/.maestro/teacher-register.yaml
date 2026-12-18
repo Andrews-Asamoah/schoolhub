@@ -1,0 +1,21 @@
+appId: com.schoolhub.mobile
+---
+- runFlow: _sign-in-teacher.yaml
+- tapOn: "Classes"
+- tapOn: "Mark register"
+- assertVisible: "Mark remaining present"
+- tapOn: "Mark remaining present"
+# Exceptions are one tap each; the first pupil is marked absent here.
+- tapOn:
+    text: ".*: ABSENT"
+    index: 0
+- assertVisible: "Save register"
+- tapOn: "Save register"
+- assertVisible: "All marked"
+# Drafts survive leaving the screen.
+- tapOn:
+    text: ".*: LATE"
+    index: 1
+- back
+- tapOn: "Mark register"
+- assertVisible: "Not saved yet"

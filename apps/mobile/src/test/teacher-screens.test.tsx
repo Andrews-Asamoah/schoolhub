@@ -547,7 +547,8 @@ test("score entry rejects a value above the component maximum", async () => {
   );
   await fireEvent.press(screen.getByRole("button", { name: "Save marks" }));
   await waitFor(() =>
-    expect(screen.getByText(/outside the allowed range/)).toBeVisible(),
+    // Shown on the row and above the list.
+    expect(screen.getAllByText(/outside the allowed range/)).toHaveLength(2),
   );
   expect(mockMutate).not.toHaveBeenCalled();
 });

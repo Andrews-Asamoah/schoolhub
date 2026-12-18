@@ -1,0 +1,9 @@
+appId: com.schoolhub.mobile
+---
+- runFlow: _sign-in-teacher.yaml
+- tapOn: "Theme: Match device"
+- tapOn: "Dark"
+- assertVisible: "Theme: Dark"
+- stopApp
+- launchApp
+- assertVisible: "Theme: Dark"

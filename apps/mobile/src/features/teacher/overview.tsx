@@ -1,3 +1,4 @@
+import { formatDate, todayIso } from "@/lib/dates";
 import {
   router,
   type Href,
@@ -5,7 +6,6 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import {
-  BookOpen,
   CalendarDays,
   ClipboardCheck,
   ListChecks,
@@ -35,7 +35,6 @@ import { AttendanceRecordCard } from "@/features/shared/AttendanceRecordCard";
 import { FlashList } from "@shopify/flash-list";
 import { Avatar } from "@/components/Avatar";
 import { Card } from "@/components/Surface";
-import { BarChart } from "@/components/Charts";
 import { ModuleTile, StatusPill } from "@/components/ModulePrimitives";
 import { formatDateTime } from "@/features/shared/format";
 import { radius, spacing, useTheme } from "@/theme/theme";
@@ -55,12 +54,6 @@ export function TeacherHome() {
   );
   const { colors } = useTheme();
   const classes = teaching.data?.classes ?? [];
-  const classTeacherCount = classes.filter(
-    (item) => item.isClassTeacher,
-  ).length;
-  const subjects = new Set(
-    classes.flatMap((item) => item.subjects.map((subject) => subject.id)),
-  ).size;
   const openAssignments = assignments.data?.assignments ?? [];
   const toGrade = openAssignments.reduce(
     (total, assignment) =>
@@ -94,9 +87,11 @@ export function TeacherHome() {
     timetable.data?.entries
       .filter((e) => e.dayOfWeek === today)
       .sort((a, b) => a.startTime.localeCompare(b.startTime)) ?? [];
+  const clock = new Date(now).toTimeString().slice(0, 5);
+  const upcoming = lessons.filter((lesson) => lesson.endTime > clock);
   return (
     <TeacherPage
-      title="Home"
+      title="Today"
       query={{
         isRefetching:
           teaching.isRefetching ||
@@ -118,49 +113,45 @@ export function TeacherHome() {
           greeting={teaching.data?.teacher?.name ?? "Your teaching day"}
           detail={teaching.data?.term?.name ?? "Current term"}
           stats={[
-            { label: "Classes", value: String(classes.length) },
-            {
-              label: "Pupils",
-              value: String(
-                classes.reduce((sum, item) => sum + item.studentCount, 0),
-              ),
-            },
+            { label: "Lessons today", value: String(lessons.length) },
             {
               label: "To grade",
               value: assignments.data ? String(toGrade) : "—",
             },
-            { label: "Lessons today", value: String(lessons.length) },
+            { label: "Classes", value: String(classes.length) },
           ]}
         />
       </QueryState>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <ModuleTile
-          label="Attendance"
-          detail={`${classTeacherCount} class registers`}
-          hue="emerald"
-          icon={<ClipboardCheck size={22} color={colors.primary} />}
-          onPress={() => router.navigate("/(teacher)/teacher-classes")}
-        />
-        <ModuleTile
-          label="Gradebook"
-          detail={`${subjects} subjects`}
-          hue="orange"
-          icon={<BookOpen size={22} color={colors.primary} />}
-          onPress={() => router.navigate("/(teacher)/teacher-assess")}
-        />
-      </View>
-      <Panel title="Teaching overview">
-        <QueryState query={teaching} empty={!classes.length}>
-          <BarChart
-            label="Pupils by assigned class"
-            data={classes.map((item) => ({
-              label: item.name,
-              value: item.studentCount,
-              hue: item.isClassTeacher ? "emerald" : "violet",
-            }))}
-          />
+      <Panel title="Today's timetable">
+        <QueryState query={timetable} empty={!lessons.length}>
+          {upcoming.length ? null : <Copy>No more lessons today.</Copy>}
+          {upcoming.map((e, index) => (
+            <ListRow
+              key={e.id}
+              title={e.subject?.name ?? e.label ?? e.type}
+              leading={<CalendarDays size={18} color={colors.primary} />}
+              hue="violet"
+              subtitle={[
+                `${e.startTime}–${e.endTime}`,
+                e.class?.name,
+                e.classroom?.name,
+                index === 0 ? (e.startTime <= clock ? "Now" : "Next") : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ))}
         </QueryState>
+        <LinkButton
+          label="Weekly timetable"
+          href={"/(teacher)/teacher-timetable" as Href}
+        />
       </Panel>
+      {teaching.data?.classes
+        .filter((c) => c.isClassTeacher)
+        .map((c) => (
+          <ClassGaps key={c.id} id={c.id} name={c.name} />
+        ))}
       <Panel title="Assignment activity">
         <QueryState query={assignments} empty={!openAssignments.length}>
           <View
@@ -190,34 +181,6 @@ export function TeacherHome() {
           href="/(teacher)/teacher-assignments"
         />
       </Panel>
-      <Panel title="Today's timetable">
-        <QueryState query={timetable} empty={!lessons.length}>
-          {lessons.map((e) => (
-            <ListRow
-              key={e.id}
-              title={e.subject?.name ?? e.label ?? e.type}
-              leading={<CalendarDays size={18} color={colors.primary} />}
-              hue="violet"
-              subtitle={[
-                `${e.startTime}–${e.endTime}`,
-                e.class?.name,
-                e.classroom?.name,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            />
-          ))}
-        </QueryState>
-        <LinkButton
-          label="Weekly timetable"
-          href={"/(teacher)/teacher-timetable" as Href}
-        />
-      </Panel>
-      {teaching.data?.classes
-        .filter((c) => c.isClassTeacher)
-        .map((c) => (
-          <ClassGaps key={c.id} id={c.id} name={c.name} />
-        ))}
     </TeacherPage>
   );
 }
@@ -229,16 +192,21 @@ function ClassGaps({ id, name }: { id: string; name: string }) {
     <Panel title={`${name} register`}>
       <QueryState query={gaps}>
         <Copy>
+          {gaps.data?.days.some((d) => d.date === todayIso())
+            ? "Today’s register is not finished."
+            : "Today’s register is up to date."}
+        </Copy>
+        <Copy>
           {gaps.data?.missingMarks ?? 0} missing marks across{" "}
           {gaps.data?.incompleteDays ?? 0} days
         </Copy>
         {gaps.data?.days
-          .slice(-5)
+          .slice(-3)
           .reverse()
           .map((d) => (
             <ListRow
               key={d.date}
-              title={d.date}
+              title={formatDate(d.date)}
               subtitle={`${d.missing} unmarked${d.historical ? " · historical diagnostic" : ""}`}
               onPress={() =>
                 go("/(teacher)/teacher-register", { classId: id, date: d.date })

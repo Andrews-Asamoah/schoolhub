@@ -28,7 +28,7 @@ import {
   registerStatus,
   type RegisterDraft,
 } from "./register";
-import { formatDate } from "@/lib/dates";
+import { addDays, formatDate, todayIso } from "@/lib/dates";
 import { draftKey } from "@/lib/drafts";
 import { useDraft } from "@/lib/use-draft";
 import { TeacherPage, QueryState, Panel, Copy } from "./ui";
@@ -37,8 +37,12 @@ import { SearchBar } from "@/components/Fields";
 import { CalendarDateField } from "@/components/CalendarDateField";
 import { Text } from "@/components/Typography";
 import { modulePalette } from "@/theme/palette";
-import { ActionSheet, ConfirmDialog } from "@/components/Dialogs";
+import { ActionSheet, ConfirmDialog, Dialog } from "@/components/Dialogs";
+import { HeaderIconButton } from "@/components/HeaderButtons";
+import { StickyActionBar } from "@/components/StickyActionBar";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { spacing, type, useTheme } from "@/theme/theme";
+type Filter = "PRESENT" | "ABSENT" | "LATE" | "unmarked";
 const noMarks: RegisterDraft = {};
 const hasNoMarks = (draft: RegisterDraft) => !Object.keys(draft).length;
 
@@ -48,9 +52,7 @@ export default function TeacherRegister() {
 }
 function RegisterBody() {
   const params = useLocalSearchParams<{ classId: string; date?: string }>();
-  const [date, setDate] = useState(
-    params.date ?? new Date().toISOString().slice(0, 10),
-  );
+  const [date, setDate] = useState(params.date ?? todayIso());
   const subdomain = useSession().subdomain;
   const {
     value: draft,
@@ -64,6 +66,8 @@ function RegisterBody() {
   );
   const [resetAll, setResetAll] = useState(false);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter | null>(null);
+  const [history, setHistory] = useState(false);
   const [discard, setDiscard] = useState<string | null>(null);
   const teaching = useTeacherQuery(["overview"], (signal) =>
     getTeaching({ signal }),
@@ -148,11 +152,7 @@ function RegisterBody() {
     if (!status) totals.unmarked++;
   }
   const dirty = Object.keys(draft).length > 0;
-  const block = calendarBlock(
-    calendar.data,
-    date,
-    new Date().toISOString().slice(0, 10),
-  );
+  const block = calendarBlock(calendar.data, date, todayIso());
   const editable =
     !!klass?.isClassTeacher &&
     !block &&
@@ -177,9 +177,16 @@ function RegisterBody() {
       dates.refetch(),
     ]);
   };
-  const visible = rows.filter((r) =>
-    r.name.toLowerCase().includes(search.toLowerCase()),
+  const visible = rows.filter(
+    (r) =>
+      r.name.toLowerCase().includes(search.toLowerCase()) &&
+      (!filter || (registerStatus(r, draft) ?? "unmarked") === filter),
   );
+  const today = todayIso();
+  const openDate = (next: string) => {
+    setHistory(false);
+    changeDate(next);
+  };
   async function save() {
     if (!editable || !dirty) return;
     const batch = attendanceBatch(date, rows, draft);
@@ -216,14 +223,35 @@ function RegisterBody() {
               onRefresh={refresh}
               ListHeaderComponent={
                 <View style={{ gap: spacing.md }}>
-                  <Panel title={klass?.name ?? "Register"}>
-                    <CalendarDateField
-                      label="Register date"
-                      allowClear={false}
-                      value={date}
-                      onChange={changeDate}
-                      disabled={mutation.isPending}
-                    />
+                  <View style={{ gap: spacing.md }}>
+                    <Text style={[type.headline, { color: colors.foreground }]}>
+                      {klass?.name ?? "Register"}
+                    </Text>
+                    <View style={styles.dateRow}>
+                      <HeaderIconButton
+                        label="Previous day"
+                        onPress={() => changeDate(addDays(date, -1))}
+                      >
+                        <ChevronLeft size={20} color={colors.foreground} />
+                      </HeaderIconButton>
+                      <View style={styles.name}>
+                        <CalendarDateField
+                          label="Register date"
+                          allowClear={false}
+                          value={date}
+                          onChange={changeDate}
+                          disabled={mutation.isPending}
+                        />
+                      </View>
+                      {date < today ? (
+                        <HeaderIconButton
+                          label="Next day"
+                          onPress={() => changeDate(addDays(date, 1))}
+                        >
+                          <ChevronRight size={20} color={colors.foreground} />
+                        </HeaderIconButton>
+                      ) : null}
+                    </View>
                     {dirty ? (
                       <InlineAlert tone="warning">
                         {restored ? "Restored from earlier: " : ""}
@@ -290,27 +318,49 @@ function RegisterBody() {
                       {[
                         {
                           label: "Present",
+                          key: "PRESENT" as const,
                           value: totals.PRESENT,
                           hue: "emerald",
                         },
-                        { label: "Absent", value: totals.ABSENT, hue: "rose" },
-                        { label: "Late", value: totals.LATE, hue: "amber" },
+                        {
+                          label: "Absent",
+                          key: "ABSENT" as const,
+                          value: totals.ABSENT,
+                          hue: "rose",
+                        },
+                        {
+                          label: "Late",
+                          key: "LATE" as const,
+                          value: totals.LATE,
+                          hue: "amber",
+                        },
                         {
                           label: "Unmarked",
+                          key: "unmarked" as const,
                           value: totals.unmarked,
                           hue: "indigo",
                         },
-                      ].map(({ label, value, hue }) => {
+                      ].map(({ label, key, value, hue }) => {
                         const palette = modulePalette(
                           hue as "emerald" | "rose" | "amber" | "indigo",
                           scheme,
                         );
                         return (
-                          <View
+                          <Pressable
                             key={label}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show ${label.toLowerCase()}: ${value}`}
+                            accessibilityState={{ selected: filter === key }}
+                            onPress={() =>
+                              setFilter(filter === key ? null : key)
+                            }
                             style={[
                               styles.summaryCell,
-                              { backgroundColor: palette.tint },
+                              {
+                                backgroundColor: palette.tint,
+                                borderColor:
+                                  filter === key ? palette.ink : "transparent",
+                              },
                             ]}
                           >
                             <Text
@@ -323,7 +373,7 @@ function RegisterBody() {
                             >
                               {label}
                             </Text>
-                          </View>
+                          </Pressable>
                         );
                       })}
                     </View>
@@ -342,21 +392,31 @@ function RegisterBody() {
                         }));
                       }}
                     />
-                    <Button
-                      label="Reset all to present"
-                      variant="ghost"
-                      disabled={!editable}
-                      onPress={() => setResetAll(true)}
-                    />
-                    {dirty ? (
+                    <View style={styles.links}>
                       <Button
-                        label="Discard unsaved marks"
+                        label="Reset all to present"
                         variant="ghost"
-                        disabled={mutation.isPending}
-                        onPress={() => setDiscard(date)}
+                        block={false}
+                        disabled={!editable}
+                        onPress={() => setResetAll(true)}
                       />
-                    ) : null}
-                  </Panel>
+                      <Button
+                        label="History"
+                        variant="ghost"
+                        block={false}
+                        onPress={() => setHistory(true)}
+                      />
+                      {dirty ? (
+                        <Button
+                          label="Discard unsaved marks"
+                          variant="ghost"
+                          block={false}
+                          disabled={mutation.isPending}
+                          onPress={() => setDiscard(date)}
+                        />
+                      ) : null}
+                    </View>
+                  </View>
                   <SearchBar
                     label="Search register"
                     value={search}
@@ -404,54 +464,65 @@ function RegisterBody() {
                 />
               )}
               ListEmptyComponent={<Copy>No pupils match this search.</Copy>}
-              ListFooterComponent={
-                <View style={{ gap: spacing.md, paddingVertical: spacing.lg }}>
-                  <Panel title="Register gaps">
-                    <QueryState query={gaps} empty={!gaps.data?.days.length}>
-                      {gaps.data?.days
-                        .slice(-15)
-                        .reverse()
-                        .map((d) => (
-                          <Button
-                            key={d.date}
-                            label={`${formatDate(d.date)}: ${d.missing} unmarked${d.historical ? " (historical)" : ""}`}
-                            variant="ghost"
-                            disabled={mutation.isPending}
-                            onPress={() => changeDate(d.date)}
-                          />
-                        ))}
-                    </QueryState>
-                  </Panel>
-                  <Panel title="Recorded dates">
-                    <QueryState query={dates} empty={!dates.data?.length}>
-                      {dates.data
-                        ?.slice(-15)
-                        .reverse()
-                        .map((d) => (
-                          <Button
-                            key={d}
-                            label={formatDate(d)}
-                            variant="ghost"
-                            disabled={mutation.isPending}
-                            onPress={() => changeDate(d)}
-                          />
-                        ))}
-                    </QueryState>
-                  </Panel>
-                </View>
-              }
             />
-            <View style={[styles.save, { backgroundColor: colors.background }]}>
+            <StickyActionBar
+              status={[
+                totals.unmarked ? `${totals.unmarked} unmarked` : "All marked",
+                pending > 0
+                  ? "Waiting to sync"
+                  : dirty
+                    ? "Not saved yet"
+                    : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
               <Button
                 label="Save register"
                 disabled={!editable || !dirty}
                 loading={mutation.isPending}
                 onPress={() => void save()}
               />
-            </View>
+            </StickyActionBar>
           </View>
         </QueryState>
       </QueryState>
+      {history ? (
+        <Dialog visible title="History" onClose={() => setHistory(false)}>
+          <Panel title="Register gaps">
+            <QueryState query={gaps} empty={!gaps.data?.days.length}>
+              {gaps.data?.days
+                .slice(-15)
+                .reverse()
+                .map((d) => (
+                  <Button
+                    key={d.date}
+                    label={`${formatDate(d.date)}: ${d.missing} unmarked${d.historical ? " (historical)" : ""}`}
+                    variant="ghost"
+                    disabled={mutation.isPending}
+                    onPress={() => openDate(d.date)}
+                  />
+                ))}
+            </QueryState>
+          </Panel>
+          <Panel title="Recorded dates">
+            <QueryState query={dates} empty={!dates.data?.length}>
+              {dates.data
+                ?.slice(-15)
+                .reverse()
+                .map((d) => (
+                  <Button
+                    key={d}
+                    label={formatDate(d)}
+                    variant="ghost"
+                    disabled={mutation.isPending}
+                    onPress={() => openDate(d)}
+                  />
+                ))}
+            </QueryState>
+          </Panel>
+        </Dialog>
+      ) : null}
       <ConfirmDialog
         visible={discard !== null}
         title="Discard unsaved marks?"
@@ -600,8 +671,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: spacing.sm,
     borderRadius: 10,
-    gap: spacing.xs,
+    borderWidth: 1.5,
+    minHeight: 44,
   },
+  dateRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
+  links: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -624,5 +698,4 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  save: { paddingTop: spacing.sm },
 });

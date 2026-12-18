@@ -4,3 +4,4 @@ dist/
 dist*/
 assets/LICENSE-lucide
 src/theme/tokens.generated.ts
+.maestro/

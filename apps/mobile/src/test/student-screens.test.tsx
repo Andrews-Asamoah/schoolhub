@@ -280,7 +280,10 @@ test("student assignment submission requires a non-empty response", async () => 
     ).toBeEnabled(),
   );
   fireEvent.press(screen.getByRole("button", { name: "Submit assignment" }));
-  expect(mockMutate).toHaveBeenCalledWith({ responseText: "  My answer  " });
+  expect(mockMutate).toHaveBeenCalledWith(
+    { responseText: "  My answer  " },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
+  );
 });
 
 test("the learning list labels overdue work while keeping submitted work separate", async () => {

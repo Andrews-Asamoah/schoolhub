@@ -137,7 +137,14 @@ export function Screen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  // Same column as the content, so the bar lines up on tablets.
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
   bar: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   heading: { flex: 1, minWidth: 0, gap: 2 },
   action: { flexShrink: 0, maxWidth: "50%" },

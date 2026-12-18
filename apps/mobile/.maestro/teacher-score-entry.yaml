@@ -1,0 +1,21 @@
+appId: com.schoolhub.mobile
+---
+- runFlow: _sign-in-teacher.yaml
+- tapOn: "Assess"
+- tapOn:
+    text: ".*"
+    index: 3
+- assertVisible: "Mark column"
+- tapOn:
+    text: ".* / .*"
+    index: 0
+- inputText: "9999"
+- assertVisible: ".*outside the allowed range.*"
+# Next on the keyboard moves to the same column for the next pupil.
+- eraseText: 4
+- inputText: "7"
+- pressKey: Enter
+- inputText: "8"
+- assertVisible: "2 unsaved marks"
+- tapOn: "Save marks"
+- assertVisible: "Marks saved."

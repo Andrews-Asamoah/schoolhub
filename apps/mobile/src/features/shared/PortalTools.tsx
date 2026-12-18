@@ -4,6 +4,7 @@ import AcademicContext from "../../../app/(shared)/academic-context";
 import Announcements from "../../../app/(shared)/announcements";
 import Announcement from "../../../app/(shared)/announcements/[id]";
 import DeliveryHistory from "../../../app/(shared)/delivery-history";
+import MessageDetail from "./MessageDetail";
 import Compose from "../../../app/(shared)/messages-new";
 import Notifications from "../../../app/(shared)/notifications";
 import NotificationHistory from "../../../app/(shared)/notification-history";
@@ -18,6 +19,7 @@ const tools: Readonly<Record<string, ComponentType>> = {
   announcements: Announcements,
   announcement: Announcement,
   "delivery-history": DeliveryHistory,
+  message: MessageDetail,
   "messages-new": Compose,
   notifications: Notifications,
   "notification-history": NotificationHistory,
@@ -33,7 +35,9 @@ export function PortalToolsLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="[tool]"
-        dangerouslySingular={(_name, params) => `${params.tool}:${params.id ?? ""}`}
+        dangerouslySingular={(_name, params) =>
+          `${params.tool}:${params.id ?? ""}:${params.folder ?? ""}`
+        }
       />
     </Stack>
   );

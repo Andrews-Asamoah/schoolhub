@@ -1,3 +1,4 @@
+import { formatDue } from "@/lib/dates";
 import { useState } from "react";
 import { SelectField } from "@/components/SelectField";
 import { router, type Href } from "expo-router";
@@ -101,7 +102,7 @@ export default function StudentLearningScreen() {
                 <ListRow
                   key={assignment.id}
                   title={assignment.title}
-                  subtitle={`${assignment.subject.name}${assignment.dueAt ? ` · Due ${new Date(assignment.dueAt).toLocaleDateString()}` : ""}`}
+                  subtitle={`${assignment.subject.name}${assignment.dueAt ? ` · ${formatDue(assignment.dueAt)}` : ""}`}
                   leading={<ClipboardList size={19} color={colors.primary} />}
                   status={submissionLabel(
                     assignment.submission?.status,

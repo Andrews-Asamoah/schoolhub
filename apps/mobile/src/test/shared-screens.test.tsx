@@ -1,10 +1,11 @@
-import { fireEvent, render } from "@testing-library/react-native";
-import type { ComponentType } from "react";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import type { ComponentType, ReactNode } from "react";
 import NotificationsScreen from "../../app/(shared)/notifications";
 import NotificationHistoryScreen from "../../app/(shared)/notification-history";
 import DeliveryHistoryScreen from "../../app/(shared)/delivery-history";
 import NotificationSettingsScreen from "../../app/(shared)/notification-settings";
 import MessagesScreen from "@/features/shared/Messages";
+import MessageDetailScreen from "@/features/shared/MessageDetail";
 import ComposeMessageScreen from "../../app/(shared)/messages-new";
 import AnnouncementDetailsScreen from "../../app/(shared)/announcements/[id]";
 import ProfileScreen from "../../app/(shared)/profile";
@@ -24,6 +25,9 @@ const mockHooks = {
   academicContext: jest.fn(),
 };
 const mockRefetch = jest.fn();
+const mockParams: { current: Record<string, string> } = {
+  current: { id: "notice-1" },
+};
 const mockMutation = {
   mutate: jest.fn(),
   mutateAsync: jest.fn().mockResolvedValue(undefined),
@@ -100,8 +104,36 @@ jest.mock("@/lib/session", () => ({
 }));
 jest.mock("@/lib/sign-out", () => ({ signOut: jest.fn() }));
 jest.mock("expo-router", () => ({
-  router: mockRouter,
-  useLocalSearchParams: () => ({ id: "notice-1" }),
+  get router() {
+    return mockRouter;
+  },
+  useLocalSearchParams: () => mockParams.current,
+}));
+jest.mock("@shopify/flash-list", () => ({
+  FlashList: ({
+    data,
+    renderItem,
+    ListHeaderComponent,
+    ListFooterComponent,
+  }: {
+    data: unknown[];
+    renderItem: (v: { item: unknown; index: number }) => ReactNode;
+    ListHeaderComponent: ReactNode;
+    ListFooterComponent: ReactNode;
+  }) => {
+    const React = jest.requireActual<typeof import("react")>("react");
+    const { View } =
+      jest.requireActual<typeof import("react-native")>("react-native");
+    return React.createElement(
+      View,
+      null,
+      ListHeaderComponent,
+      ...data.map((item, index) =>
+        React.createElement(View, { key: index }, renderItem({ item, index })),
+      ),
+      ListFooterComponent,
+    );
+  },
 }));
 jest.mock("expo-image-picker", () => ({}));
 jest.mock("expo-image-manipulator", () => ({}));
@@ -628,18 +660,37 @@ test("notifications mark one item or the whole inbox as read", async () => {
   ]);
 });
 
-test("opening an inbox message marks it read and displays its thread", async () => {
+test("an inbox message opens as its own screen", async () => {
   mockHooks.messages.mockReturnValue(queryState({ data: [message] }));
   const inbox = await render(<MessagesScreen />);
-
   await fireEvent.press(inbox.getByText("Welcome"));
+  expect(mockRouter.push).toHaveBeenCalledWith({
+    pathname: "/(teacher)/teacher-tools/[tool]",
+    params: { tool: "message", id: "message-1", folder: "inbox" },
+  });
+});
 
+test("the message screen marks it read, shows the thread and keeps a reply draft", async () => {
+  mockParams.current = { id: "message-1", folder: "inbox" };
+  mockHooks.messages.mockReturnValue(queryState({ data: [message] }));
+  const detail = await render(<MessageDetailScreen />);
   expect(mockMutation.mutate).toHaveBeenCalledWith("message-1");
-  expect(inbox.getByRole("header", { name: "Welcome" })).toBeVisible();
-  expect(inbox.getAllByText("Welcome to the new term.")[0]).toBeVisible();
-  expect(inbox.getAllByText("School Office")[0]).toBeVisible();
-  await fireEvent.press(inbox.getByTestId("modal-backdrop"));
-  expect(inbox.queryByRole("header", { name: "Welcome" })).toBeNull();
+  expect(detail.getAllByText("Welcome to the new term.")[0]).toBeVisible();
+  expect(detail.getAllByText("School Office")[0]).toBeVisible();
+  await fireEvent.press(detail.getByText("Reply"));
+  await fireEvent.changeText(detail.getByTestId("field-Your reply"), "Thanks");
+  await fireEvent.press(detail.getByText("Send"));
+  await waitFor(() =>
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      request: {
+        recipientIds: [message.sender.id],
+        subject: "Re: Welcome",
+        body: "Thanks",
+      },
+    }),
+  );
+  expect(detail.getByText("Sent just now")).toBeVisible();
+  mockParams.current = { id: "notice-1" };
 });
 
 test("notification preferences show a loading skeleton", async () => {

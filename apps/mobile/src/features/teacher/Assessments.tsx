@@ -3,8 +3,11 @@ import { draftKey } from "@/lib/drafts";
 import { useDraft } from "@/lib/use-draft";
 import { useSession } from "@/lib/session";
 import { InlineAlert } from "@/components/InlineAlert";
-import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, Platform, StyleSheet, View } from "react-native";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { ChoiceChips } from "@/components/ChoiceChips";
+import { StickyActionBar } from "@/components/StickyActionBar";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import {
   getTeaching,
@@ -34,7 +37,7 @@ import { EmptyState } from "@/components/States";
 import { spacing, useTheme } from "@/theme/theme";
 import { Button } from "@/components/Button";
 import { SelectField } from "@/components/SelectField";
-import { TextField } from "@/components/TextField";
+import { TextField, type TextFieldHandle } from "@/components/TextField";
 import { numericMark } from "./forms";
 export function TeacherAssess() {
   const q = useTeacherQuery(["overview"], (signal) => getTeaching({ signal }));
@@ -169,7 +172,7 @@ export function TeacherScoreEntry() {
     if (next !== areaId) setArea(next);
   }
   return (
-    <TeacherPage title="Score entry" query={q} back>
+    <TeacherPage title="Score entry" query={q} back scroll={false}>
       <QueryState query={q}>
         {q.data ? (
           <AssessmentEditor
@@ -244,6 +247,23 @@ function AssessmentEditor({
       return { ...previous, excused: unchanged ? null : ids };
     });
   const [pupilSearch, setPupilSearch] = useState("");
+  // One column of marks for the whole class is the quickest way to enter a
+  // test, so that is the default; "All" shows every column per pupil.
+  const columns = (sheet.template?.components ?? []).flatMap((c) =>
+    Array.from({ length: c.slots }, (_, index) => ({
+      id: `${c.id}:${index}`,
+      component: c,
+      index,
+      name: `${c.name}${c.slots > 1 ? ` ${index + 1}` : ""}`,
+    })),
+  );
+  const [columnId, setColumn] = useState<string | null>(null);
+  const activeColumn =
+    columns.find((column) => column.id === columnId) ??
+    (columnId === "all" ? null : (columns[0] ?? null));
+  const shown = activeColumn ? [activeColumn] : columns;
+  const inputs = useRef(new Map<string, TextFieldHandle>());
+  const list = useRef<FlashListRef<AssessmentSheet["students"][number]>>(null);
   const pupils = sheet.students.filter((pupil) =>
     pupil.name.toLowerCase().includes(pupilSearch.trim().toLowerCase()),
   );
@@ -393,79 +413,317 @@ function AssessmentEditor({
       );
     }
   }
+  const incomplete = sheet.students.filter((student) =>
+    excused.includes(student.studentId)
+      ? student.marks.length > 0
+      : !student.complete,
+  );
+  /** Moves the keyboard to the same column for the next pupil. */
+  function focusNextPupil(from: number, column: string) {
+    const next = pupils[from + 1];
+    if (!next) return;
+    list.current?.scrollToIndex?.({ index: from + 1, animated: true });
+    // Rows outside the render window mount after the scroll.
+    requestAnimationFrame(() =>
+      inputs.current.get(`${next.studentId}:${column}`)?.focus(),
+    );
+  }
+  function problem(text: string, max: number) {
+    try {
+      numericMark(text, max);
+      return null;
+    } catch (failure) {
+      return failure instanceof Error ? failure.message : "Check this mark.";
+    }
+  }
+  const changes = Object.keys(draft).length;
   if (importing && sheet.template && sheet.canEdit) {
     return <MarksImport sheet={sheet} onClose={() => setImporting(false)} />;
   }
   return (
-    <>
-      <Panel title={`${sheet.class.name} · ${sheet.subject.name}`}>
-        <View style={styles.badges}>
-          <StatusPill label={sheet.term.name} hue="violet" />
-          <StatusPill
-            label={
-              sheet.submission
-                ? "Submitted"
-                : sheet.canEdit
-                  ? "Open for entry"
-                  : "Read only"
-            }
-            hue={sheet.canEdit ? "emerald" : "amber"}
-          />
-        </View>
-        <SelectField
-          label="Assessment template"
-          value={sheet.template?.id ?? ""}
-          options={sheet.templates.map((t) => ({ value: t.id, label: t.name }))}
-          disabled={dirty || absenceChanged || correcting || pending}
-          onChange={onTemplate}
-        />
-        {sheet.areaOptions.length > 0 ? (
-          <SelectField
-            label="Teaching area"
-            value={sheet.area?.id ?? ""}
-            options={sheet.areaOptions.map((area) => ({
-              value: area.id,
-              label: `${area.code || area.name} · ${area.contributionPercent}%`,
-            }))}
-            disabled={dirty || absenceChanged || correcting || pending}
-            onChange={onArea}
-          />
-        ) : null}
-        <Copy>
-          {sheet.readOnlyReason ??
-            "Blank clears a mark; zero is a recorded score."}
-        </Copy>
-        {restored && (dirty || absenceChanged) ? (
-          <InlineAlert tone="warning">
-            Restored unsaved work from earlier. Save, submit or discard it.
-          </InlineAlert>
-        ) : null}
-        {dirty ? (
-          <InlineAlert tone="warning">
-            Unsaved marks: save or discard before changing template, teaching
-            area or refreshing.
-          </InlineAlert>
-        ) : null}
-        {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
-        {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
-        {sheet.submission ? (
-          <Copy>
-            Submitted on{" "}
-            {new Date(sheet.submission.submittedAt).toLocaleDateString()}
-          </Copy>
-        ) : null}
-        {sheet.pendingCorrection ? (
-          <Copy>Correction awaiting approval.</Copy>
-        ) : null}
-        {correcting ? (
-          <TextField
-            label="Reason for correction"
-            value={reason}
-            onChangeText={setReason}
-            editable={!pending}
-            multiline
-          />
-        ) : null}
+    <View style={styles.fill}>
+      <FlashList
+        ref={list}
+        data={sheet.template ? pupils : []}
+        keyExtractor={(pupil) => pupil.studentId}
+        extraData={{ work, columnId, pending, correcting }}
+        keyboardShouldPersistTaps="handled"
+        ItemSeparatorComponent={Gap}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <Panel title={`${sheet.class.name} · ${sheet.subject.name}`}>
+              <View style={styles.badges}>
+                <StatusPill label={sheet.term.name} hue="violet" />
+                <StatusPill
+                  label={
+                    sheet.submission
+                      ? "Submitted"
+                      : sheet.canEdit
+                        ? "Open for entry"
+                        : "Read only"
+                  }
+                  hue={sheet.canEdit ? "emerald" : "amber"}
+                />
+              </View>
+              <SelectField
+                label="Assessment template"
+                value={sheet.template?.id ?? ""}
+                options={sheet.templates.map((t) => ({
+                  value: t.id,
+                  label: t.name,
+                }))}
+                disabled={dirty || absenceChanged || correcting || pending}
+                onChange={onTemplate}
+              />
+              {sheet.areaOptions.length > 0 ? (
+                <SelectField
+                  label="Teaching area"
+                  value={sheet.area?.id ?? ""}
+                  options={sheet.areaOptions.map((area) => ({
+                    value: area.id,
+                    label: `${area.code || area.name} · ${area.contributionPercent}%`,
+                  }))}
+                  disabled={dirty || absenceChanged || correcting || pending}
+                  onChange={onArea}
+                />
+              ) : null}
+              <Copy>
+                {sheet.readOnlyReason ??
+                  "Blank clears a mark; zero is a recorded score."}
+              </Copy>
+              {restored && (dirty || absenceChanged) ? (
+                <InlineAlert tone="warning">
+                  Restored unsaved work from earlier. Save, submit or discard
+                  it.
+                </InlineAlert>
+              ) : null}
+              {dirty ? (
+                <InlineAlert tone="warning">
+                  Unsaved marks: save or discard before changing template,
+                  teaching area or refreshing.
+                </InlineAlert>
+              ) : null}
+              {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
+              {notice ? (
+                <InlineAlert tone="success">{notice}</InlineAlert>
+              ) : null}
+              {sheet.submission ? (
+                <Copy>
+                  Submitted on{" "}
+                  {new Date(sheet.submission.submittedAt).toLocaleDateString()}
+                </Copy>
+              ) : null}
+              {sheet.pendingCorrection ? (
+                <Copy>Correction awaiting approval.</Copy>
+              ) : null}
+              {correcting ? (
+                <TextField
+                  label="Reason for correction"
+                  value={reason}
+                  onChangeText={setReason}
+                  editable={!pending}
+                  multiline
+                />
+              ) : null}
+              <Button
+                label={correcting ? "Cancel correction" : "Discard marks"}
+                variant="ghost"
+                disabled={(!dirty && !absenceChanged && !correcting) || pending}
+                onPress={() => {
+                  discardWork();
+                  setError("");
+                }}
+              />
+              {sheet.canEdit && sheet.template && !correcting ? (
+                <Button
+                  label="Import marks spreadsheet"
+                  variant="secondary"
+                  disabled={dirty || pending}
+                  onPress={() => setImporting(true)}
+                />
+              ) : null}
+              {sheet.canRequestCorrection && !correcting ? (
+                <Button
+                  label="Request correction"
+                  variant="secondary"
+                  onPress={() => setReason("")}
+                />
+              ) : null}
+              {sheet.canSubmit && sheet.students.length && !correcting ? (
+                <>
+                  {unfinished ? (
+                    <Copy>
+                      {unfinished} pupils still need complete marks or an
+                      absence selection:{" "}
+                      {incomplete
+                        .slice(0, 5)
+                        .map((student) => student.name)
+                        .join(", ")}
+                      {incomplete.length > 5 ? " and others" : ""}.
+                    </Copy>
+                  ) : null}
+                  <Button
+                    label="Submit marks"
+                    disabled={dirty || unfinished > 0 || pending}
+                    loading={submitMutation.isPending}
+                    onPress={() =>
+                      Alert.alert(
+                        "Submit marks?",
+                        sheet.area
+                          ? `This submits your marks for ${sheet.area.name} and locks further entry for that teaching area.`
+                          : "This sends the sheet for reporting and locks further mark entry.",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Submit marks",
+                            onPress: () => void submit(),
+                          },
+                        ],
+                      )
+                    }
+                  />
+                </>
+              ) : null}
+            </Panel>
+            {!sheet.template || !sheet.students.length ? (
+              <Copy>No applicable score sheet is available.</Copy>
+            ) : (
+              <>
+                {columns.length > 1 ? (
+                  <ChoiceChips
+                    label="Mark column"
+                    value={activeColumn?.id ?? "all"}
+                    onChange={setColumn}
+                    options={[
+                      ...columns.map((c) => ({ value: c.id, label: c.name })),
+                      { value: "all", label: "All" },
+                    ]}
+                  />
+                ) : null}
+                <SearchBar
+                  label="Find a pupil"
+                  value={pupilSearch}
+                  onChange={setPupilSearch}
+                />
+                {!pupils.length ? (
+                  <EmptyState
+                    title="No pupils match"
+                    message="Try another name."
+                    hue="orange"
+                  />
+                ) : null}
+              </>
+            )}
+          </View>
+        }
+        renderItem={({ item: s, index: position }) => (
+          <Panel title={s.name}>
+            <View style={styles.badges}>
+              <StatusPill
+                label={s.percentage == null ? "Incomplete" : `${s.percentage}%`}
+                hue={s.percentage == null ? "amber" : "emerald"}
+              />
+              {s.grade ? <StatusPill label={s.grade} hue="violet" /> : null}
+            </View>
+            {sheet.template?.grades?.find((band) => band.grade === s.grade)
+              ?.description ? (
+              <Copy>
+                {
+                  sheet.template.grades.find((band) => band.grade === s.grade)
+                    ?.description
+                }
+              </Copy>
+            ) : null}
+            {s.excused ? <Copy>Absent / excused</Copy> : null}
+            {sheet.canSubmit && !correcting ? (
+              <Button
+                label={
+                  excused.includes(s.studentId)
+                    ? "Undo absent / excused"
+                    : "Mark absent / excused"
+                }
+                variant="ghost"
+                disabled={
+                  pending ||
+                  dirty ||
+                  (!excused.includes(s.studentId) &&
+                    s.marks.some(
+                      (mark) =>
+                        !sheet.template?.components.some(
+                          (component) =>
+                            component.id === mark.componentId &&
+                            component.canEdit !== false,
+                        ),
+                    ))
+                }
+                onPress={() => markExcused(s)}
+              />
+            ) : null}
+            <View style={styles.fields}>
+              {shown.map(({ id, component: c, index: i, name }) => {
+                const key = JSON.stringify([s.studentId, c.id, i]);
+                const saved =
+                  s.marks.find(
+                    (mark) =>
+                      mark.componentId === c.id && mark.occurrenceIndex === i,
+                  )?.marks ?? null;
+                const value = draft[key]?.text ?? String(saved ?? "");
+                return (
+                  <View key={key} style={styles.mark}>
+                    <TextField
+                      ref={(node) => {
+                        if (node)
+                          inputs.current.set(`${s.studentId}:${id}`, node);
+                        else inputs.current.delete(`${s.studentId}:${id}`);
+                      }}
+                      label={`${name} / ${c.maxMarks}`}
+                      accessibilityLabel={`${s.name}: ${name} / ${c.maxMarks}`}
+                      value={value}
+                      error={
+                        draft[key] ? problem(value, c.maxMarks) : undefined
+                      }
+                      // iOS's decimal pad has no return key to move on with.
+                      keyboardType={
+                        Platform.OS === "ios"
+                          ? "numbers-and-punctuation"
+                          : "decimal-pad"
+                      }
+                      returnKeyType="next"
+                      submitBehavior="submit"
+                      onSubmitEditing={() => focusNextPupil(position, id)}
+                      editable={
+                        !pending &&
+                        !excused.includes(s.studentId) &&
+                        (correcting
+                          ? c.canCorrect === true
+                          : sheet.canEdit && c.canEdit !== false)
+                      }
+                      onChangeText={(text) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          [key]: {
+                            text,
+                            expectedMarks: prev[key]
+                              ? prev[key].expectedMarks
+                              : saved,
+                          },
+                        }))
+                      }
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </Panel>
+        )}
+      />
+      <StickyActionBar
+        status={
+          changes
+            ? `${changes} unsaved mark${changes === 1 ? "" : "s"}`
+            : undefined
+        }
+      >
         <Button
           label={correcting ? "Send for approval" : "Save marks"}
           disabled={
@@ -478,171 +736,18 @@ function AssessmentEditor({
             void save();
           }}
         />
-        <Button
-          label={correcting ? "Cancel correction" : "Discard marks"}
-          variant="ghost"
-          disabled={(!dirty && !absenceChanged && !correcting) || pending}
-          onPress={() => {
-            discardWork();
-            setError("");
-          }}
-        />
-        {sheet.canEdit && sheet.template && !correcting ? (
-          <Button
-            label="Import marks spreadsheet"
-            variant="secondary"
-            disabled={dirty || pending}
-            onPress={() => setImporting(true)}
-          />
-        ) : null}
-        {sheet.canRequestCorrection && !correcting ? (
-          <Button
-            label="Request correction"
-            variant="secondary"
-            onPress={() => setReason("")}
-          />
-        ) : null}
-        {sheet.canSubmit && sheet.students.length && !correcting ? (
-          <>
-            {unfinished ? (
-              <Copy>
-                {unfinished} pupils still need complete marks or an absence
-                selection.
-              </Copy>
-            ) : null}
-            <Button
-              label="Submit marks"
-              disabled={dirty || unfinished > 0 || pending}
-              loading={submitMutation.isPending}
-              onPress={() =>
-                Alert.alert(
-                  "Submit marks?",
-                  sheet.area
-                    ? `This submits your marks for ${sheet.area.name} and locks further entry for that teaching area.`
-                    : "This sends the sheet for reporting and locks further mark entry.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Submit marks", onPress: () => void submit() },
-                  ],
-                )
-              }
-            />
-          </>
-        ) : null}
-      </Panel>
-      {!sheet.template || !sheet.students.length ? (
-        <Copy>No applicable score sheet is available.</Copy>
-      ) : (
-        <>
-          <SearchBar
-            label="Find a pupil"
-            value={pupilSearch}
-            onChange={setPupilSearch}
-          />
-          {!pupils.length ? (
-            <EmptyState
-              title="No pupils match"
-              message="Try another name."
-              hue="orange"
-            />
-          ) : null}
-          {pupils.map((s) => (
-            <Panel key={s.studentId} title={s.name}>
-              <View style={styles.badges}>
-                <StatusPill
-                  label={
-                    s.percentage == null ? "Incomplete" : `${s.percentage}%`
-                  }
-                  hue={s.percentage == null ? "amber" : "emerald"}
-                />
-                {s.grade ? <StatusPill label={s.grade} hue="violet" /> : null}
-              </View>
-              {sheet.template?.grades?.find((band) => band.grade === s.grade)
-                ?.description ? (
-                <Copy>
-                  {
-                    sheet.template.grades.find((band) => band.grade === s.grade)
-                      ?.description
-                  }
-                </Copy>
-              ) : null}
-              {s.excused ? <Copy>Absent / excused</Copy> : null}
-              {sheet.canSubmit && !correcting ? (
-                <Button
-                  label={
-                    excused.includes(s.studentId)
-                      ? "Undo absent / excused"
-                      : "Mark absent / excused"
-                  }
-                  variant="ghost"
-                  disabled={
-                    pending ||
-                    dirty ||
-                    (!excused.includes(s.studentId) &&
-                      s.marks.some(
-                        (mark) =>
-                          !sheet.template?.components.some(
-                            (component) =>
-                              component.id === mark.componentId &&
-                              component.canEdit !== false,
-                          ),
-                      ))
-                  }
-                  onPress={() => markExcused(s)}
-                />
-              ) : null}
-              <View style={styles.fields}>
-                {sheet.template!.components.flatMap((c) =>
-                  Array.from({ length: c.slots }, (_, i) => {
-                    const key = JSON.stringify([s.studentId, c.id, i]);
-                    const saved =
-                      s.marks.find(
-                        (mark) =>
-                          mark.componentId === c.id &&
-                          mark.occurrenceIndex === i,
-                      )?.marks ?? null;
-                    const value = draft[key]?.text ?? String(saved ?? "");
-                    return (
-                      <View key={key} style={styles.mark}>
-                        <TextField
-                          label={`${c.name}${c.slots > 1 ? ` ${i + 1}` : ""} / ${c.maxMarks}`}
-                          accessibilityLabel={`${s.name}: ${c.name}${c.slots > 1 ? ` ${i + 1}` : ""} / ${c.maxMarks}`}
-                          value={value}
-                          keyboardType="decimal-pad"
-                          editable={
-                            !pending &&
-                            !excused.includes(s.studentId) &&
-                            (correcting
-                              ? c.canCorrect === true
-                              : sheet.canEdit && c.canEdit !== false)
-                          }
-                          onChangeText={(text) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              [key]: {
-                                text,
-                                expectedMarks: prev[key]
-                                  ? prev[key].expectedMarks
-                                  : saved,
-                              },
-                            }))
-                          }
-                        />
-                      </View>
-                    );
-                  }),
-                )}
-              </View>
-            </Panel>
-          ))}
-        </>
-      )}
-    </>
+      </StickyActionBar>
+    </View>
   );
+}
+function Gap() {
+  return <View style={{ height: spacing.md }} />;
 }
 
 const styles = StyleSheet.create({
   group: { gap: spacing.xs },
+  fill: { flex: 1 },
+  listHeader: { gap: spacing.md, paddingBottom: spacing.md },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   fields: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   mark: { flexGrow: 1, flexBasis: 120 },

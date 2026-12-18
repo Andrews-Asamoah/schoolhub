@@ -1,8 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import { TextInput, View } from "react-native";
 import { BookOpen, CheckCircle2 } from "lucide-react-native";
 import { Button } from "@/components/Button";
+import { InlineAlert } from "@/components/InlineAlert";
+import { draftKey } from "@/lib/drafts";
+import { formatDue } from "@/lib/dates";
+import { useSession } from "@/lib/session";
+import { useDraft } from "@/lib/use-draft";
 import { Card } from "@/components/Surface";
 import { EmptyState, ErrorState } from "@/components/States";
 import { ListRow } from "@/components/ListRow";
@@ -14,6 +18,8 @@ import { useSubmitAssignmentMutation } from "@/features/student/mutations";
 import { useMyAssignmentsQuery } from "@/features/student/queries";
 import { spacing, type, useTheme } from "@/theme/theme";
 
+const isUnset = (value: string | null) => value === null;
+
 export default function StudentAssignmentScreen() {
   const { id: routeId } = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(routeId) ? routeId[0] : routeId;
@@ -21,14 +27,19 @@ export default function StudentAssignmentScreen() {
   const assignment = query.data?.assignments.find((item) => item.id === id);
   const mutation = useSubmitAssignmentMutation(id ?? "");
   const { colors } = useTheme();
-  const [draft, setDraft] = useState<{
-    assignmentId: string;
-    text: string;
-  } | null>(null);
-  const responseText =
-    assignment && draft?.assignmentId === assignment.id
-      ? draft.text
-      : (assignment?.submission?.responseText ?? "");
+  const { subdomain } = useSession();
+  // Unsent answers survive leaving the screen or the app being closed.
+  const {
+    value: draft,
+    setValue: setDraft,
+    discard,
+    restored,
+  } = useDraft<string | null>(
+    draftKey(subdomain ?? "", "assignment", id ?? ""),
+    null,
+    isUnset,
+  );
+  const responseText = draft ?? assignment?.submission?.responseText ?? "";
 
   const canSubmit =
     !!assignment &&
@@ -90,7 +101,7 @@ export default function StudentAssignmentScreen() {
                   title="Due date"
                   subtitle={
                     assignment.dueAt
-                      ? new Date(assignment.dueAt).toLocaleString()
+                      ? `${formatDue(assignment.dueAt)} · ${new Date(assignment.dueAt).toLocaleString()}`
                       : "No due date set"
                   }
                   status={assignment.submission?.status ?? "Not submitted"}
@@ -183,9 +194,7 @@ export default function StudentAssignmentScreen() {
                 <TextInput
                   accessibilityLabel="Assignment response"
                   value={responseText}
-                  onChangeText={(text) =>
-                    setDraft({ assignmentId: assignment.id, text })
-                  }
+                  onChangeText={setDraft}
                   placeholder="Write your answer here"
                   placeholderTextColor={colors.mutedForeground}
                   multiline
@@ -211,6 +220,11 @@ export default function StudentAssignmentScreen() {
                 >
                   {responseText.length.toLocaleString()} / 20,000
                 </Text>
+                {restored && draft !== null ? (
+                  <InlineAlert tone="warning">
+                    Restored your unsent answer.
+                  </InlineAlert>
+                ) : null}
                 {mutation.isError ? (
                   <ErrorState
                     title="Submission failed"
@@ -238,7 +252,11 @@ export default function StudentAssignmentScreen() {
                   loading={mutation.isPending}
                   disabled={!canSubmit || mutation.isPending}
                   onPress={() => {
-                    if (canSubmit) mutation.mutate({ responseText });
+                    if (canSubmit)
+                      mutation.mutate(
+                        { responseText },
+                        { onSuccess: () => discard() },
+                      );
                   }}
                 />
               </Card>

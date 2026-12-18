@@ -1,3 +1,4 @@
+import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { HeaderBackButton } from "@/components/HeaderButtons";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
@@ -47,6 +48,7 @@ export function TeacherPage({
   scroll?: boolean;
   query?: { isRefetching: boolean; refetch: () => unknown };
 }) {
+  const pull = usePullRefresh(() => query?.refetch());
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -57,14 +59,7 @@ export function TeacherPage({
         title={title}
         subtitle={subtitle}
         right={right}
-        refreshing={query?.isRefetching}
-        onRefresh={
-          query
-            ? () => {
-                void query.refetch();
-              }
-            : undefined
-        }
+        {...(query ? pull : {})}
         left={back ? <HeaderBackButton /> : undefined}
       >
         <View style={[{ gap: spacing.lg }, !scroll && { flex: 1 }]}>

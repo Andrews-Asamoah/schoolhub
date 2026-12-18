@@ -1,3 +1,4 @@
+import { todayIso } from "@/lib/dates";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
@@ -23,7 +24,7 @@ export function useOfflinePrefetch() {
 
   useEffect(() => {
     if (!data || offline) return;
-    const date = new Date().toISOString().slice(0, 10);
+    const date = todayIso();
     const keep = <T>(
       parts: readonly unknown[],
       load: (signal: AbortSignal) => Promise<T>,
