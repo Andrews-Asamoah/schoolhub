@@ -18,7 +18,7 @@
 # first-party. Netlify forwards these requests to the API.
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-API.onrender.com/api/:splat"
+  to = "https://schoolhub-api-7u2k.onrender.com/api/:splat"
   status = 200
   force = true
 
