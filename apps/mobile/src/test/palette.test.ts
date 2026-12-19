@@ -2,6 +2,7 @@ import {
   brandPalette,
   contrast,
   hueValues,
+  chartPalette,
   modulePalette,
   neutrals,
   safeHex,
@@ -48,5 +49,20 @@ test("only status hues carry colour", () => {
       expect(modulePalette(hue, scheme)).toEqual(neutral);
     for (const hue of ["emerald", "amber", "rose"] as const)
       expect(modulePalette(hue, scheme).solid).not.toBe(neutral.solid);
+  }
+});
+
+test("charts keep every hue vivid while interface colour stays neutral", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const hues = ["indigo", "teal", "sky", "pink", "violet"] as const;
+    const solids = hues.map((hue) => chartPalette(hue, scheme).solid);
+    expect(new Set(solids).size).toBe(hues.length);
+    for (const hue of hues) {
+      expect(modulePalette(hue, scheme).solid).toBe(
+        modulePalette("indigo", scheme).solid,
+      );
+      const p = chartPalette(hue, scheme);
+      expect(contrast(p.ink, p.tint)).toBeGreaterThanOrEqual(4.5);
+    }
   }
 });

@@ -35,7 +35,7 @@ import { AttendanceRecordCard } from "@/features/shared/AttendanceRecordCard";
 import { FlashList } from "@shopify/flash-list";
 import { Avatar } from "@/components/Avatar";
 import { Card } from "@/components/Surface";
-import { ModuleTile, StatusPill } from "@/components/ModulePrimitives";
+import { StatusPill } from "@/components/ModulePrimitives";
 import { formatDateTime } from "@/features/shared/format";
 import { radius, spacing, useTheme } from "@/theme/theme";
 import { HeroCard } from "@/components/HeroCard";

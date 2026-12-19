@@ -20,7 +20,7 @@ import { useMessagesQuery } from "@/features/shared/queries";
 import type { SchoolMessage } from "@/api/shared";
 import { modulePalette } from "@/theme/palette";
 import { richMessagePreview } from "@/features/shared/message-rich-text";
-import { fonts, radius, spacing, type, useTheme } from "@/theme/theme";
+import { fonts, spacing, type, useTheme } from "@/theme/theme";
 
 type Folder = "inbox" | "sent";
 

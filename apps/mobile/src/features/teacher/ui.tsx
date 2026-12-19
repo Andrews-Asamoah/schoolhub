@@ -69,6 +69,19 @@ export function TeacherPage({
     </KeyboardAvoidingView>
   );
 }
+/** A request the server refused says why; a dropped connection says to retry. */
+function failureMessage(error: unknown) {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (
+    error instanceof Error &&
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    error.message
+  )
+    return error.message;
+  return "Check your connection and try again.";
+}
 export function QueryState({
   query,
   empty = false,
@@ -78,6 +91,7 @@ export function QueryState({
     isPending: boolean;
     isError: boolean;
     data?: unknown;
+    error?: unknown;
     refetch: () => unknown;
   };
   empty?: boolean;
@@ -94,7 +108,7 @@ export function QueryState({
     return (
       <ErrorState
         title="Unable to load teacher data"
-        message="Check your connection and try again."
+        message={failureMessage(query.error)}
         actionLabel="Retry"
         onAction={() => {
           void query.refetch();

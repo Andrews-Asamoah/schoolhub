@@ -40,6 +40,7 @@ export default function TeacherSchoolReports() {
                 data={q.data.enrollmentGrowth.map((point) => ({
                   label: point.month,
                   value: point.population,
+                  hue: "indigo" as const,
                 }))}
               />
             </Panel>
@@ -49,7 +50,7 @@ export default function TeacherSchoolReports() {
                 data={q.data.enrollmentGrowth.map((point) => ({
                   label: point.month,
                   value: point.newAdmissions,
-                  hue: "teal",
+                  hue: "teal" as const,
                 }))}
               />
             </Panel>
@@ -58,7 +59,7 @@ export default function TeacherSchoolReports() {
                 label="Students by gender"
                 data={q.data.genderDistribution.map((point, index) => ({
                   ...point,
-                  hue: index % 2 ? "violet" : "teal",
+                  hue: (["sky", "pink", "violet"] as const)[index % 3],
                 }))}
               />
             </Panel>

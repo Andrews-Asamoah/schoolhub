@@ -4,6 +4,19 @@ import type {
   RegisterCalendar,
 } from "@/api/teacher";
 import { batchAttendanceSchema } from "@schoolhub/shared";
+/**
+ * The server refuses a register outside the current term, so a date picked
+ * past term end (holidays) or before its start is moved to the nearest day in it.
+ */
+export function registerDate(
+  date: string,
+  term?: { startDate: string; endDate: string } | null,
+): string {
+  if (!term) return date;
+  const start = term.startDate.slice(0, 10);
+  const end = term.endDate.slice(0, 10);
+  return date < start ? start : date > end ? end : date;
+}
 export function calendarBlock(
   calendar: RegisterCalendar | undefined,
   date: string,

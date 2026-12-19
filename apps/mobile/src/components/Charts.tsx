@@ -16,7 +16,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Text } from "@/components/Typography";
-import { blend, modulePalette, type Hue } from "@/theme/palette";
+import { blend, chartPalette, type Hue } from "@/theme/palette";
 import { fonts, type, useTheme } from "@/theme/theme";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -63,7 +63,7 @@ function Legend({
               borderRadius: 999,
               paddingHorizontal: 10,
               paddingVertical: 4,
-              backgroundColor: modulePalette(d.hue ?? "indigo", scheme).tint,
+              backgroundColor: chartPalette(d.hue ?? "indigo", scheme).tint,
             }}
           >
             <View
@@ -73,7 +73,7 @@ function Legend({
                 width: 8,
                 height: 8,
                 borderRadius: 4,
-                backgroundColor: modulePalette(d.hue ?? "indigo", scheme).ink,
+                backgroundColor: chartPalette(d.hue ?? "indigo", scheme).ink,
               }}
             />
             <Text
@@ -114,7 +114,7 @@ export function ProgressRing({
     total > 0 && Number.isFinite(total) && Number.isFinite(value)
       ? Math.max(0, Math.min(1, value / total))
       : 0;
-  const p = modulePalette(hue, scheme);
+  const p = chartPalette(hue, scheme);
   const gradientId = uid(useId());
   const arc: readonly [string, string] =
     scheme === "dark" ? [p.ink, blend(p.ink, "#FFFFFF", 0.25)] : p.gradient;
@@ -234,7 +234,7 @@ export function BarChart({
         <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
           <Defs>
             {values.map((d, i) => {
-              const g = modulePalette(d.hue ?? "indigo", scheme).gradient;
+              const g = chartPalette(d.hue ?? "indigo", scheme).gradient;
               return (
                 <LinearGradient
                   key={i}
@@ -358,7 +358,7 @@ export function DonutChart({
                 cy={c}
                 r={r}
                 fill="none"
-                stroke={modulePalette(d.hue ?? "indigo", scheme).ink}
+                stroke={chartPalette(d.hue ?? "indigo", scheme).ink}
                 strokeWidth={stroke}
                 strokeDasharray={`${Math.max(0, length - gap)} ${circumference - Math.max(0, length - gap)}`}
                 strokeDashoffset={-start}

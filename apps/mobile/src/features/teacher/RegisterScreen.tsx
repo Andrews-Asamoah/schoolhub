@@ -24,6 +24,7 @@ import { useRegisterSync } from "./RegisterSync";
 import { useTeacherQuery } from "./queries";
 import {
   calendarBlock,
+  registerDate,
   attendanceBatch,
   registerStatus,
   type RegisterDraft,
@@ -52,18 +53,8 @@ export default function TeacherRegister() {
 }
 function RegisterBody() {
   const params = useLocalSearchParams<{ classId: string; date?: string }>();
-  const [date, setDate] = useState(params.date ?? todayIso());
+  const [picked, setDate] = useState(params.date ?? todayIso());
   const subdomain = useSession().subdomain;
-  const {
-    value: draft,
-    setValue: setDraft,
-    discard: discardDraft,
-    restored,
-  } = useDraft(
-    draftKey(subdomain ?? "", "register", params.classId, date),
-    noMarks,
-    hasNoMarks,
-  );
   const [resetAll, setResetAll] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -82,6 +73,19 @@ function RegisterBody() {
       }),
     !!teaching.data?.term?.id,
   );
+  // The register is only requested for a day inside the term.
+  const date = registerDate(picked, calendar.data?.term);
+  const termKnown = !teaching.data?.term?.id || !calendar.isPending;
+  const {
+    value: draft,
+    setValue: setDraft,
+    discard: discardDraft,
+    restored,
+  } = useDraft(
+    draftKey(subdomain ?? "", "register", params.classId, date),
+    noMarks,
+    hasNoMarks,
+  );
   const query = useTeacherQuery(
     ["register", params.classId, date],
     (signal) =>
@@ -90,7 +94,7 @@ function RegisterBody() {
         params: { classId: params.classId },
         query: { date },
       }),
-    !!klass,
+    !!klass && termKnown,
   );
   const dates = useTeacherQuery(
     ["register-dates", params.classId],
@@ -243,7 +247,9 @@ function RegisterBody() {
                           disabled={mutation.isPending}
                         />
                       </View>
-                      {date < today ? (
+                      {date < today &&
+                      date <
+                        (calendar.data?.term.endDate.slice(0, 10) ?? today) ? (
                         <HeaderIconButton
                           label="Next day"
                           onPress={() => changeDate(addDays(date, 1))}
@@ -252,6 +258,12 @@ function RegisterBody() {
                         </HeaderIconButton>
                       ) : null}
                     </View>
+                    {picked !== date ? (
+                      <InlineAlert tone="warning">
+                        {formatDate(picked)} is outside the current term, so{" "}
+                        {formatDate(date)} is shown instead.
+                      </InlineAlert>
+                    ) : null}
                     {dirty ? (
                       <InlineAlert tone="warning">
                         {restored ? "Restored from earlier: " : ""}

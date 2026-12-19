@@ -160,8 +160,18 @@ function tone(hex: string, maxSaturation: number, lightness: number) {
 }
 const statusHues = new Set<Hue>(["emerald", "amber", "rose"]);
 const neutralHue = ["#475569", "#CBD5E1"] as const;
+/**
+ * Interface colour: only the status hues (green, amber, red) carry colour;
+ * every other hue renders neutral so colour keeps its meaning.
+ */
 export function modulePalette(hue: Hue, scheme: PaletteScheme = "light") {
-  const status = statusHues.has(hue);
+  return buildPalette(hue, scheme, statusHues.has(hue));
+}
+/** Data colour: charts tell their series apart by hue, so every hue is vivid. */
+export function chartPalette(hue: Hue, scheme: PaletteScheme = "light") {
+  return buildPalette(hue, scheme, true);
+}
+function buildPalette(hue: Hue, scheme: PaletteScheme, status: boolean) {
   const [solid, darkInk] = status ? hueValues[hue] : neutralHue;
   const base = neutrals[scheme];
   const tint = blend(
