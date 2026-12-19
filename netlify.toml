@@ -1,0 +1,28 @@
+# Free web hosting on Netlify. See docs/FREE_HOSTING.md.
+#
+# 1. Replace YOUR-API.onrender.com below with your API's address.
+# 2. Commit, then import the repository in Netlify (no other settings needed).
+
+[build]
+  command = "npm install -g pnpm@12.4.1 && pnpm install --frozen-lockfile --filter @schoolhub/web... && pnpm --filter @schoolhub/shared build && pnpm --filter @schoolhub/web build"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # A shared *.netlify.app address does not name a school. Pick one with
+  # ?school=<code> instead (see docs/FREE_HOSTING.md). On your own domain,
+  # set this to that domain, e.g. "schoolhub.gh", for school.<domain> hosts.
+  VITE_TENANT_ROOT_DOMAINS = "none"
+
+# The browser talks to /api on the same address, so the login cookie stays
+# first-party. Netlify forwards these requests to the API.
+[[redirects]]
+  from = "/api/*"
+  to = "https://YOUR-API.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

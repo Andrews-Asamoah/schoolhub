@@ -1,0 +1,28 @@
+# Free API hosting on Render. See docs/FREE_HOSTING.md.
+# Render prompts for every variable marked sync: false when you create the Blueprint.
+services:
+  - type: web
+    name: schoolhub-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/live
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "2"
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SCHOOL_SMS_ENCRYPTION_KEY
+        sync: false
+      - key: PAYROLL_DETAILS_ENCRYPTION_KEY
+        sync: false
