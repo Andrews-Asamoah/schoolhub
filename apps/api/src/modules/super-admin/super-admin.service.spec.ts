@@ -412,6 +412,32 @@ describe("school administrators", () => {
     expect(client.auditLog.create).not.toHaveBeenCalled();
   });
 
+  it("issues a one-time password, forces a change, signs the admin out and audits without the password", async () => {
+    const { service, client } = arrange();
+    client.user.findUnique.mockResolvedValue({ name: "Ama", email: "ama@example.test", role: "user", banned: false });
+    client.account.findFirst = vi.fn(async () => ({ id: "acc1" }));
+    client.account.update = vi.fn();
+    client.user.update = vi.fn();
+    client.member.findUnique.mockResolvedValue({ id: "m1", organizationId: "org1", role: "admin", roles: [], banned: false });
+    client.school.findUnique.mockResolvedValue({ organizationId: "org1" });
+
+    const result = await service.resetSchoolAdminPassword("sch1", "u1", actor);
+
+    expect(result.credentials).toMatchObject({ loginEmail: "ama@example.test", mustChangePassword: true });
+    expect(client.account.update.mock.calls[0]![0].data.password).not.toBe(result.credentials.temporaryPassword);
+    expect(client.user.update.mock.calls[0]![0].data).toMatchObject({ mustChangePassword: true });
+    expect(client.session.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(client.auditLog.create.mock.calls[0]![0].data).toMatchObject({ action: "PASSWORD_RESET" });
+    expect(JSON.stringify(client.auditLog.create.mock.calls)).not.toContain(result.credentials.temporaryPassword);
+  });
+
+  it("refuses to reset a platform account's password through a school", async () => {
+    const { service, client } = arrange();
+    client.user.findUnique.mockResolvedValue({ name: "Root", email: "root@example.test", role: "superAdmin", banned: false });
+    await expect(service.resetSchoolAdminPassword("sch1", "u1", actor)).rejects.toThrow(ConflictException);
+    expect(client.session.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("requires a meaningful reason before attempting an administrator suspension", async () => {
     const { service, client } = arrange();
     await expect(service.setSchoolAdminBanned("sch1", "u1", true, actor)).rejects.toThrow(BadRequestException);

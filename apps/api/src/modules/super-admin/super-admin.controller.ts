@@ -272,6 +272,17 @@ export class SuperAdminController {
     return this.superAdminService.resetSchoolAdminTwoFactor(id, userId, actor);
   }
 
+  @Post("schools/:id/admins/:userId/reset-password")
+  @Throttle(WRITE_LIMIT)
+  @Header("Cache-Control", "no-store") // response carries a one-time password
+  resetSchoolAdminPassword(
+    @Param("id") id: string,
+    @Param("userId") userId: string,
+    @AuditActorParam() actor: AuditActor,
+  ) {
+    return this.superAdminService.resetSchoolAdminPassword(id, userId, actor);
+  }
+
   @Delete("schools/:id/admins/:userId")
   @Throttle(WRITE_LIMIT)
   removeSchoolAdmin(

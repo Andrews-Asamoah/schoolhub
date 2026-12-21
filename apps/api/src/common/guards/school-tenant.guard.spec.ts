@@ -70,14 +70,20 @@ describe("SchoolTenantGuard subscription enforcement", () => {
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
-  it("requires a school support session before a platform admin can enter a school", async () => {
+  it("refuses a platform admin who has not set up two-factor", async () => {
     const { guard, context, prisma } = setup({ subscriptionStatus: "ACTIVE", expiresAt: null }, { id: "sa1", role: "superAdmin" });
+    await expect(guard.canActivate(context)).rejects.toThrow(/Two-factor authentication is required/);
+    expect(prisma.client.platformSupportAccess.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("requires a school support session before a platform admin can enter a school", async () => {
+    const { guard, context, prisma } = setup({ subscriptionStatus: "ACTIVE", expiresAt: null }, { id: "sa1", role: "superAdmin", twoFactorEnabled: true });
     await expect(guard.canActivate(context)).rejects.toThrow(/support-access session/);
     expect(prisma.client.auditLog.create).not.toHaveBeenCalled();
   });
 
   it("allows authorized support for a suspended school and audits access once per window", async () => {
-    const { guard, context, request, prisma } = setup({ subscriptionStatus: "SUSPENDED", expiresAt: null }, { id: "sa1", role: "superAdmin" });
+    const { guard, context, request, prisma } = setup({ subscriptionStatus: "SUSPENDED", expiresAt: null }, { id: "sa1", role: "superAdmin", twoFactorEnabled: true });
     request.headers["x-platform-support-access"] = "support1";
     prisma.client.platformSupportAccess.findFirst.mockResolvedValue({
       id: "support1", reason: "School requested help", level: "READ_ONLY", ticketId: "ticket1",

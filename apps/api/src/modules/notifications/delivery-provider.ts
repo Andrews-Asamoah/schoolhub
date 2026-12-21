@@ -23,6 +23,20 @@ export type SmsTestResult =
   | { ok: true; messageId: string }
   | { ok: false; code: SmsTestFailure; providerStatus?: number };
 const resendErrorCodes = new Set(['missing_api_key', 'invalid_api_key', 'restricted_api_key', 'authentication_error', 'authorization_error', 'validation_error', 'invalid_parameter', 'invalid_access', 'invalid_from_address', 'unprocessable_entity', 'rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded', 'invalid_idempotency_key', 'invalid_idempotent_request', 'concurrent_idempotent_requests', 'application_error', 'internal_server_error', 'invalid_permission', 'suspended_api_key', 'service_unavailable']);
+/**
+ * Hubtel answers a single send with `{ messageId, status, ... }` at the top level, where a non-zero
+ * status is a refusal even on HTTP 201. A `data` wrapper is still accepted.
+ */
+function hubtelReply(body: unknown) {
+  type Reply = { messageId?: unknown; status?: unknown; data?: Reply };
+  const flat = (body ?? {}) as Reply;
+  const reply = flat.messageId === undefined && flat.data ? flat.data : flat;
+  return {
+    messageId: reply.messageId,
+    status: reply.status,
+    refused: typeof flat.status === 'number' && flat.status !== 0,
+  };
+}
 export function ghanaPhone(value: string): string | null {
   let phone = value.replace(/[\s()-]/g, '');
   if (/^0[25]\d{8}$/.test(phone)) phone = '+233' + phone.slice(1);
@@ -154,11 +168,10 @@ export class DeliveryProvider {
           ...(email ? { providerStatus: response.status, ...(providerCode ? { providerCode } : {}) } : {}),
         };
       }
-      const data = (await response.json()) as {
-        id?: unknown;
-        data?: { messageId?: unknown };
-      };
-      const messageId = email ? data.id : data.data?.messageId;
+      const data = (await response.json()) as { id?: unknown };
+      const reply = email ? null : hubtelReply(data);
+      if (reply?.refused) return { state: 'FAILED', reason: 'PROVIDER_REJECTED' };
+      const messageId = reply ? reply.messageId : data.id;
       if (
         typeof messageId !== 'string' ||
         messageId.length < 1 ||
@@ -219,8 +232,8 @@ export class DeliveryProvider {
                   : 'REJECTED',
         };
       }
-      const data = (await response.json()) as { data?: { messageId?: unknown } };
-      const messageId = data.data?.messageId;
+      const { messageId, refused } = hubtelReply(await response.json());
+      if (refused) return { ok: false, code: 'REJECTED', providerStatus: response.status };
       if (typeof messageId !== 'string' || messageId.length < 1 || messageId.length > 200)
         return { ok: false, code: 'BAD_RESPONSE' };
       return { ok: true, messageId };
@@ -249,16 +262,14 @@ export class DeliveryProvider {
         },
       );
       if (!response.ok) return 'UNKNOWN';
-      const body = (await response.json()) as {
-        data?: { messageId?: string; status?: string };
-      };
-      if (body.data?.messageId !== messageId) return 'UNKNOWN';
-      const status = body.data.status?.toUpperCase();
+      const reply = hubtelReply(await response.json());
+      if (reply.messageId !== messageId || typeof reply.status !== 'string') return 'UNKNOWN';
+      const status = reply.status.toUpperCase();
       return status === 'DELIVERED'
         ? 'DELIVERED'
-        : ['UNDELIVERED', 'FAILED', 'REJECTED', 'EXPIRED'].includes(
-              status ?? '',
-            )
+        : ['UNDELIVERED', 'UNDELIVERABLE', 'UNROUTEABLE', 'ERROR', 'BLACKLISTED', 'FAILED', 'REJECTED', 'EXPIRED'].includes(
+              status,
+            ) || status.startsWith('NACK')
           ? 'FAILED'
           : [
                 'SENT',
@@ -267,7 +278,7 @@ export class DeliveryProvider {
                 'ACKNOWLEDGED',
                 'SCHEDULED',
                 'SUBMITTED',
-              ].includes(status ?? '')
+              ].includes(status)
             ? 'ACCEPTED'
             : 'UNKNOWN';
     } catch {

@@ -793,6 +793,47 @@ export class SuperAdminService {
     return { success: true };
   }
 
+  /**
+   * Issues a new one-time password when the one shown at creation was lost. Signs the administrator
+   * out everywhere and forces a change at next sign-in; two-factor is left as it is.
+   */
+  async resetSchoolAdminPassword(id: string, userId: string, actor: AuditActor) {
+    const member = await this.findSchoolAdminMembership(id, userId);
+    const credential = await this.credentials.prepareRandom();
+    return this.prisma.client.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { name: true, email: true, role: true, banned: true },
+      });
+      if (!user) {
+        throw new NotFoundException("School administrator account not found");
+      }
+      if (user.role === "superAdmin" || user.role === PLATFORM_STAFF_ROLE) {
+        throw new ConflictException("A platform account's password cannot be reset from a school");
+      }
+      if (user.banned) {
+        throw new ConflictException("This account is banned, so its password cannot be reset");
+      }
+      const role = member.role === "owner" ? "owner" : "admin";
+      await this.credentials.resetLogin(tx, {
+        userId,
+        role: "admin",
+        organizationId: member.organizationId,
+        credential,
+      });
+      await writeAudit(tx, actor, {
+        action: "PASSWORD_RESET",
+        entityType: "super-admin.school-admin.reset-password",
+        entityId: userId,
+        schoolId: id,
+      });
+      return {
+        admin: { name: user.name, email: user.email },
+        credentials: toIssuedCredentials(user.email, credential, role),
+      };
+    });
+  }
+
   private async findSchoolAdminMembership(schoolId: string, userId: string) {
     const school = await this.prisma.client.school.findUnique({
       where: { id: schoolId },

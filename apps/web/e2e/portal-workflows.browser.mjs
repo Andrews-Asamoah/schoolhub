@@ -70,16 +70,16 @@ try{for(const role of ['teacher','headteacher','admin','student','guardian'])for
   const child=page.getByLabel('Report child',{exact:true});
   const year=page.getByLabel('Report academic year',{exact:true});
   const term=page.getByLabel('Report term',{exact:true});
-  assert.equal(await child.inputValue(),'ward-1');
-  await year.selectOption('2025/2026');
-  await term.selectOption('Term 2');
-  await child.selectOption('ward-0');
-  assert.equal(await year.inputValue(),'');
-  assert.equal(await term.inputValue(),'');
+  const choose=async(select,name)=>{await select.click();await page.getByRole('option',{name}).click();};
+  const cleared=async()=>{assert(!(await year.textContent()).includes('2025/2026'));assert(!(await term.textContent()).includes('Term 2'));};
+  await child.filter({hasText:'Kofi Mensah'}).waitFor();
+  await choose(year,'2025/2026');
+  await choose(term,'Term 2');
+  await choose(child,/Ama Mensah/);
+  await cleared();
   await page.getByRole('combobox',{name:'Select ward report'}).filter({hasText:'Ama Mensah'}).waitFor();
-  await child.selectOption('ward-1');
-  assert.equal(await year.inputValue(),'');
-  assert.equal(await term.inputValue(),'');
+  await choose(child,/Kofi Mensah/);
+  await cleared();
   assert.equal(calls.includes('/api/dashboard/analytics'),false);
  }else{
   const title={teacher:'Your teaching week',headteacher:'Academic leadership inbox',admin:'School data-quality checks',student:'Your upcoming work'}[role];

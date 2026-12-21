@@ -33,7 +33,7 @@ try{for(const role of ['owner','admin','guardian'])for(const viewport of [{width
   if(path.endsWith('/notifications'))return route.fulfill({json:{items:[],unreadCount:0}});
   return route.fulfill({json:[]});
  });
- const notificationPage=base+(role==='guardian'?'/notifications':'/settings')+'?school=test-school';
+ const notificationPage=base+(role==='guardian'?'/notifications?school=test-school':'/settings?school=test-school#notifications');
  await page.goto(notificationPage);await page.getByRole('heading',{name:'Email & SMS preferences',exact:true}).waitFor();
  await page.getByLabel('Email me school alerts',{exact:true}).check();await page.getByLabel('Text me school alerts',{exact:true}).check();await page.getByRole('button',{name:'Save my delivery preferences',exact:true}).click();await page.getByText('Delivery preferences saved.',{exact:true}).waitFor();
  assert.deepEqual(writes.find(item=>item.path.endsWith('/preferences')).body,{emailEnabled:true,smsEnabled:true});
@@ -56,6 +56,7 @@ try{for(const role of ['owner','admin','guardian'])for(const viewport of [{width
   await page.getByLabel('Enable school email',{exact:true}).check();await page.getByLabel('Daily email limit (UTC)',{exact:true}).fill('500');await page.getByLabel('Daily SMS limit (UTC)',{exact:true}).fill('100');
   await page.getByRole('button',{name:'Save school delivery settings',exact:true}).click();await page.getByText('School delivery settings saved.',{exact:true}).waitFor();
   assert.equal(writes.find(item=>item.path.endsWith('/settings')).body.emailDailyLimit,500);
+  await page.getByRole('tab',{name:'Delivery history',exact:true}).click();
   await page.getByRole('button',{name:'Review email retry',exact:true}).click();await page.getByLabel('Retry reason',{exact:true}).fill('Corrected verified sender configuration');await page.getByRole('button',{name:'Retry email',exact:true}).click();await page.getByText('EMAIL · PENDING',{exact:true}).waitFor();
  }else{
   assert.equal(await page.getByRole('heading',{name:'School delivery controls',exact:true}).count(),0);assert(!reads.some(path=>path.endsWith('/delivery/settings')||path.endsWith('/delivery/school-history')));

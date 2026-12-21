@@ -260,6 +260,22 @@ describe('notification provider contracts', () => {
       const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 }));
       expect(await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: false, code: 'BAD_RESPONSE' });
     });
+    // The shapes in Hubtel's SMS API reference.
+    const documented = { rate: 0.0246, messageId: 'fab43849', status: 0, networkId: '62002', clientReference: null, statusDescription: 'request submitted successfully' };
+    const reply = (body: unknown) => vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 201 }));
+    it("reads the message ID from Hubtel's flat reply, for tests and real alerts", async () => {
+      expect(await new DeliveryProvider(reply(documented), {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: true, messageId: 'fab43849' });
+      expect(await new DeliveryProvider(reply(documented), {}).send('SMS', 'id', { from: schoolSms.senderId, to: '+233241234567', text: 'x' }, schoolSms)).toEqual({ state: 'ACCEPTED', messageId: 'fab43849' });
+    });
+    it('treats a non-zero Hubtel status as a refusal even on HTTP 201', async () => {
+      const refusal = { status: 2, statusDescription: 'invalid source address' };
+      expect(await new DeliveryProvider(reply(refusal), {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: false, code: 'REJECTED', providerStatus: 201 });
+      expect(await new DeliveryProvider(reply(refusal), {}).send('SMS', 'id', { from: schoolSms.senderId, to: '+233241234567', text: 'x' }, schoolSms)).toEqual({ state: 'FAILED', reason: 'PROVIDER_REJECTED' });
+    });
+    it('reads a flat delivery status reply', async () => {
+      const request = reply({ messageId: 'fab43849', status: 'Delivered' });
+      expect(await new DeliveryProvider(request, {}).smsStatus('fab43849', schoolSms)).toBe('DELIVERED');
+    });
     it('reports a network failure, a timeout or a redirect as unreachable', async () => {
       const request = vi.fn().mockRejectedValue(new Error('boom'));
       expect(await new DeliveryProvider(request, {}).testSms(schoolSms, '+233241234567', 'x')).toEqual({ ok: false, code: 'UNREACHABLE' });

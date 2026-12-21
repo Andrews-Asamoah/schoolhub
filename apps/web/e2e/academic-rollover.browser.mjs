@@ -34,14 +34,16 @@ try{for(const role of ['admin','owner'])for(const viewport of [{width:1440,heigh
  await page.goto(base+'/enrollments?school=test-school');await page.getByRole('heading',{name:'Promotion and year rollover',exact:true}).waitFor();
  if(role==='admin'){
   await page.getByText('Prepare a rollover',{exact:true}).click();
-  await page.getByLabel('Source academic year',{exact:true}).selectOption('old');await page.getByLabel('Target academic year',{exact:true}).selectOption('new');
+  const rollover=page.locator('details').filter({hasText:'Prepare a rollover'});
+  const choose=async(label,name)=>{await rollover.getByRole('combobox',{name:label}).click();await page.getByRole('option',{name}).click();};
+  await choose('Source academic year','2024/25');await choose('Target academic year','2025/26');
   await page.getByLabel('Decision policy and evidence basis',{exact:true}).fill(plan.policy.basis);
   await page.getByLabel('Reason for Ama Mensah',{exact:true}).fill(plan.decisions[0].reason);
   await page.getByRole('button',{name:'Validate rollover preview',exact:true}).click();await page.getByRole('button',{name:'Submit for independent review',exact:true}).waitFor();
   await Promise.all([page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/rollovers')&&response.request().method()==='POST'),page.getByRole('button',{name:'Submit for independent review',exact:true}).click()]);
   await page.getByText('Status: PENDING',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Approve rollover',exact:true}).count(),0);assert(writes.some(path=>path.endsWith('/preview')));
  }else{
-  await page.getByLabel('Rollover history',{exact:true}).selectOption('batch');await page.getByText('Review all 1 decisions',{exact:true}).click();await page.getByText('Ama Mensah',{exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Rollover history',exact:true}).click();await page.getByRole('option',{name:/PENDING/}).click();await page.getByText('Review all 1 decisions',{exact:true}).click();await page.getByText('Ama Mensah',{exact:true}).waitFor();
   await page.getByLabel('Approval, cancellation or rollback reason',{exact:true}).fill('Independently reviewed all student decisions');await page.getByRole('button',{name:'Approve rollover',exact:true}).click();await page.getByText('Status: APPROVED',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Apply approved rollover',exact:true}).click();
   const confirm=page.getByRole('dialog',{name:'Apply rollover?',exact:true});

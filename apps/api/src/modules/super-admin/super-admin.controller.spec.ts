@@ -74,6 +74,7 @@ describe("SuperAdminController (HTTP)", () => {
     const res = await http.get("/super-admin/stats").expect(403);
     expect(res.body.error).toBe("TWO_FACTOR_REQUIRED");
     await http.post("/super-admin/schools/s1/admins/u1/reset-two-factor").send({}).expect(403);
+    await http.post("/super-admin/schools/s1/admins/u1/reset-password").send({}).expect(403);
     await http.patch("/super-admin/schools/s1/subscription").send({ status: "ACTIVE" }).expect(403);
     expect(service.getPlatformStats).not.toHaveBeenCalled();
   });

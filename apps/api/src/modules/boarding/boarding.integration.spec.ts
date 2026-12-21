@@ -208,7 +208,9 @@ describe.skipIf(!enabled)("boarding (PostgreSQL)", { timeout: 60000 }, () => {
     });
 
     it("expects a pupil who is signed out to be ON_EXEAT and refuses future dates", async () => {
-      const leave = await service.requestExeat(schoolId, head, { studentId: pupil.kofi, type: "MEDICAL", reason: "Hospital review", departAt: hours(-1), expectedReturnAt: hours(20) });
+      // He boards from today, so "an hour ago" must not reach back into yesterday just after midnight UTC.
+      const departAt = new Date(Math.max(Date.now() - 3_600_000, Date.parse(`${isoDay()}T00:00:00.000Z`))).toISOString();
+      const leave = await service.requestExeat(schoolId, head, { studentId: pupil.kofi, type: "MEDICAL", reason: "Hospital review", departAt, expectedReturnAt: hours(20) });
       await service.decide(schoolId, admin, leave.id, { approve: true });
       await service.signOut(schoolId, admin, leave.id, { guardianConfirmed: true });
       // Control the sign-out time so the test does not depend on the clock: roll calls are judged at

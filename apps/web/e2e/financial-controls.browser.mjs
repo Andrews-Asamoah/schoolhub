@@ -70,7 +70,7 @@ try{
   try { await page.getByRole('heading',{name:'Bank and cash reconciliation',exact:true}).waitFor(); } catch(error) { console.log('Browser page state', {role,url:page.url(),errors,text:(await page.locator('body').innerText()).slice(0,5000)}); throw error; }
   if(role==='accountant'){
    await page.getByText('Import a statement',{exact:true}).click();
-   await page.getByLabel('Account',{exact:true}).selectOption('bank');
+   await page.getByRole('combobox',{name:'Account',exact:true}).click();await page.getByRole('option').filter({hasNotText:/Choose|Select/}).first().click();
    await page.getByLabel('CSV/XLSX file',{exact:true}).setInputFiles({name:'bank.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Description,Amount\n2026-09-02,Fees,10.00')});
    await page.getByLabel('Statement start',{exact:true}).fill('2026-09-01');await page.getByLabel('Statement end',{exact:true}).fill('2026-09-30');
    await page.getByLabel('Opening balance',{exact:true}).fill('0.00');await page.getByLabel('Closing balance',{exact:true}).fill('10.00');
@@ -78,7 +78,7 @@ try{
    await page.getByText('Import a statement',{exact:true}).click();
    assert(writes.some(write=>write.path.endsWith('/import')));
   }
-  await page.getByLabel('Reconciliation',{exact:true}).selectOption('recon');
+  await page.getByRole('combobox',{name:'Reconciliation',exact:true}).click();await page.getByRole('option').filter({hasNotText:/Choose|Select/}).first().click();
   await page.getByText('Status: '+record.status+' · Version 1',{exact:true}).waitFor();
   if(role==='accountant'){
    await page.getByRole('button', { name: 'Find exact matches' }).click();

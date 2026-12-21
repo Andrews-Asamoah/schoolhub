@@ -31,6 +31,7 @@ import {
 import { SubscriptionBadge } from "@/components/superadmin/subscription-badge";
 import { SubscriptionDialog } from "@/components/superadmin/subscription-dialog";
 import { ResetTwoFactorButton } from "@/components/superadmin/reset-two-factor-button";
+import { ResetPasswordButton } from "@/components/superadmin/reset-password-button";
 import { ErrorPanel } from "@/components/superadmin/state-panels";
 
 export const Route = createFileRoute("/admin/schools/$schoolId")({
@@ -642,6 +643,18 @@ function SchoolDetailPage() {
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                          {!member.user.banned && (
+                            <ResetPasswordButton
+                              schoolId={schoolId}
+                              userId={member.user.id}
+                              name={member.user.name}
+                              onDone={({ admin, credentials }) => {
+                                refreshSchoolData();
+                                setIssued([{ label: `${admin.name} (school admin)`, credentials }]);
+                                setAdminMessage(`A new one-time password was issued for ${admin.name}.`);
+                              }}
+                            />
+                          )}
                           {member.user.twoFactorEnabled && (
                             <ResetTwoFactorButton
                               schoolId={schoolId}

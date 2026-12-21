@@ -68,7 +68,7 @@ function sheet(subjectId) {
   });
   return {
     class: { id: "class", name: "JHS 1A" }, subject: { id: subjectId, name: science ? "Science" : "Maths" },
-    term: { id: "term", name: "Term 1" }, templates: [{ id: "template", name: "Exam" }],
+    term: { id: "term", name: "Term 1" }, areaOptions: [], templates: [{ id: "template", name: "Exam" }],
     template: { id: "template", name: "Exam", deadline: null,
       components: [{ id: "exam", name: "Exam", maxMarks: 100, weight: 50, isRequired: true, slots: 1,
         subjectStrandId: null, subjectStrandName: null, canEdit: !submission, canCorrect: true }],
