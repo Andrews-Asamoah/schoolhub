@@ -4,7 +4,7 @@
 # 2. Commit, then import the repository in Netlify (no other settings needed).
 
 [build]
-  command = "npm install -g pnpm@12.4.1 && pnpm install --frozen-lockfile --filter @schoolhub/web... && pnpm --filter @schoolhub/shared build && pnpm --filter @schoolhub/web build"
+  command = "pnpm --filter @schoolhub/shared build && pnpm --filter @schoolhub/web build"
   publish = "apps/web/dist"
 
 [build.environment]
