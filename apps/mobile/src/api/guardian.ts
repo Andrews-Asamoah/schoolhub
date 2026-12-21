@@ -53,16 +53,18 @@ export function getMyWard(id: string, options: { signal?: AbortSignal } = {}) {
 }
 
 const feesSchema = z.object({
-  school: z.object({
-    name: z.string(),
-    code: nullableText.optional(),
-    logo: nullableText.optional(),
-    motto: nullableText.optional(),
-    address: nullableText.optional(),
-    phone: nullableText.optional(),
-    email: nullableText.optional(),
-    website: nullableText.optional(),
-  }).optional(),
+  school: z
+    .object({
+      name: z.string(),
+      code: nullableText.optional(),
+      logo: nullableText.optional(),
+      motto: nullableText.optional(),
+      address: nullableText.optional(),
+      phone: nullableText.optional(),
+      email: nullableText.optional(),
+      website: nullableText.optional(),
+    })
+    .optional(),
   student: z.object({
     id: z.string(),
     admissionNumber: nullableText,

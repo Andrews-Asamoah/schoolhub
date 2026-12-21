@@ -39,13 +39,7 @@ import { ROLE_LABELS } from "@/lib/permissions";
 import { setActiveRole, useSession } from "@/lib/session";
 import { ApiError, SessionChangedError } from "@/lib/api-error";
 import { signOut } from "@/lib/sign-out";
-import {
-  fonts,
-  radius,
-  useTheme,
-  spacing,
-  type,
-} from "@/theme/theme";
+import { fonts, radius, useTheme, spacing, type } from "@/theme/theme";
 
 /** Resolves once a just-closed modal has finished its exit animation. */
 const modalSettled = () =>

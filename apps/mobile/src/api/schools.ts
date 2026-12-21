@@ -12,3 +12,20 @@ export const getSchoolRoles = defineEndpoint({
   scope: "discovery",
   response: schoolRolesSchema,
 });
+
+/** The school's name and contact details, for printed and shared documents. */
+export const getCurrentSchool = defineEndpoint({
+  method: "GET",
+  path: "/schools/current",
+  roles: ["teacher", "student", "guardian"],
+  scope: "tenant",
+  response: z.object({
+    name: z.string(),
+    code: z.string().nullish(),
+    motto: z.string().nullish(),
+    address: z.string().nullish(),
+    phone: z.string().nullish(),
+    email: z.string().nullish(),
+    website: z.string().nullish(),
+  }),
+});

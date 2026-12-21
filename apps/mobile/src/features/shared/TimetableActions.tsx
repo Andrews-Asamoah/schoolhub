@@ -6,7 +6,7 @@ import { Card } from "@/components/Surface";
 import { Text } from "@/components/Typography";
 import { spacing, type, useTheme } from "@/theme/theme";
 import { outputTable } from "./exports";
-import { apiFetch } from "@/lib/api";
+import { getCurrentSchool } from "@/api/schools";
 
 export type Lesson = {
   type: string;
@@ -64,7 +64,7 @@ export function TimetableActions({
   const { colors } = useTheme();
   const schoolQuery = useQuery({
     queryKey: ["school", "current"],
-    queryFn: () => apiFetch<{ name: string; code?: string | null; motto?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null }>("/schools/current"),
+    queryFn: ({ signal }) => getCurrentSchool({ signal }),
     staleTime: 15 * 60_000,
     retry: false,
   });

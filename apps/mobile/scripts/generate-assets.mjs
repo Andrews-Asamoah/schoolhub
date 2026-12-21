@@ -40,7 +40,10 @@ await sharp({
 // Splash layers share one transparent square canvas, so they stack exactly.
 // The native splash shows the book; AnimatedSplash then raises the sun.
 const square = await tile(512, 512, transparent);
-for (const [name, isSun] of [["splash.png", false], ["splash-sun.png", true]]) {
+for (const [name, isSun] of [
+  ["splash.png", false],
+  ["splash-sun.png", true],
+]) {
   const { data, info } = await sharp(square)
     .ensureAlpha()
     .raw()

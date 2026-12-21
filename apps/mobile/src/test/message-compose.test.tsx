@@ -11,7 +11,15 @@ jest.mock("@/features/shared/mutations", () => ({
 }));
 jest.mock("@/features/shared/queries", () => ({
   useMessageRecipientsQuery: () => ({
-    data: [{ id: "r1", name: "Ama Mensah", email: "ama@test.invalid", role: "student", roles: ["student"] }],
+    data: [
+      {
+        id: "r1",
+        name: "Ama Mensah",
+        email: "ama@test.invalid",
+        role: "student",
+        roles: ["student"],
+      },
+    ],
     isPending: false,
     isError: false,
     isRefetching: false,
@@ -22,7 +30,9 @@ jest.mock("@/components/Screen", () => ({
   Screen: ({ children }: { children: unknown }) => children,
 }));
 jest.mock("@/components/Skeleton", () => ({ SkeletonRow: () => null }));
-jest.mock("@/components/HeaderButtons", () => ({ HeaderBackButton: () => null }));
+jest.mock("@/components/HeaderButtons", () => ({
+  HeaderBackButton: () => null,
+}));
 jest.mock("@/theme/theme", () => ({
   ...jest.requireActual("@/theme/theme"),
   useTheme: () => ({
@@ -51,7 +61,10 @@ test("shows why an empty message cannot be sent", async () => {
 
 test("sends the editor's HTML to the selected recipient", async () => {
   const screen = await pickRecipient();
-  await fireEvent.changeText(screen.getByTestId("message-editor"), "See you Friday");
+  await fireEvent.changeText(
+    screen.getByTestId("message-editor"),
+    "See you Friday",
+  );
   await fireEvent.press(screen.getByLabelText("Send message · 1"));
   await waitFor(() =>
     expect(mockSend).toHaveBeenCalledWith({

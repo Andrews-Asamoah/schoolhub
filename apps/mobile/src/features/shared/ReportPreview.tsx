@@ -1,6 +1,6 @@
 import { Alert, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/lib/api";
+import { getCurrentSchool } from "@/api/schools";
 import type { ReportApproval, ReportData } from "@/api/report-preview";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Surface";
@@ -23,7 +23,7 @@ export function ReportPreview({
 }) {
   const schoolQuery = useQuery({
     queryKey: ["school", "current"],
-    queryFn: () => apiFetch<{ name: string; code?: string | null; motto?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null }>("/schools/current"),
+    queryFn: ({ signal }) => getCurrentSchool({ signal }),
     enabled: Boolean(printable && data),
     staleTime: 15 * 60_000,
     retry: false,
@@ -66,7 +66,13 @@ export function ReportPreview({
                 {component.name}: {component.marksObtained}/{component.maxMarks}
               </Text>
             ))}
-            {row.learningAreas?.map((area) => <Text key={area.id}>  {area.name}: {area.score.toFixed(1)}/100 · {area.weight}% of subject</Text>)}
+            {row.learningAreas?.map((area) => (
+              <Text key={area.id}>
+                {" "}
+                {area.name}: {area.score.toFixed(1)}/100 · {area.weight}% of
+                subject
+              </Text>
+            ))}
           </View>
         ))}
         {approval?.teacher?.remark ? (

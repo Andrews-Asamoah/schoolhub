@@ -69,7 +69,10 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.cover, { backgroundColor: colors.background, opacity: cover }]}
+      style={[
+        styles.cover,
+        { backgroundColor: colors.background, opacity: cover },
+      ]}
     >
       <View style={styles.mark}>
         <Animated.Image
@@ -80,7 +83,12 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
             {
               opacity: rise,
               transform: [
-                { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) },
+                {
+                  translateY: rise.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [28, 0],
+                  }),
+                },
               ],
             },
           ]}

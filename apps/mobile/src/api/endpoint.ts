@@ -48,6 +48,7 @@ const sessionEndpoints = new Set(["GET /me", "POST /account/change-password"]);
 const discoveryEndpoints = new Set(["GET /schools/roles"]);
 const tenantEndpoints = new Set([
   "GET /schools/academic-context",
+  "GET /schools/current",
   "GET /schools/current/me/profile",
   "PATCH /schools/current/me/profile",
   "PUT /schools/current/me/avatar",

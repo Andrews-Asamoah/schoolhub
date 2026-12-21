@@ -2,10 +2,18 @@ import { File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { sessionStore } from "@/lib/session";
-import { apiFetch } from "@/lib/api";
+import { getCurrentSchool } from "@/api/schools";
 
 type Cell = string | number;
-export type SchoolExportIdentity = { name: string; code?: string | null; motto?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null };
+export type SchoolExportIdentity = {
+  name: string;
+  code?: string | null;
+  motto?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+};
 let sequence = 0;
 const escape = (value: Cell) =>
   String(value).replace(
@@ -22,7 +30,15 @@ export function printableTable(
   rows: Cell[][],
   school?: SchoolExportIdentity | null,
 ) {
-  const contact = [school?.code, school?.address, school?.phone, school?.email, school?.website].filter(Boolean).join(" · ");
+  const contact = [
+    school?.code,
+    school?.address,
+    school?.phone,
+    school?.email,
+    school?.website,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172033;margin:18px}.letterhead{padding:12px 14px;border-bottom:3px solid #2563eb;margin-bottom:16px}.school{font-size:17px;font-weight:700}.contact{margin-top:4px;color:#475569;font-size:10px}.report-title{margin:0 0 10px;font-size:15px}
     table{width:100%;border-collapse:collapse}th,td{padding:6px;border:1px solid #cbd5e1;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#e2e8f0}thead{display:table-header-group}
@@ -43,7 +59,7 @@ export async function outputTable(
   let schoolIdentity = school;
   if (!schoolIdentity && format !== "xlsx") {
     try {
-      schoolIdentity = await apiFetch<SchoolExportIdentity>("/schools/current");
+      schoolIdentity = await getCurrentSchool();
     } catch {
       // Exports remain available if a school has incomplete profile or transient profile service errors.
     }
@@ -51,7 +67,9 @@ export async function outputTable(
       throw new Error("The active school session changed.");
   }
   if (format === "print") {
-    await Print.printAsync({ html: printableTable(title, headers, rows, schoolIdentity) });
+    await Print.printAsync({
+      html: printableTable(title, headers, rows, schoolIdentity),
+    });
     return;
   }
   if (!(await Sharing.isAvailableAsync()))
