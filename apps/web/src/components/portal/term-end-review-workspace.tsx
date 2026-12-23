@@ -66,7 +66,7 @@ export function TermEndReviewWorkspace() {
       <h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Term-end arrears review</h2>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Before generating a new term's bills, review unpaid balances from earlier terms. The brought-forward section on a new invoice is a snapshot only; old invoices stay open and payments are allocated to the oldest outstanding invoice first.</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" className={view==="review"?primary:button} onClick={()=>{setView("review");setSelectedIds([]);}}><AlertTriangle className="size-4"/> Review arrears</button>
+        <button type="button" className={view==="review"?primary:button} onClick={()=>{setView("review");setSelectedIds([]);if(selectedTermId)void reviewQuery.refetch().then(()=>document.getElementById("arrears-results")?.scrollIntoView({behavior:"smooth"}));}}><AlertTriangle className="size-4"/> Review arrears</button>
         <button type="button" className={view==="former"?primary:button} onClick={()=>{setView("former");setSelectedIds([]);}}><Users className="size-4"/> Former students with balances</button>
       </div>
       {view==="review"&&<div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -76,9 +76,10 @@ export function TermEndReviewWorkspace() {
     </div>
 
     {view==="review" ? <>
-      {reviewQuery.isPending&&<div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/> Checking earlier-term balances…</div>}
+      {yearsQuery.data&&!selectedTermId&&<p className="text-sm text-muted-foreground">Add a term to the selected academic year to review arrears.</p>}
+      {reviewQuery.isFetching&&<div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/> Checking earlier-term balances…</div>}
       {reviewQuery.isError&&<div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive">The term-end review could not be loaded. {reviewQuery.error.message}</div>}
-      {reviewQuery.data&&<div className="space-y-4">
+      {reviewQuery.data&&<div id="arrears-results" className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Students with arrears</p><p className="mt-2 text-2xl font-bold text-foreground">{reviewQuery.data.studentCount}</p></div>
           <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Earlier-term balances</p><p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{money(reviewQuery.data.totalArrears)}</p></div>

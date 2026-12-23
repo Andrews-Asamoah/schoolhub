@@ -16,6 +16,7 @@ import { z } from "zod";
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const schemeSchema = z.object({ name: z.string().trim().min(2).max(120), valueType: z.enum(["PERCENTAGE", "FIXED"]), value: z.number().positive().max(100000000) });
 const addSchema = z.object({ studentIds: z.array(z.string().min(1)).min(1).max(100), startDate: date, endDate: date.optional() });
+const valueSchema = z.object({ value: z.number().positive().max(100000000) });
 const endSchema = z.object({ endDate: date });
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
@@ -63,6 +64,21 @@ export class ScholarshipSchemesController {
         schoolId: school.id, studentId, schemeId: id, createdById: user.id, name: scheme.name, valueType: scheme.valueType, value: scheme.value,
         startDate: day(body.startDate), endDate: body.endDate ? day(body.endDate) : null })) });
     }, { isolationLevel: "Serializable" });
+  }
+
+  /** Changes the value for this scholarship and its current students. Bills already generated are not touched. */
+  @Patch(":id")
+  @Roles(...FINANCE_WRITE_ROLES)
+  async update(@CurrentSchool() school: School, @Param("id") id: string, @Body(new ZodValidationPipe(valueSchema)) body: z.infer<typeof valueSchema>) {
+    const scheme = await this.prisma.client.scholarshipScheme.findFirst({ where: { id, schoolId: school.id } });
+    if (!scheme) throw new NotFoundException("Scholarship not found.");
+    if (scheme.valueType === "PERCENTAGE" && body.value > 100) throw new BadRequestException("A percentage cannot exceed 100.");
+    await this.prisma.client.$transaction([
+      this.prisma.client.scholarshipScheme.update({ where: { id }, data: { value: body.value } }),
+      this.prisma.client.studentScholarship.updateMany({
+        where: { schemeId: id, OR: [{ endDate: null }, { endDate: { gte: day(new Date().toISOString().slice(0, 10)) } }] }, data: { value: body.value } }),
+    ]);
+    return { ok: true };
   }
 
   @Patch("awards/:awardId/end")

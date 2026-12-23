@@ -105,6 +105,10 @@ function ScholarshipSchemes({ canWrite }: { canWrite: boolean }) {
           {openId === scheme.id && (
             <div className="space-y-3 border-t border-border p-3">
               {canWrite && (<>
+                <label className="block text-sm">Change value (applies to current students)
+                  <input key={scheme.value} type="number" min="0" className={cn(field, "sm:w-40")} defaultValue={Number(scheme.value)}
+                    onBlur={e => { const next = Number(e.target.value); if (next > 0 && next !== Number(scheme.value) && window.confirm("Change this value for all current students?")) save.mutate({ path: `/${scheme.id}`, method: "PATCH", body: { value: next } }); }} />
+                </label>
                 <ScholarshipStudentSearch search={search} onSearchChange={setSearch} selected={picked}
                   onToggle={student => setPicked(list => list.some(s => s.id === student.id) ? list.filter(s => s.id !== student.id) : [...list, student])} />
                 <div className="flex flex-wrap items-end gap-2 text-sm">
@@ -120,8 +124,8 @@ function ScholarshipSchemes({ canWrite }: { canWrite: boolean }) {
                   <li key={award.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span>{personName({ ...award.student, id: award.studentId })}</span>
                     <span className="text-muted-foreground">{award.startDate?.slice(0, 10)} to {award.endDate?.slice(0, 10) ?? "ongoing"}</span>
-                    {canWrite && !award.endDate && (award.startDate?.slice(0, 10) ?? "") <= today &&
-                      <Button variant="outline" onClick={() => save.mutate({ path: `/awards/${award.id}/end`, method: "PATCH", body: { endDate: today } })}>End today</Button>}
+                    {canWrite && <label>Leaves <input key={award.endDate} type="date" className="rounded-lg border border-border bg-background px-2 py-1" min={award.startDate?.slice(0, 10)} defaultValue={award.endDate?.slice(0, 10)}
+                      onBlur={e => { const endDate = e.target.value; if (endDate && endDate !== award.endDate?.slice(0, 10)) save.mutate({ path: `/awards/${award.id}/end`, method: "PATCH", body: { endDate } }); }} /></label>}
                   </li>
                 ))}
               </ul>

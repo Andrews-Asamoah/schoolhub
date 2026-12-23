@@ -952,16 +952,16 @@ export class FinanceService {
     termId: string,
     grossAmount: Prisma.Decimal,
   ) {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    // Eligibility follows the term being billed, not the day the bill happens to be generated.
+    const billed = await tx.term.findUniqueOrThrow({ where: { id: termId }, select: { startDate: true, endDate: true } });
     const scholarships = await tx.studentScholarship.findMany({
       where: {
         schoolId, studentId, isActive: true,
         AND: [
           { OR: [{ academicYearId: null }, { academicYearId }] },
           { OR: [{ termId: null }, { termId }] },
-          { OR: [{ startDate: null }, { startDate: { lte: today } }] },
-          { OR: [{ endDate: null }, { endDate: { gte: today } }] },
+          { OR: [{ startDate: null }, { startDate: { lte: billed.endDate } }] },
+          { OR: [{ endDate: null }, { endDate: { gte: billed.startDate } }] },
         ],
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
