@@ -54,6 +54,11 @@ export function useLogout() {
   return { error, isSigningOut, logout };
 }
 
+/** Shown once on the sign-in page. */
+export function setLogoutNotice(message: string) {
+  sessionPreferences.setItem(LOGOUT_NOTICE_KEY, message);
+}
+
 export function consumeLogoutNotice() {
   const message = sessionPreferences.getItem(LOGOUT_NOTICE_KEY);
   if (message) {

@@ -7,6 +7,7 @@ import { TenantThrottlerGuard } from "./common/guards/tenant-throttler.guard.js"
 import { AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
 import { HealthController } from "./health.controller.js";
+import { SessionActivityController } from "./auth/session-activity.controller.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { GlobalExceptionFilter } from "./common/filters/global-exception.filter.js";
 
@@ -87,7 +88,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
     DashboardModule,
     SyncModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, SessionActivityController],
   providers: [
     {
       provide: APP_FILTER,

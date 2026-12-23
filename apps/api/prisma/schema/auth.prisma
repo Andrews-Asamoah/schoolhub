@@ -149,6 +149,8 @@ model session {
   // Server-owned origin channel; never writable by auth request bodies.
   clientPlatform       String   @default("web")
   desktopDeviceId      String?
+  // Last real user activity reported by the web app; NULL sessions are not idle-tracked.
+  lastActiveAt         DateTime?
   desktopDevice        SyncDevice? @relation(fields: [desktopDeviceId], references: [id], onDelete: Cascade)
 
   user user @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createRootRoute, Outlet, useRouterState } from "@tanstack/react-router";
+import { IdleTimeout } from "@/components/auth/idle-timeout";
 import { PrivateContextBoundary } from "@/components/auth/private-context-boundary";
 import { usePasswordChangeGate } from "@/hooks/use-password-gate";
 import { useSession } from "@/lib/auth-client";
@@ -26,6 +27,8 @@ function RootLayout() {
     <PrivateContextBoundary>
       {DesktopDeviceStatus && <Suspense fallback={null}><DesktopDeviceStatus /></Suspense>}
       <Outlet />
+      {/* The desktop app works offline and has its own session rules. */}
+      {import.meta.env.VITE_TARGET !== "desktop" && session && <IdleTimeout key={session.session.id} sessionId={session.session.id} />}
     </PrivateContextBoundary>
   );
 }

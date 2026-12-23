@@ -6,6 +6,8 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
 import { originPolicy } from "./common/origin-policy.js";
 import { env } from "./env.js";
+import { idleSessionMiddleware } from "./auth/idle-session.js";
+import { PrismaService } from "./prisma/prisma.service.js";
 import { initErrorReporting } from "./common/error-reporting.js";
 
 async function bootstrap() {
@@ -14,6 +16,9 @@ async function bootstrap() {
     bodyParser: false,
   });
   app.setGlobalPrefix("api");
+
+  // Registered before init, so it runs ahead of every handler that reads a session.
+  app.use(idleSessionMiddleware(app.get(PrismaService).client));
 
   // Behind a load balancer, trust its X-Forwarded-* headers so rate limits and
   // audit logs see the real client IP rather than the proxy's.

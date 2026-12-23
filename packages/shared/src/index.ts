@@ -2443,3 +2443,13 @@ export const publishAssignmentBatchSchema = createSchoolAssignmentSchema
 export type PublishAssignmentBatchInput = z.infer<typeof publishAssignmentBatchSchema>;
 
 export { formatPersonName } from "./person-name";
+
+// ============================================================================
+// IDLE SESSION TIMEOUT (web). The browser warns and signs out; the API enforces.
+// ============================================================================
+export const IDLE_TIMEOUT_MS = 15 * 60_000;
+export const IDLE_WARNING_MS = 30_000;
+/** The browser reports activity at most this often. */
+export const IDLE_HEARTBEAT_MS = 60_000;
+/** Server slack for the heartbeat interval and network delay. */
+export const IDLE_SERVER_GRACE_MS = 2 * 60_000;
