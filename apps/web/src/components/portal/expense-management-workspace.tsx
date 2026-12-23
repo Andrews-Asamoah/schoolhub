@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { amountInWords } from "@/lib/amount-in-words";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
 import type { ExportTable } from "@/lib/table-export";
@@ -303,6 +304,7 @@ export function ExpenseManagementWorkspace() {
         <section className="expense-voucher-print space-y-4 rounded-xl border border-border p-5">
           <SchoolDocumentHeader school={schoolQuery.data} title="Payment voucher" detail={`${selectedExpense.voucherNumber || `Expense ${selectedExpense.id.slice(-8).toUpperCase()}`} · ${formatDate(selectedExpense.date)}`} />
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Expense voucher</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedExpense.voucherNumber || `Expense ${selectedExpense.id.slice(-8).toUpperCase()}`}</h2><p className="mt-1 text-sm text-muted-foreground">{formatDate(selectedExpense.date)}</p></div><div className="text-right"><p className="text-xs text-muted-foreground">Amount paid</p><p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{currency(Number(selectedExpense.amount))}</p></div></div>
+          <p className="text-sm font-medium capitalize">{amountInWords(selectedExpense.amount)}</p>
           <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2"><Detail label="Description" value={selectedExpense.description} /><Detail label="Payee / beneficiary" value={selectedExpense.payee} /><Detail label="Expense category" value={selectedExpense.registryCategory?.name ?? selectedExpense.customCategory?.name ?? label(selectedExpense.category)} /><Detail label="Accounting group" value={label(selectedExpense.category)} /><Detail label="Payment method" value={label(selectedExpense.paymentMethod)} /><Detail label="Cheque number" value={selectedExpense.checkNumber} /><Detail label="Reference" value={selectedExpense.referenceNumber} /><Detail label="Recorded by" value={selectedExpense.recordedBy?.name} /></div>
           <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This voucher reflects the saved expense record. It is not proof of a bank transfer unless supported by the reference shown above.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Prepared by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
         </section>

@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { amountInWords } from "@/lib/amount-in-words";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -1094,6 +1095,8 @@ export function AccountantPortalWorkspace({
             </div>
             {selectedReceipt.status !== "COMPLETED" && <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">This transaction is marked {selectedReceipt.status.replaceAll("_", " ")}. It should not be treated as a completed receipt until its status is confirmed.</p>}
             <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This document reflects the saved SchoolHub payment record. It does not independently verify a bank or mobile-money transaction.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Received by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
+            <p className="mt-4 text-sm font-medium capitalize">{amountInWords(selectedReceipt.amount)}</p>
+            <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><p className="border-t border-border pt-2">Received by</p><p className="border-t border-border pt-2">Payer’s signature</p></div>
           </section>
           <div className="payment-receipt-actions mt-4 flex flex-wrap justify-end gap-2">
             <ServerExportButton endpoint={`/finance/payments/${encodeURIComponent(selectedReceipt.id)}/receipt.pdf`} label="Official PDF" className={buttonSecondary} /><TableExportMenu build={() => ({ title: "Receipt " + selectedReceipt.paymentNumber, headers: ["Field","Value"], rows: [["Receipt",selectedReceipt.paymentNumber],["Student",studentName(selectedReceipt.student)],["Admission number",selectedReceipt.student?.admissionNumber ?? ""],["Invoice",selectedReceipt.bill?.billNumber ?? ""],["Date",dateLabel(selectedReceipt.paymentDate)],["Payment method",selectedReceipt.paymentMethod],["Reference",selectedReceipt.referenceNumber ?? ""],["Amount (GHS)",Number(selectedReceipt.amount)],["Status",selectedReceipt.status]], reportInfo: { school: schoolQuery.data?.name, period: dateLabel(selectedReceipt.paymentDate) } })} />
