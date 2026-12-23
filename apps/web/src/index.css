@@ -1158,3 +1158,10 @@
     margin-bottom: 12px;
   }
 }
+
+/* Shared clean-up for pages printed with window.print(). */
+@media print {
+  :is(.finance-document-print, .student-statement-print) button { display: none !important; }
+  :is(.finance-document-print, .student-statement-print) thead { display: table-header-group; }
+  :is(.finance-document-print, .student-statement-print) tr { break-inside: avoid; }
+}
