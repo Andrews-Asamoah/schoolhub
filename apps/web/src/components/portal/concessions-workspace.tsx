@@ -1,15 +1,13 @@
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { formatPersonName } from "@schoolhub/shared";
-import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LabeledField } from "@/components/forms/labeled-controls";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { authClient } from "@/lib/auth-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CalendarDays, CheckCircle2, GraduationCap, HeartHandshake, LoaderCircle, Plus, Search, ShieldCheck, ToggleLeft, ToggleRight, X } from "lucide-react";
+import { BadgeCheck, CheckCircle2, GraduationCap, HeartHandshake, LoaderCircle, Plus, Search, ShieldCheck, ToggleLeft, ToggleRight, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { FinanceReadOnlyNotice, useFinanceAccess } from "@/components/portal/finance-access";
@@ -56,7 +54,6 @@ const periodLabel = (award: Scholarship, years: SchoolYear[]) => {
 const personName = (student: StudentOption) => formatPersonName(student.profile) || student.admissionNumber || "Student";
 const studentReference = (student: StudentOption) => student.admissionNumber
   ? `Admission no. ${student.admissionNumber}` : `Student ID ${student.studentId ?? "unavailable"}`;
-const termDates = new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 type Scheme = { id: string; name: string; valueType: ValueType; value: string;
   awards: { id: string; studentId: string; startDate: string | null; endDate: string | null; student: Omit<StudentOption, "id"> }[] };
@@ -146,16 +143,6 @@ export function ConcessionsWorkspace() {
   const [minimumWardCount, setMinimumWardCount] = useState("2");
   const [policyType, setPolicyType] = useState<ValueType>("PERCENTAGE");
   const [policyValue, setPolicyValue] = useState("5");
-  const [selectedStudents, setSelectedStudents] = useState<StudentOption[]>([]);
-  const [studentSearch, setStudentSearch] = useState("");
-  const [scholarshipName, setScholarshipName] = useState("");
-  const [scholarshipType, setScholarshipType] = useState<ValueType>("PERCENTAGE");
-  const [scholarshipValue, setScholarshipValue] = useState("");
-  const [reason, setReason] = useState("");
-  const [academicYearId, setAcademicYearId] = useState("");
-  const [termId, setTermId] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
 
 
   const concessionsQuery = useQuery({
@@ -163,12 +150,12 @@ export function ConcessionsWorkspace() {
     queryFn: () => apiFetch<ConcessionsResponse>("/finance/concessions"),
     retry: false,
   });
-  const yearsQuery = useQuery({
+
+  const years = useQuery({
     queryKey: ["schools", "academic-years"],
     queryFn: () => apiFetch<SchoolYear[]>("/schools/academic-years"),
     retry: false,
-  });
-
+  }).data ?? [];
   const createPolicy = useMutation({
     mutationFn: () => apiFetch<SiblingPolicy>("/finance/sibling-discount-policies", {
       method: "POST",
@@ -179,30 +166,6 @@ export function ConcessionsWorkspace() {
       await client.invalidateQueries({ queryKey: ["finance", "concessions"] });
     },
     meta: { silent: true },
-  });
-  const createScholarship = useMutation({
-    mutationFn: (studentIds: string[]) => apiFetch<{ awardedCount: number }>("/finance/scholarships/bulk", {
-      method: "POST",
-      body: JSON.stringify({
-        studentIds, name: scholarshipName, valueType: scholarshipType, value: Number(scholarshipValue),
-        ...(reason.trim() ? { reason: reason.trim() } : {}),
-        ...(academicYearId ? { academicYearId } : {}),
-        ...(termId ? { termId } : {}),
-        ...(!termId && startDate ? { startDate } : {}),
-        ...(!termId && endDate ? { endDate } : {}),
-      }),
-    }),
-    onSuccess: async ({ awardedCount }) => {
-      setSelectedStudents([]);
-      setStudentSearch("");
-      setScholarshipName("");
-      setScholarshipValue("");
-      setReason("");
-      setStartDate("");
-      setEndDate("");
-      toast.success(`Scholarship awarded to ${awardedCount} ${awardedCount === 1 ? "student" : "students"}. It will apply to eligible new bills.`);
-      await client.invalidateQueries({ queryKey: ["finance", "concessions"] });
-    },
   });
   const togglePolicy = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => apiFetch("/finance/sibling-discount-policies/" + id, { method: "PATCH", body: JSON.stringify({ isActive }) }),
@@ -217,9 +180,6 @@ export function ConcessionsWorkspace() {
 
   const policies = concessionsQuery.data?.siblingPolicies ?? [];
   const scholarships = concessionsQuery.data?.scholarships ?? [];
-  const years = yearsQuery.data ?? [];
-  const availableTerms = years.find(year => year.id === academicYearId)?.terms ?? [];
-  const selectedTerm = availableTerms.find(term => term.id === termId);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
@@ -255,128 +215,6 @@ export function ConcessionsWorkspace() {
         </section>
 
         <ScholarshipSchemes canWrite={canWrite} />
-        {canWrite && (<details><summary className="cursor-pointer text-sm font-semibold">One-off award for a single case</summary>
-          <section aria-labelledby="award-scholarship" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <div className="flex items-start gap-3 border-b border-border bg-primary/5 px-5 py-4 sm:px-6">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <GraduationCap className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 id="award-scholarship" className="font-semibold text-foreground">Award a scholarship</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Apply the same award to one or more students.</p>
-              </div>
-            </div>
-            <form onSubmit={event => {
-              event.preventDefault();
-              if (!selectedStudents.length || createScholarship.isPending) return;
-
-              createScholarship.mutate(selectedStudents.map(student => student.id));
-            }}>
-              <fieldset className="space-y-5 px-5 py-5 sm:px-6" disabled={createScholarship.isPending}>
-                <ScholarshipStudentSearch
-                  search={studentSearch}
-                  onSearchChange={setStudentSearch}
-                  selected={selectedStudents}
-                  onToggle={student => setSelectedStudents(current => {
-                    if (current.some(item => item.id === student.id)) return current.filter(item => item.id !== student.id);
-                    return current.length < MAX_AWARD_STUDENTS ? [...current, student] : current;
-                  })}
-                />
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <LabeledField label="Scholarship name">
-                      <input className={field} value={scholarshipName}
-                        onChange={event => setScholarshipName(event.target.value)} required minLength={2} maxLength={120}
-                        placeholder="e.g. Academic excellence" />
-                    </LabeledField>
-                  </div>
-                  <LabeledField label="Award type">
-                    <Select value={scholarshipType} onValueChange={value => setScholarshipType(value as ValueType)} disabled={createScholarship.isPending}>
-                      <SelectTrigger aria-label="Award type" className={field}><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="PERCENTAGE">Percentage</SelectItem>
-                        <SelectItem value="FIXED">Fixed amount</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </LabeledField>
-                  <LabeledField label={scholarshipType === "PERCENTAGE" ? "Award value (%)" : "Award value (GHS)"}>
-                    <input className={field} type="number" min="0.01" max={scholarshipType === "PERCENTAGE" ? "100" : "100000000"}
-                      step="0.01" value={scholarshipValue} onChange={event => setScholarshipValue(event.target.value)} required />
-                  </LabeledField>
-                  <div className="sm:col-span-2">
-                    <LabeledField label="Approval note (optional)">
-                      <textarea className={cn(field, "h-auto min-h-16 resize-y py-2")} value={reason}
-                        onChange={event => setReason(event.target.value)} maxLength={500} />
-                    </LabeledField>
-                  </div>
-                </div>
-
-                <div className="space-y-3 border-t border-border pt-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                    <CalendarDays className="size-4 text-primary" aria-hidden="true" /> Billing period
-                  </h3>
-                  {yearsQuery.error && <p role="alert" className="text-sm text-destructive">{yearsQuery.error.message}</p>}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <LabeledField label="Academic year">
-                      <Select value={academicYearId || "__all__"} disabled={yearsQuery.isPending || yearsQuery.isError || createScholarship.isPending}
-                        onValueChange={value => {
-                          setAcademicYearId(value === "__all__" ? "" : value);
-                          setTermId("");
-                        }}>
-                        <SelectTrigger aria-label="Academic year" className={field}><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__all__">All years</SelectItem>
-                          {years.map(year => <SelectItem key={year.id} value={year.id}>{year.name}{year.isCurrent ? " (Current)" : ""}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </LabeledField>
-                    <LabeledField label="Term">
-                      <Select value={termId || "__all__"} disabled={!academicYearId || createScholarship.isPending}
-                        onValueChange={value => {
-                          setTermId(value === "__all__" ? "" : value);
-                          if (value !== "__all__") {
-                            setStartDate("");
-                            setEndDate("");
-                          }
-                        }}>
-                        <SelectTrigger aria-label="Term" className={field}><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__all__">All terms</SelectItem>
-                          {availableTerms.map(term => <SelectItem key={term.id} value={term.id}>{term.name}{term.isCurrent ? " (Current)" : ""}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </LabeledField>
-                  </div>
-                  {selectedTerm ? (
-                    <p role="status" className="rounded-lg bg-primary/5 px-3 py-2 text-sm text-foreground">
-                      <span className="font-medium">{selectedTerm.name}</span>
-                      <span className="text-muted-foreground"> · {termDates.formatRange(new Date(selectedTerm.startDate), new Date(selectedTerm.endDate))}</span>
-                    </p>
-                  ) : (
-                    <details open={startDate || endDate ? true : undefined} className="rounded-lg border border-border px-3 py-2">
-                      <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Custom dates (optional)</summary>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <LabeledField label="Start date">
-                          <DatePicker ariaLabel="Start date" buttonClassName={field} value={startDate} onChange={setStartDate} />
-                        </LabeledField>
-                        <LabeledField label="End date">
-                          <DatePicker ariaLabel="End date" buttonClassName={field} min={startDate || undefined} value={endDate} onChange={setEndDate} />
-                        </LabeledField>
-                      </div>
-                    </details>
-                  )}
-                </div>
-              </fieldset>
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-muted/20 px-5 py-4 sm:px-6">
-
-                <Button type="submit" loading={createScholarship.isPending} disabled={!selectedStudents.length || (!!termId && !selectedTerm)}>
-                  {selectedStudents.length > 1 ? `Award to ${selectedStudents.length} students` : "Save scholarship"}
-                </Button>
-              </div>
-            </form>
-          </section>
-        </details>)}
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">

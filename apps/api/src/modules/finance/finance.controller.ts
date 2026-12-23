@@ -48,8 +48,6 @@ import {
 import type { School } from "@prisma/client";
 import { z } from "zod";
 import { FinanceApprovalSettingsService } from "./finance-approval-settings.service.js";
-import { Throttle } from "@nestjs/throttler";
-import { BULK_THROTTLE } from "../../common/bulk-throttle.js";
 
 const feeStructureSchema = z.object({
   name: z.string().trim().min(2, "Enter a fee structure name").max(120),
@@ -142,9 +140,6 @@ const scholarshipSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
-const bulkScholarshipSchema = scholarshipSchema.omit({ studentId: true }).extend({
-  studentIds: z.array(z.string().min(1)).min(1).max(100),
-});
 const concessionStatusSchema = z.object({ isActive: z.boolean() });
 const periodLockSchema = z.object({
   lockedThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format: YYYY-MM-DD").nullable(),
@@ -230,28 +225,6 @@ export class FinanceController {
     @Query("search", new ZodValidationPipe(z.string().trim().max(100).default(""))) search: string,
   ) {
     return this.financeService.searchScholarshipStudents(school.id, search);
-  }
-
-  @Post("scholarships")
-  @Roles(...FINANCE_WRITE_ROLES)
-  createStudentScholarship(
-    @CurrentSchool() school: School,
-    @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(scholarshipSchema)) body: z.infer<typeof scholarshipSchema>,
-  ) {
-    return this.financeService.createStudentScholarship(school.id, user.id, body);
-  }
-
-  @Post("scholarships/bulk")
-  @Throttle(BULK_THROTTLE)
-  @Roles(...FINANCE_WRITE_ROLES)
-  @FinanceSelfAudited()
-  createStudentScholarships(
-    @CurrentSchool() school: School,
-    @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(bulkScholarshipSchema)) body: z.infer<typeof bulkScholarshipSchema>,
-  ) {
-    return this.financeService.createStudentScholarships(school.id, user.id, body);
   }
 
   @Patch("scholarships/:scholarshipId")

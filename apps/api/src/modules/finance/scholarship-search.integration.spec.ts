@@ -61,40 +61,5 @@ describe.skipIf(!enabled)("scholarship awards on PostgreSQL", { timeout: 60_000 
     }
   });
 
-  it("rejects an unavailable student without awarding any and deduplicates a valid batch", async () => {
-    const id = randomUUID();
-    await db.user.create({ data: { id, name: "Kojo Owusu", email: `${id}@test.invalid` } });
-    const secondStudentId = (await db.student.create({ data: {
-      school: { connect: { id: schoolId } }, studentId: id, admissionNumber: "ADM-0007",
-      profile: { create: { userId: id, firstName: "Kojo", lastName: "Owusu" } },
-    } })).id;
 
-    const name = "Bursary award";
-    const input = { name, valueType: "FIXED" as const, value: 500 };
-    await expect(service.createStudentScholarships(schoolId, actorId, {
-      ...input, studentIds: [studentId, otherSchoolStudentId],
-    })).rejects.toThrow(/no longer available/);
-    expect(await db.studentScholarship.count({ where: { schoolId, name } })).toBe(0);
-
-    await expect(service.createStudentScholarships(schoolId, actorId, {
-      ...input, studentIds: [studentId, secondStudentId, studentId],
-    })).resolves.toEqual({ awardedCount: 2 });
-    const awards = await db.studentScholarship.findMany({ where: { schoolId, name } });
-    expect(awards.map(row => row.studentId).sort()).toEqual([studentId, secondStudentId].sort());
-    expect(awards.every(row => row.value.toFixed(2) === "500.00")).toBe(true);
-    const audit = await db.auditLog.findFirstOrThrow({ where: { schoolId, entityType: "FINANCE POST /finance/scholarships/bulk" } });
-    expect(audit.newValues).toMatchObject({ name, value: "500.00" });
-  });
-
-  it("saves an award scoped to the selected term with no additional issue-date window", async () => {
-    const year = await db.academicYear.create({ data: {
-      schoolId, name: "2027/2028", startDate: new Date("2027-09-01"), endDate: new Date("2028-08-31"),
-      terms: { create: { name: "Term 1", termNumber: 1, startDate: new Date("2027-09-01"), endDate: new Date("2027-12-15") } },
-    }, include: { terms: true } });
-    const term = year.terms[0]!;
-    const award = await service.createStudentScholarship(schoolId, actorId, {
-      studentId, name: "Academic award", valueType: "PERCENTAGE", value: 20, academicYearId: year.id, termId: term.id,
-    });
-    expect(award).toMatchObject({ studentId, academicYearId: year.id, termId: term.id, startDate: null, endDate: null });
-  });
 });
