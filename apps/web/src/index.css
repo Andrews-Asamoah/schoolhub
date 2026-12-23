@@ -1165,3 +1165,14 @@
   :is(.finance-document-print, .student-statement-print) thead { display: table-header-group; }
   :is(.finance-document-print, .student-statement-print) tr { break-inside: avoid; }
 }
+
+/* Student statement, invoice and receipt: one clean document style on paper. */
+@media print {
+  :is(.finance-document-print, .student-statement-print) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :is(.finance-document-print, .student-statement-print) .school-document-header { border-bottom: 3px solid #1e3a5f !important; }
+  :is(.finance-document-print, .student-statement-print) table { width: 100%; min-width: 0 !important; border-collapse: collapse; font-size: 9pt; }
+  :is(.finance-document-print, .student-statement-print) th { background: #1e3a5f !important; color: #fff !important; }
+  :is(.finance-document-print, .student-statement-print) :is(th, td) { padding: 4pt 6pt !important; border-bottom: 1px solid #d9dee5; }
+  :is(.finance-document-print, .student-statement-print) tbody tr:nth-child(even) { background: #f5f7fa !important; }
+  .student-statement-print .overflow-x-auto { overflow: visible !important; }
+}
