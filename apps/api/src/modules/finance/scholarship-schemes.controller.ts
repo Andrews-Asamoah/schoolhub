@@ -43,7 +43,14 @@ export class ScholarshipSchemesController {
     if (body.valueType === "PERCENTAGE" && body.value > 100) throw new BadRequestException("A percentage cannot exceed 100.");
     const duplicate = await this.prisma.client.scholarshipScheme.findFirst({ where: { schoolId: school.id, name: { equals: body.name, mode: "insensitive" } } });
     if (duplicate) throw new ConflictException("A scholarship with that name already exists.");
-    return this.prisma.client.scholarshipScheme.create({ data: { ...body, schoolId: school.id } });
+    return this.prisma.client.$transaction(async tx => {
+      const scheme = await tx.scholarshipScheme.create({ data: { ...body, schoolId: school.id } });
+      // Adopt earlier one-off awards that are clearly this scholarship: same name, type and value.
+      await tx.studentScholarship.updateMany({
+        where: { schoolId: school.id, schemeId: null, name: { equals: body.name, mode: "insensitive" }, valueType: body.valueType, value: body.value },
+        data: { schemeId: scheme.id } });
+      return scheme;
+    });
   }
 
   @Post(":id/students")
