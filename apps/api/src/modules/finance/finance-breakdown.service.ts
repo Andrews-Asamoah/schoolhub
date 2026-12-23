@@ -21,6 +21,7 @@ const INCOME_CATEGORY_LABELS: Record<string, string> = {
 /** Posting references that are fee collections or accounting plumbing, already shown as fee components. */
 const FEE_OR_SYSTEM_REFERENCES = ["PAYMENT", "PAYMENT_REVERSAL", "BILL", "ACCRUAL_CUTOVER"];
 
+const JOURNAL_REFERENCES = ["MANUAL_JOURNAL", "MANUAL_JOURNAL_REVERSAL"];
 const iso = /^\d{4}-\d{2}-\d{2}$/;
 const money = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value).toFixed(2);
 const share = (part: Prisma.Decimal, total: Prisma.Decimal) => (total.isZero() ? "0.0" : part.div(total).mul(100).toFixed(1));
@@ -66,6 +67,27 @@ export class FinanceBreakdownService {
     return { from, to, label: { from: from?.toISOString().slice(0, 10) ?? null, to: to?.toISOString().slice(0, 10) ?? null } };
   }
 
+  /** Net effect of manual journals (and their reversals) on income or expense accounts. */
+  private async journals(schoolId: string, accountType: "REVENUE" | "EXPENSE", from: Date | null, to: Date | null) {
+    const side = { select: { name: true, accountType: true } };
+    const rows = await this.prisma.client.transaction.findMany({
+      where: {
+        schoolId, referenceType: { in: JOURNAL_REFERENCES },
+        transactionDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) },
+      },
+      select: { amount: true, debitAccount: side, creditAccount: side },
+    });
+    const lines = new Map<string, Line>();
+    // Income grows on the credit side, expenditure on the debit side.
+    const sign = accountType === "REVENUE" ? 1 : -1;
+    for (const row of rows) {
+      const amount = new Prisma.Decimal(row.amount).mul(sign);
+      if (row.creditAccount?.accountType === accountType) add(lines, row.creditAccount.name, "Journal adjustments", amount);
+      if (row.debitAccount?.accountType === accountType) add(lines, row.debitAccount.name, "Journal adjustments", amount.neg());
+    }
+    return lines;
+  }
+
   async income(schoolId: string, query: BreakdownQuery) {
     const db = this.prisma.client;
     const { from, to, label } = await this.period(schoolId, query);
@@ -97,7 +119,7 @@ export class FinanceBreakdownService {
       db.transaction.findMany({
         where: {
           schoolId, transactionType: "INCOME",
-          OR: [{ referenceType: null }, { referenceType: { notIn: FEE_OR_SYSTEM_REFERENCES } }],
+          OR: [{ referenceType: null }, { referenceType: { notIn: [...FEE_OR_SYSTEM_REFERENCES, ...JOURNAL_REFERENCES] } }],
           transactionDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) },
         },
         select: { amount: true, category: true, customCategory: { select: { name: true } } },
@@ -121,6 +143,7 @@ export class FinanceBreakdownService {
       const name = row.customCategory?.name ?? INCOME_CATEGORY_LABELS[row.category ?? "OTHER"] ?? "Other income";
       add(otherLines, name, "Other income", new Prisma.Decimal(row.amount));
     }
+    for (const [key, line] of await this.journals(schoolId, "REVENUE", from, to)) otherLines.set(key, line);
     const otherTotal = sum(otherLines.values());
     const totalIncome = feesTotal.add(otherTotal);
     const groups = new Map<string, Line>();
@@ -164,6 +187,7 @@ export class FinanceBreakdownService {
     }
     const payroll = payslips.reduce((total, p) => total.add(p.grossSalary).add(p.ssnitEmployer), new Prisma.Decimal(0));
     if (payroll.gt(0)) add(lines, "Payroll (gross salaries + employer SSNIT)", "Payroll", payroll, payslips.length);
+    for (const [key, line] of await this.journals(schoolId, "EXPENSE", from, to)) lines.set(key, line);
     const total = sum(lines.values());
     return {
       period: label,

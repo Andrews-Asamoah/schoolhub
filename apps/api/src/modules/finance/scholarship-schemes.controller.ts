@@ -81,6 +81,20 @@ export class ScholarshipSchemesController {
     return { ok: true };
   }
 
+  /** Ends the scholarship for everyone today; awards that have not started yet are cancelled. */
+  @Patch(":id/close")
+  @Roles(...FINANCE_WRITE_ROLES)
+  async close(@CurrentSchool() school: School, @Param("id") id: string) {
+    const today = day(new Date().toISOString().slice(0, 10));
+    const where = { schemeId: id, schoolId: school.id };
+    await this.prisma.client.$transaction([
+      this.prisma.client.studentScholarship.updateMany({ where: { ...where, startDate: { gt: today } }, data: { isActive: false } }),
+      this.prisma.client.studentScholarship.updateMany({
+        where: { ...where, startDate: { lte: today }, OR: [{ endDate: null }, { endDate: { gt: today } }] }, data: { endDate: today } }),
+    ]);
+    return { ok: true };
+  }
+
   @Patch("awards/:awardId/end")
   @Roles(...FINANCE_WRITE_ROLES)
   async end(@CurrentSchool() school: School, @Param("awardId") awardId: string, @Body(new ZodValidationPipe(endSchema)) body: z.infer<typeof endSchema>) {

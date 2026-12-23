@@ -105,6 +105,8 @@ function ScholarshipSchemes({ canWrite }: { canWrite: boolean }) {
           {openId === scheme.id && (
             <div className="space-y-3 border-t border-border p-3">
               {canWrite && (<>
+                <Button variant="outline" disabled={save.isPending}
+                  onClick={() => { if (window.confirm(`End ${scheme.name} for all current students today?`)) save.mutate({ path: `/${scheme.id}/close`, method: "PATCH", body: {} }); }}>End for all students</Button>
                 <label className="block text-sm">Change value (applies to current students)
                   <input key={scheme.value} type="number" min="0" className={cn(field, "sm:w-40")} defaultValue={Number(scheme.value)}
                     onBlur={e => { const next = Number(e.target.value); if (next > 0 && next !== Number(scheme.value) && window.confirm("Change this value for all current students?")) save.mutate({ path: `/${scheme.id}`, method: "PATCH", body: { value: next } }); }} />
