@@ -352,6 +352,8 @@ model CustomTransactionCategory {
 }
 
 model Expense {
+  voidedAt           DateTime?
+  voidReason         String?
   id                 String                       @id @default(cuid())
   schoolId           String
   date               DateTime                     @db.Date

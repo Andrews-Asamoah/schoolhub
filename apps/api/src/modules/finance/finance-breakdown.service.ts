@@ -19,7 +19,7 @@ const INCOME_CATEGORY_LABELS: Record<string, string> = {
   SCHOOL_FEES: "School fees", ADMISSION_FEE: "Admission fees", DONATION: "Donations", GRANT: "Grants", OTHER: "Other income",
 };
 /** Posting references that are fee collections or accounting plumbing, already shown as fee components. */
-const FEE_OR_SYSTEM_REFERENCES = ["PAYMENT", "PAYMENT_REVERSAL", "BILL", "ACCRUAL_CUTOVER"];
+const FEE_OR_SYSTEM_REFERENCES = ["EXPENSE_VOID", "PAYMENT", "PAYMENT_REVERSAL", "BILL", "ACCRUAL_CUTOVER"];
 
 const JOURNAL_REFERENCES = ["MANUAL_JOURNAL", "MANUAL_JOURNAL_REVERSAL"];
 const iso = /^\d{4}-\d{2}-\d{2}$/;
@@ -170,7 +170,7 @@ export class FinanceBreakdownService {
     const dateRange = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
     const [expenses, payslips] = await Promise.all([
       db.expense.findMany({
-        where: { schoolId, ...(from || to ? { date: dateRange } : {}) },
+        where: {  voidedAt: null, schoolId, ...(from || to ? { date: dateRange } : {}) },
         select: { amount: true, category: true, customCategory: { select: { name: true } }, registryCategory: { select: { name: true } } },
       }),
       // Payroll leaves the books when a payslip is paid: gross pay plus the employer's pension contribution.

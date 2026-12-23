@@ -229,7 +229,7 @@ export class FinanceExportsService {
     } else if (kind === "expenses") {
       const range = dateRange(context.from, context.to, true);
       const records = await this.prisma.client.expense.findMany({
-        where: { schoolId: context.schoolId, ...(range ? { date: range } : {}) },
+        where: {  voidedAt: null, schoolId: context.schoolId, ...(range ? { date: range } : {}) },
         orderBy: [{ date: "asc" }, { id: "asc" }],
         include: {
           registryCategory: { select: { name: true } },

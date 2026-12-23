@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   ForbiddenException,
   Delete,
@@ -587,6 +588,14 @@ export class FinanceController {
     @Body(new ZodValidationPipe(expenditureCategorySchema)) body: z.infer<typeof expenditureCategorySchema>,
   ) {
     return this.financeService.updateExpenditureCategory(school.id, categoryId, body);
+  }
+
+  @Post("expenses/:expenseId/void")
+  @Roles(...FINANCE_WRITE_ROLES)
+  @FinanceSelfAudited()
+  voidExpense(@CurrentSchool() school: School, @CurrentUser() user: AuthenticatedUser, @Param("expenseId") expenseId: string, @Body("reason") reason: unknown) {
+    if (typeof reason !== "string" || reason.trim().length < 5) throw new BadRequestException("Give a reason of at least 5 characters.");
+    return this.financeService.voidExpense(school.id, user.id, expenseId, reason.trim().slice(0, 500));
   }
 
   @Post("expenses")

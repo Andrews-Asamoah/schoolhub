@@ -3683,7 +3683,7 @@ export class FinanceService {
       throw new BadRequestException("Start date must be before or equal to end date.");
     }
     return this.prisma.client.expense.findMany({
-      where: {
+      where: { voidedAt: null, 
         schoolId,
         ...(startDate || endDate ? {
           date: {
@@ -3828,6 +3828,37 @@ export class FinanceService {
         newValues: { amount: input.amount, voucherNumber, category: input.category ?? null, paymentMethod: input.paymentMethod, payee: input.payee ?? null },
       });
       return expense;
+    });
+  }
+
+  /** Keeps the original expense for audit and posts an equal, opposite ledger entry. */
+  async voidExpense(schoolId: string, actorId: string, expenseId: string, reason: string) {
+    return this.prisma.client.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM expenses WHERE id = ${expenseId} AND "schoolId" = ${schoolId} FOR UPDATE`;
+      const expense = await tx.expense.findFirst({ where: { id: expenseId, schoolId } });
+      if (!expense) throw new NotFoundException("Expense not found.");
+      if (expense.voidedAt) throw new BadRequestException("This expense has already been voided.");
+      // Dated on the original day so reports and ledger agree; closed periods are refused.
+      await this.assertPostingDate(tx, schoolId, expense.date);
+      const entries = await tx.transaction.findMany({
+        where: { schoolId, referenceType: "EXPENSE", referenceId: expenseId },
+        include: { bankMatches: { where: { reconciliation: { supersededBy: null } } } },
+      });
+      if (entries.some(entry => entry.bankMatches.length)) throw new ConflictException("This expense is matched in a bank reconciliation and cannot be voided.");
+      if (!entries.length || entries.some(entry => !entry.debitAccountId || !entry.creditAccountId)) {
+        throw new ConflictException("This expense has no complete ledger entry to reverse.");
+      }
+      for (const entry of entries) {
+        await this.postingService.post(tx, {
+          schoolId, date: expense.date, amount: entry.amount, description: `Void: ${expense.description}`,
+          debitAccountId: entry.creditAccountId!, creditAccountId: entry.debitAccountId!,
+          category: entry.category, transactionType: "ADJUSTMENT", referenceType: "EXPENSE_VOID", referenceId: expense.id,
+          referenceNumber: expense.voucherNumber ?? undefined,
+        });
+      }
+      await tx.expense.update({ where: { id: expenseId }, data: { voidedAt: new Date(), voidReason: reason } });
+      await this.writeAudit(tx, { actorId, schoolId, action: "UPDATE", entityType: "EXPENSE", entityId: expenseId, newValues: { voided: true, reason } });
+      return { ok: true };
     });
   }
 

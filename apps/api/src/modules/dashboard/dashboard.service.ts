@@ -103,7 +103,7 @@ export class DashboardService {
         select: { amount: true, paymentDate: true },
       }) : Promise.resolve([]),
       canViewFinance ? this.prisma.client.expense.findMany({
-        where: { schoolId, date: { gte: firstMonth, lte: now }, ...salaryFilter },
+        where: {  voidedAt: null, schoolId, date: { gte: firstMonth, lte: now }, ...salaryFilter },
         select: { amount: true, date: true },
       }) : Promise.resolve([]),
       role !== "teacher" ? this.prisma.client.student.findMany({
@@ -117,7 +117,7 @@ export class DashboardService {
         select: { id: true, amount: true, createdAt: true, paymentNumber: true, student: { select: { profile: { select: { firstName: true, otherNames: true, lastName: true } } } } },
       }) : Promise.resolve([]),
       canViewFinanceDetails ? this.prisma.client.expense.findMany({
-        where: { schoolId, createdAt: { gte: firstMonth, lte: now }, ...salaryFilter },
+        where: {  voidedAt: null, schoolId, createdAt: { gte: firstMonth, lte: now }, ...salaryFilter },
         orderBy: { createdAt: "desc" }, take: 8,
         select: { id: true, amount: true, createdAt: true, description: true, payee: true },
       }) : Promise.resolve([]),
