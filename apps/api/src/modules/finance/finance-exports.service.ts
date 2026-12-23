@@ -664,11 +664,16 @@ export class FinanceExportsService {
         ["Employee SSNIT", formatMoney(slip.ssnitEmployee)],
         ["PAYE", formatMoney(slip.incomeTax)],
         ["Other deductions", formatMoney(slip.otherDeductions)],
+        ["Total deductions", formatMoney(slip.grossSalary.minus(slip.netSalary))],
         ["Net pay", formatMoney(slip.netSalary)],
         ["Employer SSNIT (memo)", formatMoney(slip.ssnitEmployer)],
       ],
       styles: { fontSize: 9, cellPadding: 6 },
       headStyles: { fillColor: primaryRgb(school.primaryColor) },
+      didParseCell: (cell) => {
+        const label = (cell.row.raw as string[])[0] ?? "";
+        if (cell.section === "body" && ["Gross pay", "Total deductions", "Net pay"].includes(label)) cell.cell.styles.fontStyle = "bold";
+      },
       columnStyles: { 1: { halign: "right" } },
       margin: { left: 36, right: 36, bottom: 46 },
     });
