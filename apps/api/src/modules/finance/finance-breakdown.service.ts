@@ -78,8 +78,8 @@ export class FinanceBreakdownService {
 
     const [components, receipts, other] = await Promise.all([
       db.$queryRaw<Array<{ component: string; category: string; amount: Prisma.Decimal; receipts: number }>>(Prisma.sql`
-        SELECT COALESCE(NULLIF(fr."name", ''), NULLIF(fi."name", ''), bi."description") AS "component",
-               COALESCE(cfc."name", fi."category"::text, 'OTHER') AS "category",
+        SELECT COALESCE(NULLIF(fi."name", ''), bi."description") AS "component",
+               COALESCE(NULLIF(cfc."name", ''), NULLIF(fr."name", ''), NULLIF(fi."category"::text, 'OTHER'), NULLIF(fi."name", ''), bi."description") AS "category",
                COALESCE(SUM(pi."amount"), 0)::numeric AS "amount",
                COUNT(DISTINCT p."id")::int AS "receipts"
         FROM "payment_items" pi

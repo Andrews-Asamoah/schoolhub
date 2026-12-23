@@ -58,6 +58,81 @@ const studentReference = (student: StudentOption) => student.admissionNumber
   ? `Admission no. ${student.admissionNumber}` : `Student ID ${student.studentId ?? "unavailable"}`;
 const termDates = new Intl.DateTimeFormat("en-GH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+type Scheme = { id: string; name: string; valueType: ValueType; value: string;
+  awards: { id: string; studentId: string; startDate: string | null; endDate: string | null; student: Omit<StudentOption, "id"> }[] };
+
+function ScholarshipSchemes({ canWrite }: { canWrite: boolean }) {
+  const client = useQueryClient();
+  const today = new Date().toISOString().slice(0, 10);
+  const [name, setName] = useState("");
+  const [type, setType] = useState<ValueType>("PERCENTAGE");
+  const [value, setValue] = useState("");
+  const [openId, setOpenId] = useState("");
+  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<StudentOption[]>([]);
+  const [start, setStart] = useState(today);
+  const [leave, setLeave] = useState("");
+  const schemes = useQuery({ queryKey: ["scholarship-schemes"], queryFn: () => apiFetch<Scheme[]>("/finance/scholarship-schemes") });
+  const save = useMutation({
+    mutationFn: ({ path, method = "POST", body }: { path: string; method?: string; body: unknown }) =>
+      apiFetch("/finance/scholarship-schemes" + path, { method, body: JSON.stringify(body) }),
+    onSuccess: () => { setName(""); setValue(""); setPicked([]); setLeave(""); toast.success("Saved"); return client.invalidateQueries(); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  return (
+    <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
+      <h3 className="text-lg font-semibold">Scholarships</h3>
+      {canWrite && (
+        <div className="flex flex-wrap gap-2">
+          <input className={cn(field, "sm:w-64")} aria-label="Scholarship name" placeholder="Scholarship name" value={name} onChange={e => setName(e.target.value)} />
+          <select className={cn(field, "sm:w-40")} aria-label="Value type" value={type} onChange={e => setType(e.target.value as ValueType)}>
+            <option value="PERCENTAGE">Percentage</option><option value="FIXED">Amount (GHS)</option>
+          </select>
+          <input className={cn(field, "sm:w-32")} aria-label="Value" placeholder="Value" type="number" min="0" value={value} onChange={e => setValue(e.target.value)} />
+          <Button disabled={name.trim().length < 2 || !(Number(value) > 0) || save.isPending}
+            onClick={() => save.mutate({ path: "", body: { name, valueType: type, value: Number(value) } })}>Create scholarship</Button>
+        </div>
+      )}
+      {schemes.isError && <InlineError message="Could not load scholarships." />}
+      {schemes.data?.length === 0 && <p className="text-sm text-muted-foreground">No scholarships yet. Create one, then add students to it.</p>}
+      {schemes.data?.map(scheme => (
+        <div key={scheme.id} className="rounded-xl border border-border">
+          <button type="button" aria-expanded={openId === scheme.id} className="flex w-full justify-between gap-3 p-3 text-left text-sm font-semibold"
+            onClick={() => { setOpenId(openId === scheme.id ? "" : scheme.id); setPicked([]); setSearch(""); }}>
+            <span>{scheme.name} ({scheme.valueType === "PERCENTAGE" ? `${Number(scheme.value)}%` : money(Number(scheme.value))})</span>
+            <span className="text-muted-foreground">{scheme.awards.filter(a => !a.endDate || a.endDate.slice(0, 10) >= today).length} current</span>
+          </button>
+          {openId === scheme.id && (
+            <div className="space-y-3 border-t border-border p-3">
+              {canWrite && (<>
+                <ScholarshipStudentSearch search={search} onSearchChange={setSearch} selected={picked}
+                  onToggle={student => setPicked(list => list.some(s => s.id === student.id) ? list.filter(s => s.id !== student.id) : [...list, student])} />
+                <div className="flex flex-wrap items-end gap-2 text-sm">
+                  <label>Starts<input type="date" className={field} value={start} onChange={e => setStart(e.target.value)} /></label>
+                  <label>Leaves (optional)<input type="date" className={field} min={start} value={leave} onChange={e => setLeave(e.target.value)} /></label>
+                  <Button disabled={!picked.length || !start || save.isPending}
+                    onClick={() => save.mutate({ path: `/${scheme.id}/students`, body: { studentIds: picked.map(s => s.id), startDate: start, endDate: leave || undefined } })}>
+                    Add {picked.length || ""} students</Button>
+                </div>
+              </>)}
+              <ul className="divide-y divide-border text-sm">
+                {scheme.awards.map(award => (
+                  <li key={award.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>{personName({ ...award.student, id: award.studentId })}</span>
+                    <span className="text-muted-foreground">{award.startDate?.slice(0, 10)} to {award.endDate?.slice(0, 10) ?? "ongoing"}</span>
+                    {canWrite && !award.endDate && (award.startDate?.slice(0, 10) ?? "") <= today &&
+                      <Button variant="outline" onClick={() => save.mutate({ path: `/awards/${award.id}/end`, method: "PATCH", body: { endDate: today } })}>End today</Button>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function ConcessionsWorkspace() {
   const { canWrite } = useFinanceAccess();
   const client = useQueryClient();
@@ -173,7 +248,8 @@ export function ConcessionsWorkspace() {
           </div>
         </section>
 
-        {canWrite && (
+        <ScholarshipSchemes canWrite={canWrite} />
+        {canWrite && (<details><summary className="cursor-pointer text-sm font-semibold">One-off award for a single case</summary>
           <section aria-labelledby="award-scholarship" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <div className="flex items-start gap-3 border-b border-border bg-primary/5 px-5 py-4 sm:px-6">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -294,7 +370,7 @@ export function ConcessionsWorkspace() {
               </div>
             </form>
           </section>
-        )}
+        </details>)}
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">

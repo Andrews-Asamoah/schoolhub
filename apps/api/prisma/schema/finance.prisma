@@ -660,7 +660,22 @@ model SiblingDiscountPolicy {
   @@map("sibling_discount_policies")
 }
 
+model ScholarshipScheme {
+  id        String              @id @default(cuid())
+  schoolId  String
+  name      String
+  valueType ConcessionValueType
+  value     Decimal             @db.Decimal(12, 2)
+  createdAt DateTime            @default(now())
+  awards    StudentScholarship[]
+
+  @@unique([schoolId, name])
+  @@map("scholarship_schemes")
+}
+
 model StudentScholarship {
+  schemeId       String?
+  scheme         ScholarshipScheme?  @relation(fields: [schemeId], references: [id], onDelete: Restrict)
   id             String              @id @default(cuid())
   schoolId       String
   studentId      String
