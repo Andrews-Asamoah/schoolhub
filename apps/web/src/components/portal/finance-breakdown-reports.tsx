@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { apiFetch, getClientSubdomain } from "@/lib/api";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +139,7 @@ export function FinanceBreakdownReports() {
       </div>
       <Block title="Fees collected, by fee component" total={i.feesCollected.total}>
         <ShareBar parts={i.feesCollected.byCategory} />
-        <DataTable rows={i.feesCollected.components} columns={lineColumns("Fee category", "Receipts")} getRowId={line => `${line.group}|${line.name}`}
+        <DataTable rows={[...i.feesCollected.components].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name))} columns={lineColumns("Fee category", "Receipts")} getRowId={line => `${line.group}|${line.name}`}
           emptyTitle="No fees collected" emptyDescription="No completed receipts fall in this period." exportTitle="Fees collected by component" searchable={false} embedded />
       </Block>
       {i.otherIncome.items.length > 0 && <Block title="Other income" total={i.otherIncome.total}>
@@ -155,6 +155,18 @@ export function FinanceBreakdownReports() {
         <Stat label="Recorded expenses" value={money(e.recordedExpenses)} />
         <Stat label="Payroll paid" value={money(e.payroll)} hint="Gross pay + employer SSNIT" />
       </div>
+      {i && surplus !== null && <div className="flex justify-end"><TableExportMenu build={() => ({
+        title: "Income and expenditure statement",
+        headers: ["Section", "Category", "Item", "Amount (GHS)"],
+        rows: [
+          ...[...i.feesCollected.components].sort((a, b) => a.group.localeCompare(b.group)).map(line => ["Income: fees", line.group, line.name, line.amount]),
+          ...i.otherIncome.items.map(line => ["Income: other", line.group, line.name, line.amount]),
+          ["", "", "Total income", i.totalIncome],
+          ...e.categories.map(line => ["Expenditure", line.group, line.name, line.amount]),
+          ["", "", "Total expenditure", e.total],
+          ["", "", surplus >= 0 ? "Surplus" : "Deficit", surplus.toFixed(2)],
+        ],
+      })} /></div>}
       <Block title="Expenditure, by category" total={e.total}>
         <ShareBar parts={e.categories} />
         <DataTable rows={e.categories} columns={lineColumns("Source", "Entries").map(col => col.id === "name" ? { ...col, header: "Category" } : col)} getRowId={line => `${line.group}|${line.name}`}
