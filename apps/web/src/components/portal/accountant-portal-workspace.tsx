@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { BulkPayments } from "@/components/portal/bulk-payments";
 import { PrintPaperButton } from "@/components/portal/print-paper-button";
 import { amountInWords } from "@/lib/amount-in-words";
@@ -287,6 +288,7 @@ export function AccountantPortalWorkspace({
   const invoiceSearch = useDebouncedValue(search.trim(), 250);
   const billSearch = activeTab === "invoices" ? invoiceSearch : search.trim();
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [pageSize, setPageSize] = useState(10);
   const [billCursorStack, setBillCursorStack] = useState<Array<string | null>>([null]);
   const [paymentCursorStack, setPaymentCursorStack] = useState<Array<string | null>>([null]);
   const [billCursorSearch, setBillCursorSearch] = useState("");
@@ -326,9 +328,9 @@ export function AccountantPortalWorkspace({
     retry: false,
   });
   const billsQuery = useQuery({
-    queryKey: ["finance", "bills", billCursor, billSearch, statusFilter, activeTab],
+    queryKey: ["finance", "bills", billCursor, billSearch, statusFilter, activeTab, pageSize],
     queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ limit: "50" });
+      const params = new URLSearchParams({ limit: String(activeTab === "invoices" || activeTab === "debtors" ? pageSize : 50) });
       if (billCursor) params.set("cursor", billCursor);
       if (billSearch) params.set("search", billSearch);
       if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -340,9 +342,9 @@ export function AccountantPortalWorkspace({
     retry: false,
   });
   const paymentsQuery = useQuery({
-    queryKey: ["finance", "payments", paymentCursor, search],
+    queryKey: ["finance", "payments", paymentCursor, search, activeTab === "payments" ? pageSize : 50],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: "50" });
+      const params = new URLSearchParams({ limit: String(activeTab === "payments" ? pageSize : 50) });
       if (paymentCursor) params.set("cursor", paymentCursor);
       if (search.trim()) params.set("search", search.trim());
       return apiFetch<FinancePage<ApiPayment>>(`/finance/payments?${params.toString()}`);
@@ -923,7 +925,7 @@ export function AccountantPortalWorkspace({
             statusFilter={statusFilter} setStatusFilter={value => { setStatusFilter(value); setBillCursorStack([null]); }} statuses={["PENDING", "PARTIALLY_PAID", "PAID", "OVERDUE"]} />
           {invoiceResultsUpdating && <p role="status" className="text-xs text-muted-foreground">Updating invoice results…</p>}
           {billsQuery.error ? <QueryError message={billsQuery.error.message} /> : <BillsTable bills={bills} onViewStudentStatement={openStudentStatement} onRecordPayment={canWrite ? (bill) => { setSelectedBillId(bill.id); setShowPaymentForm(true); } : undefined} onViewInvoice={setSelectedInvoiceForPrint} />}
-          <PageControls shown={bills.length} total={billsQuery.data?.total ?? 0}
+          <PageControls page={invoiceCursorStack.length} pageSize={pageSize} onPageSizeChange={size => { setPageSize(size); setBillCursorStack([null]); setPaymentCursorStack([null]); }} onFirst={() => setBillCursorStack([null])} shown={bills.length} total={billsQuery.data?.total ?? 0}
             canPrevious={!invoiceResultsUpdating && invoiceCursorStack.length > 1}
             canNext={!invoiceResultsUpdating && Boolean(billsQuery.data?.nextCursor)}
             onPrevious={() => setBillCursorStack(invoiceCursorStack.slice(0, -1))}
@@ -943,7 +945,7 @@ export function AccountantPortalWorkspace({
           <SectionHeader title="Payments & receipts" description="Saved payment transactions from the school finance ledger." action={<div className="flex flex-wrap gap-2"><TableExportMenu build={() => ({ title: "Payment register", headers: ["Receipt","Student","Admission number","Bill","Date","Method","Reference","Amount (GHS)","Status"], columnTypes: ["text","text","text","text","date","text","text","money","text"], rows: filteredPayments.map(payment => [payment.paymentNumber, studentName(payment.student), payment.student?.admissionNumber ?? "", payment.bill?.billNumber ?? "", dateLabel(payment.paymentDate), payment.paymentMethod, payment.referenceNumber ?? "", Number(payment.amount), payment.status]), reportInfo: { school: schoolQuery.data?.name, filters: { search } } })} note="Export reflects the current payment filters." /><ServerExportButton endpoint="/finance/exports/payments.xlsx" label="Full Excel" className={buttonSecondary} />{canWrite && <button className={buttonPrimary} onClick={() => {  setSelectedBillId(""); setShowPaymentForm(true); }}><Plus className="size-4" /> Record payment</button>}</div>} />
           <div className="relative my-4 max-w-md"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><input className={cn(inputClass, "pl-9")} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search receipt, student, or reference" /></div>
           {paymentsQuery.error ? <QueryError message={paymentsQuery.error.message} /> : <PaymentsTable payments={filteredPayments} onViewStudentStatement={openStudentStatement} onViewReceipt={setSelectedReceipt} onReverse={canWrite ? (payment) => { setReverseKind("VOID"); setReverseReason(""); setReverseTarget(payment); } : undefined} />}
-          <PageControls shown={filteredPayments.length} total={paymentsQuery.data?.total ?? 0} canPrevious={paymentCursorStack.length > 1} canNext={Boolean(paymentsQuery.data?.nextCursor)} onPrevious={() => setPaymentCursorStack((stack) => stack.slice(0, -1))} onNext={() => { if (paymentsQuery.data?.nextCursor) setPaymentCursorStack((stack) => [...stack, paymentsQuery.data!.nextCursor!]); }} />
+          <PageControls page={paymentCursorStack.length} pageSize={pageSize} onPageSizeChange={size => { setPageSize(size); setBillCursorStack([null]); setPaymentCursorStack([null]); }} onFirst={() => setPaymentCursorStack([null])} shown={filteredPayments.length} total={paymentsQuery.data?.total ?? 0} canPrevious={paymentCursorStack.length > 1} canNext={Boolean(paymentsQuery.data?.nextCursor)} onPrevious={() => setPaymentCursorStack((stack) => stack.slice(0, -1))} onNext={() => { if (paymentsQuery.data?.nextCursor) setPaymentCursorStack((stack) => [...stack, paymentsQuery.data!.nextCursor!]); }} />
         </section>
       )}
 
@@ -954,7 +956,7 @@ export function AccountantPortalWorkspace({
             const term = search.trim().toLowerCase();
             return !term || bill.billNumber.toLowerCase().includes(term) || studentName(bill.student).toLowerCase().includes(term) || (bill.class?.name ?? "").toLowerCase().includes(term);
           })} onViewStudentStatement={openStudentStatement} onRecordPayment={canWrite ? (bill) => { setSelectedBillId(bill.id); setShowPaymentForm(true); } : undefined} onViewInvoice={setSelectedInvoiceForPrint} />}
-          <PageControls shown={debtors.filter((bill) => { const term = search.trim().toLowerCase(); return !term || bill.billNumber.toLowerCase().includes(term) || studentName(bill.student).toLowerCase().includes(term) || (bill.class?.name ?? "").toLowerCase().includes(term); }).length} total={billsQuery.data?.total ?? 0} canPrevious={billCursorStack.length > 1} canNext={Boolean(billsQuery.data?.nextCursor)} onPrevious={() => setBillCursorStack((stack) => stack.slice(0, -1))} onNext={() => { if (billsQuery.data?.nextCursor) setBillCursorStack((stack) => [...stack, billsQuery.data!.nextCursor!]); }} />
+          <PageControls page={billCursorStack.length} pageSize={pageSize} onPageSizeChange={size => { setPageSize(size); setBillCursorStack([null]); setPaymentCursorStack([null]); }} onFirst={() => setBillCursorStack([null])} shown={debtors.filter((bill) => { const term = search.trim().toLowerCase(); return !term || bill.billNumber.toLowerCase().includes(term) || studentName(bill.student).toLowerCase().includes(term) || (bill.class?.name ?? "").toLowerCase().includes(term); }).length} total={billsQuery.data?.total ?? 0} canPrevious={billCursorStack.length > 1} canNext={Boolean(billsQuery.data?.nextCursor)} onPrevious={() => setBillCursorStack((stack) => stack.slice(0, -1))} onNext={() => { if (billsQuery.data?.nextCursor) setBillCursorStack((stack) => [...stack, billsQuery.data!.nextCursor!]); }} />
         </section>
       )}
 
@@ -1334,8 +1336,28 @@ function openStudentStatement(studentId: string) {
   window.location.href = `/student-statements?studentId=${encodeURIComponent(studentId)}`;
 }
 
-function PageControls({ shown, total, canPrevious, canNext, onPrevious, onNext }: { shown: number; total: number; canPrevious: boolean; canNext: boolean; onPrevious: () => void; onNext: () => void }) {
-  return <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3"><p className="text-xs text-muted-foreground">Showing {shown} of {total}</p><div className="flex gap-2"><button type="button" className={buttonSecondary} disabled={!canPrevious} onClick={onPrevious}>Previous page</button><button type="button" className={buttonSecondary} disabled={!canNext} onClick={onNext}>Next page</button></div></div>;
+/** Server-side pager with the same look as the built-in table footer used on Payroll. Cursor paging has no "last page" jump. */
+function PageControls({ shown, total, page, pageSize, canPrevious, canNext, onFirst, onPrevious, onNext, onPageSizeChange }: { shown: number; total: number; page: number; pageSize: number; canPrevious: boolean; canNext: boolean; onFirst: () => void; onPrevious: () => void; onNext: () => void; onPageSizeChange: (size: number) => void }) {
+  const from = (page - 1) * pageSize + 1;
+  const arrow = "inline-flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
+      <span role="status">{shown === 0 ? "0 rows" : `${from}–${from + shown - 1} of ${total}`}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">Rows per page
+          <select className="h-8 rounded-md border border-border bg-background px-2 text-xs" value={pageSize} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {[10, 25, 50, 100].map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+        </label>
+        <span>Page {page} of {Math.max(page, Math.ceil(total / pageSize))}</span>
+        <div className="flex gap-1">
+          <button type="button" aria-label="First page" className={arrow} disabled={!canPrevious} onClick={onFirst}><ChevronsLeft className="size-3.5" /></button>
+          <button type="button" aria-label="Previous page" className={arrow} disabled={!canPrevious} onClick={onPrevious}><ChevronLeft className="size-3.5" /></button>
+          <button type="button" aria-label="Next page" className={arrow} disabled={!canNext} onClick={onNext}><ChevronRight className="size-3.5" /></button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function BillsTable({ bills, onRecordPayment, onViewInvoice, onViewStudentStatement }: { bills: ApiBill[]; onRecordPayment?: (bill: ApiBill) => void; onViewInvoice: (bill: ApiBill) => void; onViewStudentStatement?: (studentId: string) => void }) {
