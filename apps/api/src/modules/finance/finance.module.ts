@@ -4,6 +4,7 @@ import { FinanceBankReconciliationService } from "./finance-bank-reconciliation.
 import { Module } from "@nestjs/common";
 import { TeacherPayslipsController } from "./teacher-payslips.controller.js";
 import { ScholarshipSchemesController } from "./scholarship-schemes.controller.js";
+import { BulkPaymentsController } from "./bulk-payments.controller.js";
 import { FinanceController } from "./finance.controller.js";
 import { FinanceAccountPurposeController } from "./finance-account-purpose.controller.js";
 import { FinanceAccountPurposeService } from "./finance-account-purpose.service.js";
@@ -30,7 +31,7 @@ import { FinanceApprovalSettingsController } from "./finance-approval-settings.c
 import { FinanceApprovalSettingsService } from "./finance-approval-settings.service.js";
 
 @Module({
-  controllers: [ScholarshipSchemesController, FinanceBankReconciliationController, FinanceAccountPurposeController, FinanceController, FinanceRevenueController, FinancePeriodsController, FinanceManualJournalsController, FinanceApprovalSettingsController, TeacherPayslipsController],
+  controllers: [BulkPaymentsController, ScholarshipSchemesController, FinanceBankReconciliationController, FinanceAccountPurposeController, FinanceController, FinanceRevenueController, FinancePeriodsController, FinanceManualJournalsController, FinanceApprovalSettingsController, TeacherPayslipsController],
   providers: [FinanceCloseService, FinanceBankReconciliationService, FinanceReceivableAdjustmentsService, FinanceAccountPurposeService, FinanceManualJournalsService, FinancePeriodPreparationService, FinanceRevenueAdjustmentsService, FinanceService, FinanceExportsService, FinanceApprovalService, FinancePostingService, FinanceLedgerIntegrityService, FinanceAuditInterceptor,
     PayrollSettingsService, FinanceBreakdownService, FinanceActionCentreService, FinanceApprovalSettingsService, FinanceIntegrityJob, DatabaseFinanceRateLimitStore, { provide: FINANCE_RATE_LIMIT_STORE, useExisting: DatabaseFinanceRateLimitStore }],
   exports: [FinanceService, FinanceApprovalService],

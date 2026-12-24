@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { BulkPayments } from "@/components/portal/bulk-payments";
 import { PrintPaperButton } from "@/components/portal/print-paper-button";
 import { amountInWords } from "@/lib/amount-in-words";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -934,6 +935,8 @@ export function AccountantPortalWorkspace({
             }} />
         </section>
       )}
+
+      {!loading && activeTab === "payments" && canWrite && <BulkPayments />}
 
       {!loading && activeTab === "payments" && (
         <section className="rounded-2xl border border-border bg-card p-5">
