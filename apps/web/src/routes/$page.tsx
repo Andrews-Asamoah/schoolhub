@@ -141,6 +141,13 @@ function WorkspaceRoute() {
   const navItem = getSchoolNavItem(page);
   const { activeRole, isPending: rolePending, error: roleError, refetch } = useSchoolRole();
   const navigate = useNavigate();
+  // The role lookup never starts without a session, so a signed-out visitor must be sent away here:
+  // the layout that normally redirects is not mounted until the role has loaded.
+  const { data: authSession, isPending: sessionPending } = useSession();
+  const signedOut = !sessionPending && !authSession?.user;
+  useEffect(() => {
+    if (signedOut) void navigate({ to: "/login", replace: true });
+  }, [signedOut, navigate]);
   const blocked = Boolean(navItem && activeRole && !canRoleAccessPage(activeRole, navItem.id));
 
   // Switching to a role that cannot open this page (for example Administrator
