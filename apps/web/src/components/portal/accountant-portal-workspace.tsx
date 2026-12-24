@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { PrintPaperButton } from "@/components/portal/print-paper-button";
 import { amountInWords } from "@/lib/amount-in-words";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -1072,6 +1073,7 @@ export function AccountantPortalWorkspace({
             <div className="invoice-print-totals border-y border-border py-4">{Number(selectedInvoiceForPrint.discountAmount ?? 0) > 0 && <><div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Original fees</span><span className="font-medium tabular-nums text-foreground">{currency(selectedInvoiceForPrint.grossAmount ?? selectedInvoiceForPrint.totalAmount)}</span></div>{selectedInvoiceForPrint.concessions?.map((concession) => <div key={concession.id} className="grid grid-cols-[1fr_auto] gap-3 py-1 text-sm"><span className="text-success">{concession.label}</span><span className="font-medium tabular-nums text-success">−{currency(concession.amount)}</span></div>)}<div className="grid grid-cols-[1fr_auto] gap-3 border-t border-border py-2 text-sm"><span className="text-muted-foreground">Discounts & scholarships</span><span className="font-semibold tabular-nums text-success">−{currency(selectedInvoiceForPrint.discountAmount ?? 0)}</span></div></>}<div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Current-term charge</span><span className="font-semibold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.totalAmount)}</span></div><div className="grid grid-cols-[1fr_auto] gap-3 py-2 text-sm"><span className="text-muted-foreground">Payments recorded</span><span className="font-semibold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.paidAmount)}</span></div><div className="grid grid-cols-[1fr_auto] gap-3 border-t border-border pt-3 text-base"><span className="font-semibold text-foreground">Current-invoice balance</span><span className="font-bold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.balanceAmount)}</span></div></div><p className="mt-3 text-xs leading-5 text-muted-foreground">Previous-term receivables remain open against their original invoices. The total due at issue is shown for family convenience; payment allocation clears the oldest open invoice first.</p>
             <p className="py-3 text-sm font-medium capitalize">{amountInWords(selectedInvoiceForPrint.totalAmount)}</p>
           </section>
+          <div className="mt-4 flex justify-end"><PrintPaperButton className={buttonPrimary} /></div>
         </Modal>
       )}
 
@@ -1097,11 +1099,10 @@ export function AccountantPortalWorkspace({
             {selectedReceipt.status !== "COMPLETED" && <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">This transaction is marked {selectedReceipt.status.replaceAll("_", " ")}. It should not be treated as a completed receipt until its status is confirmed.</p>}
             <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This document reflects the saved SchoolHub payment record. It does not independently verify a bank or mobile-money transaction.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Received by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
             <p className="mt-4 text-sm font-medium capitalize">{amountInWords(selectedReceipt.amount)}</p>
-            <div className="mt-10 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><p className="border-t border-border pt-2">Received by</p><p className="border-t border-border pt-2">Payer’s signature</p></div>
           </section>
           <div className="payment-receipt-actions mt-4 flex flex-wrap justify-end gap-2">
             <ServerExportButton endpoint={`/finance/payments/${encodeURIComponent(selectedReceipt.id)}/receipt.pdf`} label="Official PDF" className={buttonSecondary} /><TableExportMenu build={() => ({ title: "Receipt " + selectedReceipt.paymentNumber, headers: ["Field","Value"], rows: [["Receipt",selectedReceipt.paymentNumber],["Student",studentName(selectedReceipt.student)],["Admission number",selectedReceipt.student?.admissionNumber ?? ""],["Invoice",selectedReceipt.bill?.billNumber ?? ""],["Date",dateLabel(selectedReceipt.paymentDate)],["Payment method",selectedReceipt.paymentMethod],["Reference",selectedReceipt.referenceNumber ?? ""],["Amount (GHS)",Number(selectedReceipt.amount)],["Status",selectedReceipt.status]], reportInfo: { school: schoolQuery.data?.name, period: dateLabel(selectedReceipt.paymentDate) } })} />
-            <button type="button" className={buttonPrimary} onClick={() => window.print()}><Printer className="size-4" /> Print / Save PDF</button>
+            <PrintPaperButton className={buttonPrimary} />
           </div>
         </Modal>
       )}
