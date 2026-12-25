@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { VIEWED_PERIOD_EVENT } from "@/lib/viewed-period";
 import { apiFetch } from "@/lib/api";
 import { authClient, useSession } from "@/lib/auth-client";
 import { SchoolSidebar } from "@/components/school/school-sidebar";
@@ -54,6 +55,13 @@ export function SchoolWorkspaceLayout({
   } = useSchoolOrganization();
   const navigate = useNavigate();
   const [endingSupport, setEndingSupport] = useState(false);
+  // Switching term remounts the page, so no year or term dropdown keeps its earlier value.
+  const [periodVersion, setPeriodVersion] = useState(0);
+  useEffect(() => {
+    const changed = () => setPeriodVersion((version) => version + 1);
+    window.addEventListener(VIEWED_PERIOD_EVENT, changed);
+    return () => window.removeEventListener(VIEWED_PERIOD_EVENT, changed);
+  }, []);
   const [supportEndError, setSupportEndError] = useState<string | null>(null);
   const [endingUserSupport, setEndingUserSupport] = useState(false);
   const [userSupportError, setUserSupportError] = useState<string | null>(null);
@@ -258,8 +266,7 @@ export function SchoolWorkspaceLayout({
 
             {!organizationLoading &&
               (organizations.length === 1 || isPlatformSupport) &&
-              activeOrganization &&
-              children}
+              activeOrganization && <Fragment key={periodVersion}>{children}</Fragment>}
           </PageContainer>
         </div>
       </div>

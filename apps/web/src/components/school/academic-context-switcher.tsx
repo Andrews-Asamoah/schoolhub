@@ -54,7 +54,7 @@ export function AcademicContextSwitcher() {
     queryFn: () => apiFetch<AcademicContext | null>("/schools/academic-context"),
     retry: false,
     refetchOnWindowFocus: true,
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
   });
 
   const [academicYearId, setAcademicYearId] = useState("");
@@ -162,6 +162,7 @@ export function AcademicContextSwitcher() {
     onSuccess: async (updatedContext) => {
       queryClient.setQueryData(["schools", "academic-context"], updatedContext);
       await queryClient.invalidateQueries();
+      window.dispatchEvent(new Event(VIEWED_PERIOD_EVENT));
     },
   });
 
