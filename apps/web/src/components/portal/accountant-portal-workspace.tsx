@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { useViewedPeriod } from "@/lib/viewed-period";
 import { ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { BulkPayments } from "@/components/portal/bulk-payments";
 import { PrintPaperButton } from "@/components/portal/print-paper-button";
@@ -289,6 +290,9 @@ export function AccountantPortalWorkspace({
   const billSearch = activeTab === "invoices" ? invoiceSearch : search.trim();
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [pageSize, setPageSize] = useState(10);
+  const period = useViewedPeriod();
+  const currentYear = period.year;
+  const currentTerm = period.term;
   const [billCursorStack, setBillCursorStack] = useState<Array<string | null>>([null]);
   const [paymentCursorStack, setPaymentCursorStack] = useState<Array<string | null>>([null]);
   const [billCursorSearch, setBillCursorSearch] = useState("");
@@ -327,35 +331,49 @@ export function AccountantPortalWorkspace({
     enabled: Boolean(selectedInvoiceForPrint || selectedReceipt),
     retry: false,
   });
+  // A page cursor belongs to one term's list.
+  useEffect(() => {
+    setBillCursorStack([null]);
+    setPaymentCursorStack([null]);
+  }, [currentTerm?.id]);
   const billsQuery = useQuery({
-    queryKey: ["finance", "bills", billCursor, billSearch, statusFilter, activeTab, pageSize],
+    queryKey: ["finance", "bills", billCursor, billSearch, statusFilter, activeTab, pageSize, currentTerm?.id],
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ limit: String(activeTab === "invoices" || activeTab === "debtors" ? pageSize : 50) });
       if (billCursor) params.set("cursor", billCursor);
+      if ((activeTab === "invoices" || activeTab === "overview") && currentYear && currentTerm) {
+        params.set("yearId", currentYear.id);
+        params.set("termId", currentTerm.id);
+      }
       if (billSearch) params.set("search", billSearch);
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (activeTab === "debtors") params.set("outstanding", "true");
       return apiFetch<FinancePage<ApiBill>>(`/finance/bills?${params.toString()}`, { signal });
     },
-    enabled: ["overview", "invoices", "debtors", "payments"].includes(activeTab),
+    enabled: period.ready && ["overview", "invoices", "debtors", "payments"].includes(activeTab),
     placeholderData: activeTab === "invoices" ? keepPreviousData : undefined,
     retry: false,
   });
   const paymentsQuery = useQuery({
-    queryKey: ["finance", "payments", paymentCursor, search, activeTab === "payments" ? pageSize : 50],
+    queryKey: ["finance", "payments", paymentCursor, search, activeTab === "payments" ? pageSize : 50, currentTerm?.id],
     queryFn: () => {
       const params = new URLSearchParams({ limit: String(activeTab === "payments" ? pageSize : 50) });
       if (paymentCursor) params.set("cursor", paymentCursor);
+      if (currentYear && currentTerm) {
+        params.set("yearId", currentYear.id);
+        params.set("termId", currentTerm.id);
+      }
       if (search.trim()) params.set("search", search.trim());
       return apiFetch<FinancePage<ApiPayment>>(`/finance/payments?${params.toString()}`);
     },
-    enabled: ["overview", "payments"].includes(activeTab),
+    enabled: period.ready && ["overview", "payments"].includes(activeTab),
     retry: false,
   });
   const expensesQuery = useQuery({
-    queryKey: ["finance", "expenses"],
-    queryFn: () => apiFetch<ApiExpense[]>("/finance/expenses"),
-    enabled: ["overview", "expenses"].includes(activeTab),
+    queryKey: ["finance", "expenses", currentTerm?.id],
+    queryFn: () => apiFetch<ApiExpense[]>(currentTerm
+      ? `/finance/expenses?from=${currentTerm.startDate.slice(0, 10)}&to=${currentTerm.endDate.slice(0, 10)}` : "/finance/expenses"),
+    enabled: period.ready && ["overview", "expenses"].includes(activeTab),
     retry: false,
   });
   const feeStructuresQuery = useQuery({
@@ -376,8 +394,6 @@ export function AccountantPortalWorkspace({
     enabled: ["overview", "invoices"].includes(activeTab),
     retry: false,
   });
-  const currentYear = (yearsQuery.data ?? []).find((year) => year.isCurrent);
-  const currentTerm = currentYear?.terms.find((term) => term.isCurrent);
   const summaryPeriodReady =
     reportPeriod === "all" ||
     (yearsQuery.isSuccess &&

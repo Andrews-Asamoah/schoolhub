@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useViewedPeriod } from "@/lib/viewed-period";
 import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { apiFetch, getClientSubdomain } from "@/lib/api";
@@ -82,8 +83,9 @@ export function FinanceBreakdownReports() {
     enabled: scope !== "all", retry: false,
   });
   const years = yearsQuery.data ?? [];
-  const selectedYear = years.find(y => y.id === yearId) ?? years.find(y => y.isCurrent) ?? years[0];
-  const selectedTerm = selectedYear?.terms.find(t => t.id === termId) ?? selectedYear?.terms.find(t => t.isCurrent) ?? selectedYear?.terms[0];
+  const viewed = useViewedPeriod();
+  const selectedYear = years.find(y => y.id === yearId) ?? years.find(y => y.id === viewed.year?.id) ?? years.find(y => y.isCurrent) ?? years[0];
+  const selectedTerm = selectedYear?.terms.find(t => t.id === termId) ?? selectedYear?.terms.find(t => t.id === viewed.term?.id) ?? selectedYear?.terms.find(t => t.isCurrent) ?? selectedYear?.terms[0];
   const periodReady = scope === "all" || (yearsQuery.isSuccess && (scope === "year" ? !!selectedYear : !!selectedTerm));
   const params = new URLSearchParams();
   if (scope !== "all" && selectedYear) params.set("yearId", selectedYear.id);

@@ -1,10 +1,11 @@
 import { toast } from "@/components/ui/toaster";
+import { useViewedPeriod } from "@/lib/viewed-period";
 import { amountInWords } from "@/lib/amount-in-words";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
 import type { ExportTable } from "@/lib/table-export";
 import { ServerExportButton } from "@/components/portal/server-export-button";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownRight, CalendarDays, FileText, LoaderCircle, Plus, Printer, Search, Tags, Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -107,6 +108,14 @@ export function ExpenseManagementWorkspace() {
   const [editingCategory, setEditingCategory] = useState<ExpenseCategory | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
+
+  // The date filter starts on the viewed term and can still be changed.
+  const { term } = useViewedPeriod();
+  useEffect(() => {
+    if (!term) return;
+    setFromDate(term.startDate.slice(0, 10));
+    setToDate(term.endDate.slice(0, 10));
+  }, [term?.id]);
 
   const rangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 

@@ -1,4 +1,5 @@
 import { sessionPreferences } from "@/lib/browser-storage";
+import { VIEWED_PERIOD_EVENT } from "@/lib/viewed-period";
 import { confirmLeavingDrafts } from "@/hooks/use-mark-draft";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, CircleAlert, RotateCcw } from "lucide-react";
@@ -286,6 +287,7 @@ export function AcademicContextSwitcher() {
                   );
                 }
                 setHasPersonalOverride(!isSchoolCurrent);
+                window.dispatchEvent(new Event(VIEWED_PERIOD_EVENT));
                 void queryClient.invalidateQueries();
               }}
               className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-all hover:bg-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
@@ -301,6 +303,7 @@ export function AcademicContextSwitcher() {
                   setHasPersonalOverride(false);
                   setAcademicYearId(current.academicYear.id);
                   setTermId(current.term.id);
+                  window.dispatchEvent(new Event(VIEWED_PERIOD_EVENT));
                   void queryClient.invalidateQueries();
                 }}
                 className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"

@@ -155,6 +155,7 @@ export function ConcessionsWorkspace() {
     queryKey: ["schools", "academic-years"],
     queryFn: () => apiFetch<SchoolYear[]>("/schools/academic-years"),
     retry: false,
+    meta: { silent: true },
   }).data ?? [];
   const createPolicy = useMutation({
     mutationFn: () => apiFetch<SiblingPolicy>("/finance/sibling-discount-policies", {

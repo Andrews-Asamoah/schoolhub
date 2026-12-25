@@ -1,4 +1,5 @@
 import { ReconciliationJournalsWorkspace } from "./reconciliation-journals-workspace";
+import { useViewedPeriod } from "@/lib/viewed-period";
 import { PeriodCloseWorkspace } from "./period-close-workspace";
 import { BankReconciliationWorkspace } from "./bank-reconciliation-workspace";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -145,10 +146,11 @@ export function AccountantFinanceReportingWorkspace() {
     retry: false,
   });
   const years = yearsQuery.data ?? [];
-  const currentYear = years.find((year) => year.isCurrent) ?? years[0];
+  const viewed = useViewedPeriod();
+  const currentYear = years.find((year) => year.id === viewed.year?.id) ?? years.find((year) => year.isCurrent) ?? years[0];
   const selectedYearId = yearId || currentYear?.id || "";
   const selectedYear = years.find((year) => year.id === selectedYearId);
-  const selectedTermId = termId || selectedYear?.terms.find((term) => term.isCurrent)?.id || selectedYear?.terms[0]?.id || "";
+  const selectedTermId = termId || selectedYear?.terms.find((term) => term.id === viewed.term?.id)?.id || selectedYear?.terms.find((term) => term.isCurrent)?.id || selectedYear?.terms[0]?.id || "";
   const selectedTerm = selectedYear?.terms.find((term) => term.id === selectedTermId);
   const summaryPeriodReady =
     scope === "all" ||
