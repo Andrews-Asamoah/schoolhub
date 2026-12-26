@@ -63,6 +63,17 @@ export class PortalWorkQueueService {
       const key=[row.profile.firstName.trim().toLowerCase(),row.profile.lastName.trim().toLowerCase(),row.profile.dateOfBirth.toISOString().slice(0,10)].join("|");
       if(seen.has(key))possibleDuplicates++;else seen.add(key);
     }
+    // Term setup checks. Fee items are for the owner only: other leadership roles cannot open finance pages.
+    const noTimetable=await db.class.count({where:{schoolId,deletedAt:null,isActive:true,OR:[{academicYearId:term.academicYearId},{academicYearId:null}],timetableEntries:{none:{academicYearId:term.academicYearId,OR:[{termId:term.id},{termId:null}]}}}});
+    add("timetable","Classes without a timetable","Term setup: active classes with no lessons timetabled this term.","timetable",noTimetable);
+    if(role==="owner"){
+      const [unbilled,overdue]=await Promise.all([
+        db.student.count({where:{...active,enrollments:{some:{termId:term.id,status:"ACTIVE"}},bills:{none:{termId:term.id,status:{not:"CANCELLED"}}}}}),
+        db.bill.count({where:{schoolId,balanceAmount:{gt:0},status:{notIn:["CANCELLED","WAIVED"]},dueDate:{lt:new Date()}}}),
+      ]);
+      add("unbilled","Enrolled students without a bill","Term opening: check fee structures, then generate this term's bills.","invoices",unbilled);
+      add("overdue","Overdue fee bills","Unpaid bills past their due date, including earlier terms.","invoices",overdue);
+    }
     add("guardians","Missing active guardian links","Review student profiles; do not create duplicate family accounts.","students",unlinked);
     add("enrollments","Missing current-term enrollment","Active student records without an active enrollment this term.","enrollments",unenrolled);
     add("teachers","Unassigned teaching subjects","Class subjects with neither a whole-subject teacher nor strand assignments.","subjects",unassigned);

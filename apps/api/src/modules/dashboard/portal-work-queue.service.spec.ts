@@ -23,3 +23,12 @@ it("uses assigned teaching areas and the actor's submissions for the teacher age
  expect(submissions).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({assignment:expect.objectContaining({schoolId:"school",createdById:"user",classId:{in:["class"]}})})}));
  expect(result.items.find(row=>row.id==="grading")?.count).toBe(3);
 });
+it("shows fee checks to the owner but not to an admin",async()=>{
+ const zero=vi.fn().mockResolvedValue(0),bill=vi.fn().mockResolvedValue(2);
+ const client={term:{findFirst:vi.fn().mockResolvedValue(term)},student:{count:zero,findMany:vi.fn().mockResolvedValue([])},classSubject:{count:zero},class:{count:zero},bill:{count:bill},reportCardVersion:{findMany:vi.fn().mockResolvedValue([])},attendanceExcuseRequest:{count:zero}};
+ const service=new PortalWorkQueueService({client} as never,{} as never);
+ const admin=await service.get("school","user","admin");
+ expect(bill).not.toHaveBeenCalled();expect(admin.items.some(row=>row.id==="overdue")).toBe(false);
+ const owner=await service.get("school","user","owner");
+ expect(owner.items.find(row=>row.id==="overdue")?.count).toBe(2);
+});
