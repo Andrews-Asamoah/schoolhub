@@ -1,4 +1,5 @@
 import { PortalWorkQueue } from "@/components/portal/portal-work-queue";
+import { useViewedPeriod } from "@/lib/viewed-period";
 import { AccountantActionCentre } from "@/components/portal/accountant-action-centre";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -93,8 +94,9 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
     retry: false,
     staleTime: 60_000,
   });
-  const accountantCurrentYear = accountantYearsQuery.data?.find((year) => year.isCurrent);
-  const accountantCurrentTerm = accountantCurrentYear?.terms.find((term) => term.isCurrent);
+  const viewed = useViewedPeriod();
+  const accountantCurrentYear = viewed.year;
+  const accountantCurrentTerm = viewed.term;
   const accountantSummaryQuery = useQuery({
     queryKey: ["dashboard", "accountant-finance", "summary", activeOrganization?.id, accountantCurrentYear?.id, accountantCurrentTerm?.id],
     queryFn: () => {
@@ -108,8 +110,9 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
     refetchInterval: 60_000,
   });
   const accountantExpensesQuery = useQuery({
-    queryKey: ["dashboard", "accountant-finance", "expenses", activeOrganization?.id],
-    queryFn: () => apiFetch<AccountantDashboardExpense[]>("/finance/expenses"),
+    queryKey: ["dashboard", "accountant-finance", "expenses", activeOrganization?.id, viewed.term?.id],
+    queryFn: () => apiFetch<AccountantDashboardExpense[]>(viewed.term
+      ? `/finance/expenses?from=${viewed.term.startDate.slice(0, 10)}&to=${viewed.term.endDate.slice(0, 10)}` : "/finance/expenses"),
     enabled: activeRole === "accountant" && Boolean(activeOrganization),
     retry: false,
     refetchInterval: 60_000,

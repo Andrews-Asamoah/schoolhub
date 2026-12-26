@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toaster";
+import { promptReason } from "@/components/ui/confirm-host";
 import { useViewedPeriod } from "@/lib/viewed-period";
 import { amountInWords } from "@/lib/amount-in-words";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -339,8 +340,8 @@ function VoidExpense({ id }: { id: string }) {
   const remove = useMutation({
     mutationFn: (reason: string) => apiFetch(`/finance/expenses/${id}/void`, { method: "POST", body: JSON.stringify({ reason }) }),
     onSuccess: () => client.invalidateQueries(),
-    onError: (error: Error) => window.alert(error.message),
+    onError: (error: Error) => toast.error(error.message),
   });
   return <button type="button" className="text-xs font-semibold text-destructive" disabled={remove.isPending}
-    onClick={() => { const reason = window.prompt("Why are you voiding this expense? This cannot be undone.")?.trim(); if (reason) remove.mutate(reason); }}>Void</button>;
+    onClick={() => void promptReason({ title: "Void this expense?", description: "Give a reason of at least 5 characters. This cannot be undone.", confirmLabel: "Void expense", reasonLabel: "Reason", minLength: 5, maxLength: 500 }).then((reason) => { if (reason?.trim()) remove.mutate(reason.trim()); })}>Void</button>;
 }
