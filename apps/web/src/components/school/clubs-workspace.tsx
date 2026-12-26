@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { StudentSearchPicker, type PickedStudent } from "./student-search-picker";
 import {
   CircleAlert,
   LoaderCircle,
@@ -109,6 +110,7 @@ export function ClubsWorkspace() {
 
   // New Member Modal State
   const [memberStudentId, setMemberStudentId] = useState("");
+  const [picked, setPicked] = useState<PickedStudent | null>(null);
   const [memberRole, setMemberRole] = useState("Member");
 
   const clubsQuery = useQuery({
@@ -121,16 +123,6 @@ export function ClubsWorkspace() {
     queryKey: ["academics", "class-teachers"],
     queryFn: () => apiFetch<TeacherOption[]>("/academics/teachers"),
     enabled: canManage,
-    retry: false,
-  });
-
-  const studentsQuery = useQuery({
-    queryKey: ["students", "roster-all"],
-    queryFn: async () => {
-      const res = await apiFetch<{ data: StudentOption[] }>("/students?limit=200");
-      return res.data;
-    },
-    enabled: !!selectedClubForMembers && canManage,
     retry: false,
   });
 
@@ -284,7 +276,6 @@ export function ClubsWorkspace() {
     <div className="space-y-6">
       <QueryError query={clubsQuery} what="Clubs" />
       <QueryError query={teachersQuery} what="Teachers" />
-      <QueryError query={studentsQuery} what="Students" />
       {showBulkImport && (
         <AcademicStructureBulkImport
           kind="clubs"
@@ -335,7 +326,7 @@ export function ClubsWorkspace() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" />
             <input
               type="text"
-              placeholder="Search clubs, patrons..."
+              aria-label="Search clubs" placeholder="Search clubs, patrons..."
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               className="h-9 w-60 rounded-xl border border-border bg-card pl-9 pr-3 text-xs text-foreground outline-none transition focus:border-primary"
@@ -422,7 +413,7 @@ export function ClubsWorkspace() {
                       <div>
                         <h4 className="text-sm font-bold text-foreground">{club.name}</h4>
                         <span
-                          className={`inline-block rounded-md px-1.5 py-0.5 text-[9px] font-bold ${
+                          className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-bold ${
                             club.isActive
                               ? "bg-success/10 text-success"
                               : "bg-muted text-muted-foreground"
@@ -440,13 +431,13 @@ export function ClubsWorkspace() {
 
                   <div className="mt-4 space-y-1.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-muted-foreground/70">Teacher Patron:</span>
+                      <span className="text-xs text-muted-foreground/70">Teacher Patron:</span>
                       <span className="font-semibold text-foreground truncate max-w-44">
                         {patronName}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] text-muted-foreground/70">Members Enrolled:</span>
+                      <span className="text-xs text-muted-foreground/70">Members Enrolled:</span>
                       <span className="font-bold text-primary">
                         {club._count?.members ?? 0} students
                       </span>
@@ -515,13 +506,13 @@ export function ClubsWorkspace() {
               className="mt-4 space-y-4 text-xs"
             >
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Club Name *
                 </label>
                 <input
                   required
                   type="text"
-                  placeholder="e.g. Science & Robotics Club"
+                  aria-label="Club name" placeholder="e.g. Science & Robotics Club"
                   value={values.name}
                   onChange={(e) => setValues({ ...values, name: e.target.value })}
                   className={labeledInputClasses}
@@ -529,12 +520,12 @@ export function ClubsWorkspace() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Description
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Describe club purpose, weekly meeting times, or activities..."
+                  aria-label="Club description" placeholder="Describe club purpose, weekly meeting times, or activities..."
                   value={values.description}
                   onChange={(e) => setValues({ ...values, description: e.target.value })}
                   className="mt-1.5 w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
@@ -542,7 +533,7 @@ export function ClubsWorkspace() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Patron / Teacher in Charge
                 </label>
                 <Select value={values.teacherInChargeId || "__none__"} onValueChange={(value) => setValues({ ...values, teacherInChargeId: value === "__none__" ? "" : value })}>
@@ -636,13 +627,7 @@ export function ClubsWorkspace() {
                 }}
                 className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-muted/50 p-3"
               >
-                <Select value={memberStudentId || "__none__"} onValueChange={(value) => setMemberStudentId(value === "__none__" ? "" : value)}>
-                  <SelectTrigger aria-label="Select student to enroll" className="h-9 min-w-48 flex-1"><SelectValue placeholder="Select student to enroll..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">Select student to enroll...</SelectItem>
-                    {(studentsQuery.data ?? []).map((student) => <SelectItem key={student.id} value={student.id}>{formatPersonName(student)} ({student.admissionNumber || student.studentId})</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <div className="min-w-48 flex-1"><StudentSearchPicker id="club-member" label="Student" value={picked && picked.id === memberStudentId ? picked : null} onChange={(student) => { setPicked(student); setMemberStudentId(student?.id ?? ""); }} /></div>
 
                 <Select value={memberRole} onValueChange={setMemberRole}>
                   <SelectTrigger aria-label="Club member role" className="h-9 w-40"><SelectValue /></SelectTrigger>
@@ -699,14 +684,14 @@ export function ClubsWorkspace() {
                           <p className="font-bold text-foreground">
                             {formatPersonName(m.student.profile)}
                           </p>
-                          <p className="text-[10px] text-muted-foreground/70">
+                          <p className="text-xs text-muted-foreground/70">
                             {m.student.admissionNumber || m.student.studentId} • {m.student.house?.name ?? "No House"}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <span className="rounded-md bg-warning/10 px-2 py-0.5 text-[10px] font-bold text-warning">
+                        <span className="rounded-md bg-warning/10 px-2 py-0.5 text-xs font-bold text-warning">
                           {m.role || "Member"}
                         </span>
                         {canManage && (

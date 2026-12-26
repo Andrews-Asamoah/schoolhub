@@ -91,8 +91,8 @@ export function PersonPhotoPicker({ file, onChange, currentImage }: PersonPhotoP
           </span>
         )}
         <span className={cn(
-          "absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-overlay text-[11px] font-semibold text-primary-foreground transition-opacity",
-          busy ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+          "absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-overlay text-xs font-semibold text-primary-foreground transition-opacity",
+          busy ? "opacity-100" : "opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-focus-visible:opacity-100",
         )}>
           {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <Camera className="size-5" aria-hidden="true" />}
           {busy ? "Preparing…" : shown ? "Change" : "Add"}

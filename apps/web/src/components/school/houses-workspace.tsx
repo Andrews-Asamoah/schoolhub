@@ -425,13 +425,13 @@ export function HousesWorkspace() {
                         <h3 className="truncate text-sm font-bold text-foreground">
                           {house.name}
                         </h3>
-                        <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
+                        <p className="text-xs font-medium tracking-wide text-muted-foreground">
                           {house.code}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                      className={`rounded-full px-2 py-1 text-xs font-semibold ${
                         house.isActive
                           ? "bg-success/10 text-success"
                           : "bg-muted text-muted-foreground"
@@ -504,7 +504,7 @@ export function HousesWorkspace() {
 function HouseMetric({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
       <p className="mt-1 text-xl font-bold text-foreground">{value}</p>

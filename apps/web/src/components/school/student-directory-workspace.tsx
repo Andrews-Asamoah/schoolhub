@@ -265,7 +265,7 @@ export function StudentDirectoryWorkspace() {
             <span className="block font-semibold text-foreground">
               {formatPersonName(student.profile)}
             </span>
-            <span className="block text-[11px] text-muted-foreground">
+            <span className="block text-xs text-muted-foreground">
               {student.studentId}
             </span>
           </span>
@@ -1024,7 +1024,7 @@ function GuardianDraftEditor({
             type="button"
             onClick={onMakePrimary}
             aria-pressed={guardian.isPrimary}
-            className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-semibold ${
+            className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold ${
               guardian.isPrimary
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted"
@@ -1132,7 +1132,7 @@ function StudentStatusBadge({ status }: { status: string }) {
   const active = status === "ACTIVE";
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${active ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${active ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
     >
       {formatStatus(status)}
     </span>

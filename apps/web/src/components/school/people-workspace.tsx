@@ -409,7 +409,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
             <span className="block font-semibold text-foreground">
               {row.name}
             </span>
-            <span className="block text-[11px] text-muted-foreground">
+            <span className="block text-xs text-muted-foreground">
               {row.publicId}
             </span>
           </span>
@@ -456,7 +456,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
                 </span>
               )}
               {row.relatedStudents && (
-                <span className="flex items-start gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+                <span className="flex items-start gap-1.5 pt-0.5 text-xs text-muted-foreground">
                   <GraduationCap className="mt-0.5 size-3.5 shrink-0" />
                   <span className="max-w-[260px] leading-4">Linked students: {row.relatedStudents}</span>
                 </span>
@@ -468,7 +468,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
           <span>
             <span className="block">{row.contact || "—"}</span>
             {row.relatedStudents && (
-              <span className="block text-[11px] text-muted-foreground">
+              <span className="block text-xs text-muted-foreground">
                 Students: {row.relatedStudents}
               </span>
             )}
@@ -481,7 +481,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
       header: "Status",
       cell: (row) => (
         <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
             row.isActive
               ? "bg-success/10 text-success"
               : "bg-muted text-muted-foreground"
@@ -627,7 +627,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
             </span>
             <div className="max-w-3xl">
               {isGuardianPage && (
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+                <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-primary">
                   Family & student connections
                 </p>
               )}
@@ -1012,7 +1012,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
                     )}
                   </form.Field>
                   {editing && (
-                    <p className="text-[11px] text-muted-foreground sm:col-span-2">
+                    <p className="text-xs text-muted-foreground sm:col-span-2">
                       Search below to link more children to this parent. Existing links are kept.
                     </p>
                   )}
@@ -1454,7 +1454,7 @@ function StudentSearchPicker({
           {selected.map((student) => (
             <span
               key={student.id}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary"
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
             >
               {formatPersonName(student.profile)}
               <button
@@ -1508,7 +1508,7 @@ function StudentSearchPicker({
                   <span className="block truncate text-xs font-semibold text-foreground">
                     {formatPersonName(student.profile)}
                   </span>
-                  <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                  <span className="block truncate text-xs font-normal text-muted-foreground">
                     {student.class?.name ?? "Not placed this term"}
                     {student.admissionNumber
                       ? ` · ${student.admissionNumber}`
@@ -1655,7 +1655,7 @@ function GuardianDetailsDialog({
 function GuardianDetail({ label, value }: { label: string; value?: string | null }) {
   return (
     <div className="min-w-0 rounded-lg bg-muted/40 px-3 py-2.5">
-      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 break-words text-sm font-medium">{value || "—"}</p>
     </div>
   );

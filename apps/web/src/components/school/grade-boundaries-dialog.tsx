@@ -161,7 +161,7 @@ export function GradeBoundariesDialog({
 
                 <div className="overflow-x-auto rounded-xl border border-border/80">
                   <Table scroll={false} className="w-full text-left">
-                    <TableHeader className="bg-muted/50 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+                    <TableHeader className="bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
                       <TableRow>
                         <TableHead scope="col" className={cell}>Grade</TableHead>
                         <TableHead scope="col" className={cell}>Share of pupils</TableHead>
@@ -205,7 +205,7 @@ export function GradeBoundariesDialog({
                     </TableBody>
                   </Table>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Changing boundaries re-grades every finished result for this subject straight away. Marks, totals and positions do not change.
                 </p>
 

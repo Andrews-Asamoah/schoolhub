@@ -31,9 +31,9 @@ const show = (value: string) => {
 };
 
 const smallButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[11px] font-semibold text-foreground/80 transition hover:bg-muted/50 disabled:opacity-50";
+  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground/80 transition hover:bg-muted/50 disabled:opacity-50";
 const primaryButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50";
+  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50";
 
 /** One academic year with inline editing of the year, its terms, and adding terms later. */
 export function AcademicYearCard({ year, canManage = true }: { year: YearRecord; canManage?: boolean }) {
@@ -96,13 +96,13 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-foreground">{year.name}</h3>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {show(year.startDate)} – {show(year.endDate)}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {year.isCurrent ? (
-              <span className="rounded-full bg-success/10 px-2 py-1 text-[10px] font-semibold text-success">
+              <span className="rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success">
                 Current
               </span>
             ) : canManage ? (
@@ -139,7 +139,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
           ) : (
             <li
               key={term.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-[11px]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs"
             >
               <span>
                 <span className="font-semibold text-foreground">
@@ -169,7 +169,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
           ),
         )}
         {year.terms.length === 0 && (
-          <li className="text-[11px] text-warning">No terms added yet</li>
+          <li className="text-xs text-warning">No terms added yet</li>
         )}
       </ul>
 
@@ -209,7 +209,7 @@ export function AcademicYearCard({ year, canManage = true }: { year: YearRecord;
       ) : null}
 
       {error && (
-        <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-[11px] text-destructive">
+        <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <CircleAlert className="mt-0.5 size-3.5 shrink-0" />
           {error.message}
         </p>
@@ -256,12 +256,12 @@ function YearForm({
         </FormField>
       </div>
       {!isCurrent && (
-        <label className="flex items-center gap-2 text-[11px] font-medium text-foreground/80">
+        <label className="flex items-center gap-2 text-xs font-medium text-foreground/80">
           <input type="checkbox" checked={current} onChange={(e) => setCurrent(e.target.checked)} className="size-4 accent-primary" />
           Set as current year
         </label>
       )}
-      {problem && <p role="alert" className="text-[11px] text-destructive">{problem}</p>}
+      {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
       <div className="flex gap-2">
         <button type="submit" className={primaryButton} disabled={pending}>Save year</button>
         <button type="button" className={smallButton} onClick={onCancel}><X className="size-3" /> Cancel</button>
@@ -319,12 +319,12 @@ function TermForm({
         </FormField>
       </div>
       {canBeCurrent && !isCurrent && (
-        <label className="flex items-center gap-2 text-[11px] font-medium text-foreground/80">
+        <label className="flex items-center gap-2 text-xs font-medium text-foreground/80">
           <input type="checkbox" checked={current} onChange={(e) => setCurrent(e.target.checked)} className="size-4 accent-primary" />
           Make this the current term
         </label>
       )}
-      {problem && <p role="alert" className="text-[11px] text-destructive">{problem}</p>}
+      {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
       <div className="flex gap-2">
         <button type="submit" className={primaryButton} disabled={pending}>{submitLabel}</button>
         <button type="button" className={smallButton} onClick={onCancel}><X className="size-3" /> Cancel</button>

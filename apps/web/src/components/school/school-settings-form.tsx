@@ -132,7 +132,7 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
           <button
             type="button"
             onClick={startEditing}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-semibold text-foreground/80 hover:bg-muted/50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
           >
             <Pencil className="size-3.5" /> Edit details
           </button>
@@ -168,7 +168,7 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
             <ColorField id="school-secondary-color" label="Secondary colour" value={values.secondaryColor} error={errors.secondaryColor}
               onChange={(value) => setValues((current) => ({ ...current, secondaryColor: value }))} />
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             The school code ({school.code}) and subdomain ({school.subdomain}) identify your school and cannot be changed here.
             Currency, time zone and language are set when the school is created; contact support to change them.
           </p>
@@ -196,12 +196,12 @@ export function SchoolSettingsForm({ school }: { school: SchoolDetails }) {
         <dl className="mt-5 grid gap-x-8 sm:grid-cols-2">
           {readOnly.map(([label, value]) => (
             <div key={label} className="border-b border-border/60 py-3 first:pt-0">
-              <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">{label}</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">{label}</dt>
               <dd className="mt-1 text-xs font-medium text-foreground/80">{value}</dd>
             </div>
           ))}
           <div className="border-b border-border/60 py-3">
-            <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">Brand colours</dt>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">Brand colours</dt>
             <dd className="mt-1 flex items-center gap-3 text-xs font-medium text-foreground/80">
               {[school.primaryColor ?? DEFAULT_PRIMARY_COLOR, school.secondaryColor ?? DEFAULT_SECONDARY_COLOR].map((color) => (
                 <span key={color} className="inline-flex items-center gap-1.5">

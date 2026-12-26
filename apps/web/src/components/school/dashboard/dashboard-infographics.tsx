@@ -63,7 +63,7 @@ export function InfographicCard({
         </div>
       </div>
       {children}
-      <p className="mt-4 border-t border-border/70 pt-3 text-[10px] text-muted-foreground">Based on live school records</p>
+      <p className="mt-4 border-t border-border/70 pt-3 text-xs text-muted-foreground">Based on live school records</p>
     </article>
   );
 }

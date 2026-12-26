@@ -101,7 +101,7 @@ export function WorkspaceStat({
           </span>
         )}
       </div>
-      <div className="relative mt-3 flex items-center gap-1.5 border-t border-border/70 pt-3 text-[10px] font-medium text-muted-foreground">
+      <div className="relative mt-3 flex items-center gap-1.5 border-t border-border/70 pt-3 text-xs font-medium text-muted-foreground">
         <span className="size-1.5 rounded-full bg-primary/70" />
         {detail}
         <ArrowUpRight className="ml-auto size-3 opacity-70" />

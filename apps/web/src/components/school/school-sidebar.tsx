@@ -55,7 +55,7 @@ export function SchoolSidebar({
           </span>
           <span className="sidebar-expanded min-w-0 flex-1">
             <span className="school-brand-title block truncate text-[14px] font-bold tracking-tight text-sidebar-foreground">{schoolName ?? "School Workspace"}</span>
-            <span className="block truncate text-[10px] font-medium text-muted-foreground">{schoolMotto ?? "SCHOOL MANAGEMENT"}</span>
+            <span className="block truncate text-xs font-medium text-muted-foreground">{schoolMotto ?? "SCHOOL MANAGEMENT"}</span>
           </span>
         </Link>
       </SidebarHeader>
@@ -104,7 +104,7 @@ export function SchoolSidebar({
             <Sparkles className="size-3.5" />
             <span className="text-xs font-semibold">SchoolHub workspace</span>
           </div>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">Your school's daily operations, together in one place.</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">Your school's daily operations, together in one place.</p>
         </div>
         <SidebarUserMenu name={userName ?? "School admin"} email={userEmail} image={userImage}
           roleLabel={schoolRoleLabel(activeRole)}

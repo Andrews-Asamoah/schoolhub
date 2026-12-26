@@ -49,7 +49,7 @@ const date = (value: string | null | undefined) => (value ? new Date(value).toLo
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd>
     </div>
   );
@@ -59,7 +59,7 @@ function CopyField({ label, value }: { label: string; value: string | null }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 flex items-center gap-2">
         <span className="break-all font-mono text-sm text-foreground">{value ?? "Not generated"}</span>
         {value && (

@@ -129,11 +129,11 @@ export function GradingSystemDialog({
 
         <form onSubmit={submit} noValidate className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
               Name
               <input className={input} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Standard scale" />
             </label>
-            <label className="grid gap-1 text-[11px] font-medium text-muted-foreground">
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
               Description (optional)
               <input className={input} value={description} onChange={(event) => setDescription(event.target.value)} />
             </label>
@@ -141,16 +141,16 @@ export function GradingSystemDialog({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">Grades</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">Grades</h3>
               <button
                 type="button"
                 onClick={() => setRows(toRows(STANDARD_BANDS))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold text-foreground/80 hover:bg-muted/50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
               >
                 <Wand2 className="size-3.5" /> Use the standard A to F scale
               </button>
             </div>
-            <div className="grid grid-cols-[4rem_1fr_5rem_5rem_5rem_2rem] gap-2 px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70" aria-hidden="true">
+            <div className="grid grid-cols-[4rem_1fr_5rem_5rem_5rem_2rem] gap-2 px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70" aria-hidden="true">
               <span>Grade</span><span>Meaning</span><span>From</span><span>To</span><span>Point</span><span />
             </div>
             <ul className="space-y-2">
@@ -176,7 +176,7 @@ export function GradingSystemDialog({
             <button
               type="button"
               onClick={() => setRows((current) => [...current, { key: ++rowKey, grade: "", description: "", minScore: "", maxScore: "", gradePoint: "" }])}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
             >
               <Plus className="size-3.5" /> Add a grade
             </button>

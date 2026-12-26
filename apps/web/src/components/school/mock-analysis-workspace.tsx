@@ -160,7 +160,7 @@ function Delta({ value }: { value: number | null }) {
         : "text-muted-foreground";
   return (
     <span
-      className={`ml-1 inline-flex items-center text-[11px] font-semibold ${tone}`}
+      className={`ml-1 inline-flex items-center text-xs font-semibold ${tone}`}
     >
       <Icon className="size-3" />
       {Math.abs(value).toFixed(1)}
@@ -493,7 +493,7 @@ export function MockAnalysisWorkspace() {
               >
                 <p className="text-xs text-muted-foreground">{label}</p>
                 <p className="mt-1 text-2xl font-bold">{value}</p>
-                <p className="text-[11px] text-muted-foreground">{note}</p>
+                <p className="text-xs text-muted-foreground">{note}</p>
               </div>
             ))}
           </div>
@@ -704,7 +704,7 @@ export function MockAnalysisWorkspace() {
                         <TableCell key={p.mockId} className="tabular-nums">
                           {fmt(p.average)}
                           {p.position != null && (
-                            <span className="ml-1 text-[11px] text-muted-foreground">
+                            <span className="ml-1 text-xs text-muted-foreground">
                               #{p.position}
                             </span>
                           )}
@@ -842,7 +842,7 @@ function StudentDetail({
               ))}
             </TableBody>
           </Table>
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             Red means below the class average for that subject and mock. Grade
             in brackets.
           </p>

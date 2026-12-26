@@ -28,6 +28,18 @@ const SIGNATURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
 const personName = (person: Person) => [person.profile?.firstName ?? person.firstName, person.profile?.lastName ?? person.lastName].filter(Boolean).join(" ").trim() || person.teacherId || person.staffNumber || "Staff member";
 
+/** The server returns at most 100 people at a time, so follow every page. */
+async function fetchEveryone(kind: "teachers" | "staff"): Promise<ListResponse> {
+  const first = await apiFetch<ListResponse>(`/people/${kind}?page=1&limit=100&active=true`);
+  const all = [...first.data];
+  for (let page = 2, last = first.data.length; last === 100; page++) {
+    const next = await apiFetch<ListResponse>(`/people/${kind}?page=${page}&limit=100&active=true`);
+    all.push(...next.data);
+    last = next.data.length;
+  }
+  return { ...first, data: all };
+}
+
 export function SignaturesWorkspace() {
   const client = useQueryClient();
   const [kind, setKind] = useState<PersonKind>("teacher");
@@ -38,12 +50,12 @@ export function SignaturesWorkspace() {
   const signatureKey = (personKind: PersonKind, personId: string) => personKind + ":" + personId;
   const teachersQuery = useQuery({
     queryKey: ["people", "teachers", "signatures"],
-    queryFn: () => apiFetch<ListResponse>("/people/teachers?page=1&limit=100&active=true"),
+    queryFn: () => fetchEveryone("teachers"),
     retry: false,
   });
   const staffQuery = useQuery({
     queryKey: ["people", "staff", "signatures"],
-    queryFn: () => apiFetch<ListResponse>("/people/staff?page=1&limit=100&active=true"),
+    queryFn: () => fetchEveryone("staff"),
     retry: false,
   });
   const upload = useMutation({
@@ -136,7 +148,7 @@ export function SignaturesWorkspace() {
             onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOverKey((current) => (current === dropKey ? null : current)); }}
             onDrop={(event) => { event.preventDefault(); setDragOverKey(null); if (isUploading) return; const files = event.dataTransfer.files; if (files.length > 1) { toast.error("Drop one image at a time."); return; } chooseFile(person, files[0]); }}
             className={cn("relative mt-4 flex h-32 items-center justify-center overflow-hidden rounded-xl border border-dashed p-3 transition-colors", dragging ? "border-primary bg-primary/10" : "border-border bg-muted/30")}
-          >{dragging && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-primary/10 text-sm font-semibold text-primary"><UploadCloud className="size-5" /> Drop to {signatureUrl ? "replace" : "upload"}</div>}{signatureUrl ? <PrivateSignature key={signatureUrl + person.id} path={"/schools/current/signatures/" + kind + "/" + person.id} name={personName(person)} version={kind === "teacher" ? teachersQuery.dataUpdatedAt : staffQuery.dataUpdatedAt} /> : <div className="text-center text-muted-foreground"><ImagePlus className="mx-auto size-6" /><p className="mt-2 text-xs">No signature uploaded</p><p className="text-[11px]">Drop an image here</p></div>}</div>
+          >{dragging && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-primary/10 text-sm font-semibold text-primary"><UploadCloud className="size-5" /> Drop to {signatureUrl ? "replace" : "upload"}</div>}{signatureUrl ? <PrivateSignature key={signatureUrl + person.id} path={"/schools/current/signatures/" + kind + "/" + person.id} name={personName(person)} version={kind === "teacher" ? teachersQuery.dataUpdatedAt : staffQuery.dataUpdatedAt} /> : <div className="text-center text-muted-foreground"><ImagePlus className="mx-auto size-6" /><p className="mt-2 text-xs">No signature uploaded</p><p className="text-xs">Drop an image here</p></div>}</div>
           <div className="mt-4 flex flex-wrap gap-2">
             <label htmlFor={inputId} className={cn(button, "cursor-pointer")}>{isUploading ? <LoaderCircle className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}{isUploading ? "Uploading…" : signatureUrl ? "Replace signature" : "Upload signature"}</label>
             <input id={inputId} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={isUploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; chooseFile(person, file); }} />

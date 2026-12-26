@@ -87,7 +87,7 @@ export function TeamRoleWorkspace() {
           <p className="truncate text-sm font-semibold text-foreground">
             {member.name}
             {member.userId === session?.user?.id && (
-              <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">You</span>
+              <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">You</span>
             )}
           </p>
           <p className="truncate text-xs text-muted-foreground">{member.email}</p>
@@ -99,7 +99,7 @@ export function TeamRoleWorkspace() {
       header: "Primary role",
       value: (member) => schoolRoleLabel(member.primaryRole),
       cell: (member) => (
-        <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+        <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
           {member.primaryRole === "owner" && <Crown className="size-3" />}
           {schoolRoleLabel(member.primaryRole)}
         </span>
@@ -118,7 +118,7 @@ export function TeamRoleWorkspace() {
         return extra.length ? (
           <div className="flex flex-wrap gap-1.5">
             {extra.map((role) => (
-              <span key={role} className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
+              <span key={role} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
                 {schoolRoleLabel(role)}
               </span>
             ))}
@@ -140,7 +140,7 @@ export function TeamRoleWorkspace() {
             setEditing(member);
           }}
           aria-label={`Manage roles for ${member.name}`}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-semibold text-foreground hover:bg-muted"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted"
         >
           <UserRoundCog className="size-3.5" /> Manage roles
         </button>
@@ -385,7 +385,7 @@ function RoleDialog({
                   </SelectContent>
                 </Select>
               </label>
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 A teacher record is created so this person can be assigned to classes, subjects and the timetable.
               </p>
             </div>
@@ -406,7 +406,7 @@ function RoleDialog({
                   className={`${inputClass} mt-1.5 w-full`}
                 />
               </label>
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 A parent record is created so this person can be linked to their children and see them
                 in the parent portal. Link children from the Guardians page. They keep their current
                 password and sign in as usual.
@@ -480,7 +480,7 @@ function RoleOption({
           {schoolRoleLabel(role)}
           {locked && <Lock className="size-3 text-muted-foreground/70" aria-hidden="true" />}
         </span>
-        <span className="block text-[11px] text-muted-foreground">{note}</span>
+        <span className="block text-xs text-muted-foreground">{note}</span>
       </span>
     </label>
   );

@@ -27,7 +27,7 @@ import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/
 
 const ALL = "__all__";
 const field = "h-9 min-w-40 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground/80 outline-none focus:border-primary/50";
-const label = "grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70";
+const label = "grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70";
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
 const APPROVER_ROLES = ["owner", "admin", "headteacher"];
 
@@ -192,7 +192,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
               <button key={id} id={`tracking-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="tracking-panel" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}
                 className={cn("flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition", tab === id ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted")}>
                 {text}
-                {id === "corrections" && data.pendingCorrections > 0 && <span className="rounded-full bg-destructive px-1.5 text-[10px] text-destructive-foreground">{data.pendingCorrections}</span>}
+                {id === "corrections" && data.pendingCorrections > 0 && <span className="rounded-full bg-destructive px-1.5 text-xs text-destructive-foreground">{data.pendingCorrections}</span>}
               </button>
             ))}
           </div>
@@ -202,7 +202,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
           {tab === "teachers" && (
             <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
               <Table scroll={false} className="w-full text-left text-xs">
-                <TableHeader className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+                <TableHeader className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground/70">
                   <TableRow><TableHead>Teacher</TableHead><TableHead className="min-w-56">Subject / teaching area</TableHead><TableHead>Sheets</TableHead><TableHead>Submitted</TableHead><TableHead>Overdue</TableHead><TableHead className="min-w-48">Pupils done</TableHead></TableRow>
                 </TableHeader>
                 <TableBody className="divide-y divide-border/60">
@@ -236,9 +236,9 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
 function Stat({ title, value, detail, tone }: { title: string; value: string | number; detail?: string; tone?: "success" | "warning" | "destructive" }) {
   return (
     <div className="rounded-2xl border border-border/80 bg-card p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">{title}</p>
       <p className={cn("mt-1 text-2xl font-bold tabular-nums", tone === "success" && "text-success", tone === "warning" && "text-warning", tone === "destructive" && "text-destructive")}>{value}</p>
-      {detail && <p className="mt-0.5 text-[11px] text-muted-foreground">{detail}</p>}
+      {detail && <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>}
     </div>
   );
 }
@@ -259,7 +259,7 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
   return (
     <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
       <Table scroll={false} className="w-full text-left text-xs">
-        <TableHeader className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+        <TableHeader className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground/70">
           <TableRow><TableHead>Class</TableHead><TableHead>Subject / teaching area</TableHead><TableHead>Teacher</TableHead><TableHead className="min-w-48">Progress</TableHead><TableHead>Status</TableHead><TableHead>Deadline</TableHead><TableHead className="print:hidden"><span className="sr-only">Actions</span></TableHead></TableRow>
         </TableHeader>
         <TableBody className="divide-y divide-border/60">
@@ -387,7 +387,7 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
           <p className="px-4 pt-3 text-xs"><span className="font-semibold">Reason: </span>{row.reason}</p>
           <div className="overflow-x-auto p-4">
             <Table scroll={false} className="w-full text-left text-xs">
-              <TableHeader className="text-[10px] uppercase tracking-wide text-muted-foreground/70"><TableRow><TableHead>Pupil</TableHead><TableHead>Component</TableHead><TableHead>Was</TableHead><TableHead>Now</TableHead></TableRow></TableHeader>
+              <TableHeader className="text-xs uppercase tracking-wide text-muted-foreground/70"><TableRow><TableHead>Pupil</TableHead><TableHead>Component</TableHead><TableHead>Was</TableHead><TableHead>Now</TableHead></TableRow></TableHeader>
               <TableBody className="divide-y divide-border/50">
                 {row.items.map((item, index) => (
                   <TableRow key={index}>

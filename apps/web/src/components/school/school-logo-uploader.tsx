@@ -88,7 +88,7 @@ export function SchoolLogoUploader({ logo }: { logo?: string | null }) {
       </div>
       <div className="min-w-0">
         <p className="text-xs font-semibold text-foreground">School logo</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">JPEG, PNG or WebP, up to 2 MB.</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">JPEG, PNG or WebP, up to 2 MB.</p>
         <div className="mt-2 flex items-center gap-2">
           <input
             ref={inputRef}
@@ -104,7 +104,7 @@ export function SchoolLogoUploader({ logo }: { logo?: string | null }) {
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
           >
             {upload.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <ImageUp className="size-3.5" />}
             {logo ? "Replace" : "Upload"}
@@ -114,7 +114,7 @@ export function SchoolLogoUploader({ logo }: { logo?: string | null }) {
               type="button"
               disabled={busy}
               onClick={() => void onRemove()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-semibold text-muted-foreground hover:bg-muted/50 disabled:opacity-60"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/50 disabled:opacity-60"
             >
               <Trash2 className="size-3.5" /> Remove
             </button>
@@ -122,7 +122,7 @@ export function SchoolLogoUploader({ logo }: { logo?: string | null }) {
         </div>
         <InlineError variant="text" message={problem} className="mt-2" />
         <InlineError variant="text" error={upload.error ?? remove.error} className="mt-2" />
-        {logo && broken && <p className="mt-2 text-[11px] text-muted-foreground">The saved logo could not be loaded. Upload it again if this keeps happening.</p>}
+        {logo && broken && <p className="mt-2 text-xs text-muted-foreground">The saved logo could not be loaded. Upload it again if this keeps happening.</p>}
       </div>
     </div>
   );

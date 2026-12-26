@@ -204,7 +204,7 @@ export function TimetableWorkspace() {
             ))}
           </div>
           <div className="min-w-[180px]">
-            <label htmlFor="tt-target" className="mb-1 block text-[11px] font-medium text-muted-foreground">
+            <label htmlFor="tt-target" className="mb-1 block text-xs font-medium text-muted-foreground">
               {view === "class" ? "Class" : view === "teacher" ? "Teacher" : "Room"}
             </label>
             <Select value={targetId || "__none__"} onValueChange={(value) => setTargetId(value === "__none__" ? "" : value)}>
@@ -216,7 +216,7 @@ export function TimetableWorkspace() {
           </div>
           {setup.academicYears.length > 1 && (
             <div className="min-w-[150px]">
-              <label htmlFor="tt-year" className="mb-1 block text-[11px] font-medium text-muted-foreground">Academic year</label>
+              <label htmlFor="tt-year" className="mb-1 block text-xs font-medium text-muted-foreground">Academic year</label>
               <Select value={setup.academicYear.id} onValueChange={setYearId}>
                 <SelectTrigger id="tt-year" className={selectClass}><SelectValue /></SelectTrigger>
                 <SelectContent>{setup.academicYears.map((year) => <SelectItem key={year.id} value={year.id}>{year.name}{year.isCurrent ? " (current)" : ""}</SelectItem>)}</SelectContent>
@@ -239,7 +239,7 @@ export function TimetableWorkspace() {
           )}
         </div>
         {canEdit && view !== "class" && (
-          <p className="mt-3 text-[11px] text-muted-foreground">Switch to the Class view to add or change lessons.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Switch to the Class view to add or change lessons.</p>
         )}
       </section>
 
@@ -285,16 +285,16 @@ export function TimetableWorkspace() {
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
           {view === "class" && (
-            <p className="border-b border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
+            <p className="border-b border-border/60 px-4 py-2 text-xs text-muted-foreground">
               Periods for <span className="font-semibold text-foreground/80">{classDeptId ? departmentName : "classes without a department"}</span>
             </p>
           )}
           <Table scroll={false} className="w-full min-w-[720px] border-collapse text-left">
             <TableHeader>
               <TableRow className="border-b border-border/60 bg-muted/70">
-                <TableHead className="w-32 px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">Period</TableHead>
+                <TableHead className="w-32 px-3 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">Period</TableHead>
                 {days.map((day) => (
-                  <TableHead key={day} className="px-3 py-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">{DAY_LABEL[day]}</TableHead>
+                  <TableHead key={day} className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/70">{DAY_LABEL[day]}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
@@ -303,7 +303,7 @@ export function TimetableWorkspace() {
                 <TableRow key={period.id} className="border-b border-border/60 last:border-0">
                   <TableHead scope="row" className="px-3 py-2 align-top text-left">
                     <span className="block text-xs font-semibold text-foreground">{period.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{period.startTime}–{period.endTime}</span>
+                    <span className="text-xs text-muted-foreground">{period.startTime}–{period.endTime}</span>
                   </TableHead>
                   {days.map((day) => {
                     const cell = cellMap.get(`${day}|${period.startTime}|${period.endTime}`) ?? [];
@@ -335,7 +335,7 @@ export function TimetableWorkspace() {
             </TableBody>
           </Table>
           {entriesQuery.isFetching && (
-            <p className="px-4 py-2 text-[11px] text-muted-foreground/70" role="status">Updating…</p>
+            <p className="px-4 py-2 text-xs text-muted-foreground/70" role="status">Updating…</p>
           )}
         </div>
       )}
@@ -375,10 +375,10 @@ function EntryCard({ entry, view, onClick }: { entry: Entry; view: View; onClick
   const content = (
     <>
       <span className="block truncate text-xs font-semibold">{title}</span>
-      {entry.subjectStrand && <span className="block truncate text-[10px] font-semibold opacity-90">{entry.subjectStrand.name}</span>}
-      {second && <span className="block truncate text-[10px] opacity-80">{second}</span>}
-      {view !== "room" && entry.classroom && <span className="block truncate text-[10px] opacity-70">{entry.classroom.name}</span>}
-      {view === "room" && entry.teacher && <span className="block truncate text-[10px] opacity-70">{entry.teacher.name}</span>}
+      {entry.subjectStrand && <span className="block truncate text-xs font-semibold opacity-90">{entry.subjectStrand.name}</span>}
+      {second && <span className="block truncate text-xs opacity-80">{second}</span>}
+      {view !== "room" && entry.classroom && <span className="block truncate text-xs opacity-70">{entry.classroom.name}</span>}
+      {view === "room" && entry.teacher && <span className="block truncate text-xs opacity-70">{entry.teacher.name}</span>}
     </>
   );
   const className = `mb-1 block w-full rounded-lg border px-2 py-1.5 text-left ${typeStyle[entry.type]}`;
@@ -516,7 +516,7 @@ function EntryEditor({
                   {selectedSubject?.strands.map((strand) => <SelectItem key={strand.id} value={strand.id}>{strand.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {selectedStrand && !strandTeacherId && <p className="mt-1 text-[11px] text-destructive">No teacher is assigned to this teaching area in this class.</p>}
+              {selectedStrand && !strandTeacherId && <p className="mt-1 text-xs text-destructive">No teacher is assigned to this teaching area in this class.</p>}
             </FormField>
           )}
           {type === "LESSON" && (
@@ -688,7 +688,7 @@ function PeriodManager({
       onClose={onClose}
     >
       <div className="mb-4 max-w-xs">
-        <label htmlFor="period-department" className="mb-1 block text-[11px] font-medium text-muted-foreground">Department</label>
+        <label htmlFor="period-department" className="mb-1 block text-xs font-medium text-muted-foreground">Department</label>
         <Select value={departmentId || "__default__"} onValueChange={(value) => chooseDepartment(value === "__default__" ? "" : value)}>
           <SelectTrigger id="period-department" className={selectClass}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -743,7 +743,7 @@ function PeriodManager({
             <div className="mt-4 space-y-3 rounded-xl border border-border p-4">
               <div>
                 <p className="text-xs font-semibold text-foreground">Copy {periods.length} period{periods.length === 1 ? "" : "s"} from {currentName} to:</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Existing periods in the target are kept. Periods with the same times are skipped, and ones that would overlap are skipped and reported. Lessons are not copied because teachers differ.</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Existing periods in the target are kept. Periods with the same times are skipped, and ones that would overlap are skipped and reported. Lessons are not copied because teachers differ.</p>
               </div>
               <ul className="grid gap-1.5 sm:grid-cols-2">
                 {copyTargets.map((department) => {
@@ -758,7 +758,7 @@ function PeriodManager({
                           onChange={(e) => setTargets((current) => e.target.checked ? [...current, department.id] : current.filter((id) => id !== department.id))}
                         />
                         <span className="font-medium text-foreground">{department.name}</span>
-                        <span className="ml-auto text-[10px] text-muted-foreground">{existing} existing</span>
+                        <span className="ml-auto text-xs text-muted-foreground">{existing} existing</span>
                       </label>
                     </li>
                   );

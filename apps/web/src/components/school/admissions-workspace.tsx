@@ -1,4 +1,5 @@
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,7 +127,7 @@ const STATUS_STYLE: Record<string, string> = {
 const label = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 function Badge({ value }: { value: string }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[value] ?? ""}`}>
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[value] ?? ""}`}>
       {label(value)}
     </span>
   );
@@ -237,7 +238,7 @@ function IntakesPanel({ cycles, canEdit }: { cycles: Cycle[]; canEdit: boolean }
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {cycle.classes.map((row) => (
-                    <li key={row.classId} className="rounded-md bg-muted px-2 py-1 text-[11px] text-foreground">
+                    <li key={row.classId} className="rounded-md bg-muted px-2 py-1 text-xs text-foreground">
                       {row.class.name}
                       {row.seats ? ` · ${row.seats} seats` : ""}
                     </li>
@@ -369,7 +370,7 @@ function IntakeForm({ cycle, onDone }: { cycle: Cycle | null; onDone: () => void
         <label className="text-xs font-semibold sm:col-span-2">
           Admission (entrance exam) fee per applicant, paid in cash on exam day
           <input type="number" min={0} step="0.01" className={input} value={admissionFee} onChange={(e) => setAdmissionFee(e.target.value)} />
-          <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">
             Counts as school income and is not refundable, whether or not the applicant is admitted. Use 0 for no fee.
           </span>
         </label>
@@ -408,7 +409,7 @@ function IntakeForm({ cycle, onDone }: { cycle: Cycle | null; onDone: () => void
               <input
                 type="number"
                 min={1}
-                placeholder="Seats"
+                aria-label="Seats" placeholder="Seats"
                 disabled={!selected.has(c.id)}
                 value={seats[c.id] ?? ""}
                 onChange={(e) => setSeats({ ...seats, [c.id]: e.target.value })}
@@ -438,6 +439,7 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
   const [cycleId, setCycleId] = useState("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [issued, setIssued] = useState<CredentialEntry[]>([]);
   const [examDate, setExamDate] = useState("");
@@ -463,13 +465,13 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
   });
 
   const query = useQuery({
-    queryKey: ["admissions", "applications", { cycleId, status, feeStatus, search }],
+    queryKey: ["admissions", "applications", { cycleId, status, feeStatus, search: debouncedSearch }],
     queryFn: () => {
       const params = new URLSearchParams({ limit: "100" });
       if (cycleId) params.set("cycleId", cycleId);
       if (status) params.set("status", status);
       if (feeStatus) params.set("feeStatus", feeStatus);
-      if (search.trim()) params.set("search", search.trim());
+      if (debouncedSearch) params.set("search", debouncedSearch);
       return apiFetch<ApplicationPage>(`/admissions/applications?${params}`);
     },
     retry: false,
@@ -513,17 +515,17 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">Admission fees collected (cash)</p>
             <p className="mt-1 text-lg font-bold text-foreground">{money(summaryQuery.data.collected)}</p>
-            <p className="text-[11px] text-muted-foreground">{summaryQuery.data.collectedCount} paid · non-refundable school income</p>
+            <p className="text-xs text-muted-foreground">{summaryQuery.data.collectedCount} paid · non-refundable school income</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">Still to collect</p>
             <p className="mt-1 text-lg font-bold text-foreground">{money(summaryQuery.data.pending)}</p>
-            <p className="text-[11px] text-muted-foreground">{summaryQuery.data.pendingCount} applicant{summaryQuery.data.pendingCount === 1 ? "" : "s"} unpaid</p>
+            <p className="text-xs text-muted-foreground">{summaryQuery.data.pendingCount} applicant{summaryQuery.data.pendingCount === 1 ? "" : "s"} unpaid</p>
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">Fee exemptions</p>
             <p className="mt-1 text-lg font-bold text-foreground">{summaryQuery.data.exemptedCount}</p>
-            <p className="text-[11px] text-muted-foreground">{money(summaryQuery.data.waived)} waived</p>
+            <p className="text-xs text-muted-foreground">{money(summaryQuery.data.waived)} waived</p>
           </div>
         </div>
       )}
@@ -559,7 +561,7 @@ function ApplicationsPanel({ cycles, canDecide }: { cycles: Cycle[]; canDecide: 
             <SelectItem value="EXEMPTED">Fee exempted</SelectItem>
           </SelectContent>
         </Select>
-        <input className={input} placeholder="Search name, number or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className={input} aria-label="Search applications" placeholder="Search name, number or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {picked.size > 0 && (
@@ -830,7 +832,7 @@ function FeeCell({
     <div className="flex flex-col gap-1.5">
       {app.feeStatus === "PENDING" && (
         <>
-          <span className={`w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE.PENDING_FEE}`}>
+          <span className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE.PENDING_FEE}`}>
             Unpaid · {money(app.feeDue)}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -842,7 +844,7 @@ function FeeCell({
       {app.feeStatus === "PAID" && (
         <>
           <Badge value="PAID" />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {money(app.feePaidAmount ?? app.feeDue)} · {app.feeReceiptNumber}
           </p>
         </>
@@ -850,7 +852,7 @@ function FeeCell({
       {app.feeStatus === "EXEMPTED" && (
         <>
           <Badge value="EXEMPTED" />
-          <p className="max-w-[200px] text-[11px] text-muted-foreground">Reason: {app.feeExemptionReason}</p>
+          <p className="max-w-[200px] text-xs text-muted-foreground">Reason: {app.feeExemptionReason}</p>
           {canExempt && app.status !== "ADMITTED" && (
             <button type="button" className={ghost} disabled={busy} onClick={onWithdraw}>Withdraw exemption</button>
           )}
@@ -1030,15 +1032,15 @@ function ExamCell({ app, canEdit, onSaved }: { app: Application; canEdit: boolea
   if (editing) {
     return (
       <form onSubmit={submit} noValidate className="space-y-2.5" aria-label={`Edit exam for ${formatPersonName(app)}`}>
-        <label className="block text-[11px] font-semibold text-foreground">
+        <label className="block text-xs font-semibold text-foreground">
           Date and time
           <DateTimePicker buttonClassName={`${input} !mt-1 !h-9 text-xs`} value={date} onChange={setDate} />
         </label>
-        <label className="block text-[11px] font-semibold text-foreground">
+        <label className="block text-xs font-semibold text-foreground">
           Venue
           <input className={`${input} !mt-1 !h-9 text-xs`} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="Main Hall" />
         </label>
-        <label className="block text-[11px] font-semibold text-foreground">
+        <label className="block text-xs font-semibold text-foreground">
           Score <span className="font-normal text-muted-foreground">(out of {max}, pass mark {pass})</span>
           <input
             type="number"
@@ -1054,12 +1056,12 @@ function ExamCell({ app, canEdit, onSaved }: { app: Application; canEdit: boolea
           />
         </label>
         {feePending && (
-          <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+          <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
             The score can be entered once the admission fee is received or waived.
           </p>
         )}
         {(formError || save.error) && (
-          <p role="alert" className="text-[11px] text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {formError ?? errorText(save.error)}
           </p>
         )}
@@ -1090,7 +1092,7 @@ function ExamCell({ app, canEdit, onSaved }: { app: Application; canEdit: boolea
         <p className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
           Score {score_}/{max}
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${score_ >= pass ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${score_ >= pass ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}
           >
             {score_ >= pass ? "Passed" : "Below pass mark"}
           </span>
@@ -1103,7 +1105,7 @@ function ExamCell({ app, canEdit, onSaved }: { app: Application; canEdit: boolea
           type="button"
           onClick={open}
           aria-label={`Edit exam for ${formatPersonName(app)}`}
-          className="mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10"
+          className="mt-0.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10"
         >
           <Pencil className="size-3" />
           {app.examDate ? "Edit exam" : "Schedule exam"}

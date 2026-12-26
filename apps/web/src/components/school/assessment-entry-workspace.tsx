@@ -315,14 +315,14 @@ export function AssessmentEntryWorkspace({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border/80 bg-card p-4">
-        <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+        <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
           Class
           <Select value={effectiveClassId} onValueChange={(value) => guard(() => { setClassId(value); setSubjectId(""); setTemplateId(""); setSubjectStrandId(""); })}>
             <SelectTrigger aria-label="Class" className={`${field} min-w-40`}><SelectValue /></SelectTrigger>
             <SelectContent>{catalogue.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}</SelectContent>
           </Select>
         </label>
-        <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+        <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
           Subject
           <Select value={effectiveSubjectId || "__none__"} onValueChange={(value) => guard(() => { setSubjectId(value === "__none__" ? "" : value); setTemplateId(""); setSubjectStrandId(""); })}>
             <SelectTrigger aria-label="Subject" className={`${field} min-w-44`}><SelectValue placeholder="No subjects" /></SelectTrigger>
@@ -333,7 +333,7 @@ export function AssessmentEntryWorkspace({
           </Select>
         </label>
         {sheet && sheet.templates.length > 1 && (
-          <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+          <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
             Assessment
             <Select value={templateId || sheet.template?.id || sheet.templates[0]?.id || "__none__"} onValueChange={(value) => guard(() => { setTemplateId(value); setSubjectStrandId(""); })}>
               <SelectTrigger aria-label="Assessment template" className={`${field} min-w-44`}><SelectValue /></SelectTrigger>
@@ -342,7 +342,7 @@ export function AssessmentEntryWorkspace({
           </label>
         )}
         {sheet && sheet.areaOptions.length > 0 && (
-          <label className="grid gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+          <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
             Teaching area
             <Select value={subjectStrandId || "__none__"} onValueChange={(value) => guard(() => setSubjectStrandId(value === "__none__" ? "" : value))}>
               <SelectTrigger aria-label="Teaching area" className={`${field} min-w-40`}><SelectValue placeholder="Choose area" /></SelectTrigger>
@@ -376,7 +376,7 @@ export function AssessmentEntryWorkspace({
             <div>
               <h3 className="text-sm font-bold text-foreground">{sheet.subject.name} · {sheet.class.name}</h3>
               {teachingAreas.length > 0 && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {teachingAreas[0]?.[1]} marks · contributes {sheet.area?.contributionPercent}% to {sheet.subject.name}
                 </p>
               )}
@@ -386,7 +386,7 @@ export function AssessmentEntryWorkspace({
               </p>
             </div>
             {sheet.readOnlyReason && (
-              <p className="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-[11px] text-muted-foreground">
+              <p className="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                 <Lock className="size-3.5" /> {sheet.readOnlyReason}
               </p>
             )}
@@ -471,7 +471,7 @@ export function AssessmentEntryWorkspace({
           )}
 
           {sheet.stats.count > 0 && (
-            <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border/60 px-4 py-3 text-[11px] text-muted-foreground">
+            <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
               {([["Class mean", sheet.stats.mean, "%"], ["Median", sheet.stats.median, "%"], ["Highest", sheet.stats.highest, "%"], ["Lowest", sheet.stats.lowest, "%"], ["Pass rate (50%+)", sheet.stats.passRate, "%"]] as const).map(([name, value, unit]) => (
                 <div key={name} className="flex gap-1.5"><dt>{name}</dt><dd className="font-semibold tabular-nums text-foreground">{value}{unit}</dd></div>
               ))}
@@ -527,7 +527,7 @@ export function AssessmentEntryWorkspace({
             )}
             {correcting && (
               <div className="flex w-full flex-wrap items-end gap-3">
-                <label className="grid min-w-64 flex-1 gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+                <label className="grid min-w-64 flex-1 gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">
                   Reason for the correction
                   <textarea rows={2} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)}
                     className="rounded-lg border border-border bg-card px-3 py-2 text-xs normal-case tracking-normal text-foreground outline-none focus:border-primary/50" />
@@ -552,7 +552,7 @@ export function AssessmentEntryWorkspace({
 
             {save.error && <button type="button" className="text-xs underline" onClick={() => setConfirming({ kind: "discard" })}>Discard draft and load latest marks</button>}
 
-            <p className="ml-auto text-[11px] text-muted-foreground">
+            <p className="ml-auto text-xs text-muted-foreground">
               Grades appear once every required column has a mark.
               {sheet.template.gradingMethod === "CLASS_RANK" && (sheet.template.boundaries?.length
                 ? " Grades follow the mark boundaries set for this subject, so one pupil's marks never change another's grade."

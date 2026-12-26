@@ -128,7 +128,7 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
               <CalendarDays className="size-5" />
             </span>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
                 School setup · Step 1
               </p>
               <h2 className="mt-1 text-lg font-bold tracking-tight text-foreground">
@@ -224,7 +224,7 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Terms</h3>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Add at least one term; dates must fit inside the academic year and must not overlap.
                 </p>
               </div>
@@ -349,7 +349,7 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
           </form.Subscribe>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Clock3 className="size-3.5" />
               Each academic year can contain up to three terms.
             </p>

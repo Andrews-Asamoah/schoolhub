@@ -86,7 +86,7 @@ export function DashboardNotificationsMenu() {
       >
         <Bell className="size-[18px]" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground ring-2 ring-background">
+          <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold leading-4 text-destructive-foreground ring-2 ring-background">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
@@ -177,7 +177,7 @@ export function DashboardNotificationsMenu() {
                       <span className="min-w-0 flex-1">
                         <span className={cn("block text-sm", item.isRead ? "font-medium" : "font-bold")}>{item.title}</span>
                         <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">{item.message}</span>
-                        <time dateTime={item.createdAt} className="mt-1.5 block text-[10px] text-muted-foreground">{formatNotificationDate(item.createdAt)}</time>
+                        <time dateTime={item.createdAt} className="mt-1.5 block text-xs text-muted-foreground">{formatNotificationDate(item.createdAt)}</time>
                       </span>
                     </button>
                   </li>
@@ -186,8 +186,8 @@ export function DashboardNotificationsMenu() {
             )}
           </div>
           <footer className="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-2.5">
-            <p className="text-[10px] text-muted-foreground">Refreshes every 30 seconds.</p>
-            <Link to="/$page" params={{ page: "notifications" }} onClick={() => setOpen(false)} className="text-[10px] font-semibold text-primary hover:underline">View history</Link>
+            <p className="text-xs text-muted-foreground">Refreshes every 30 seconds.</p>
+            <Link to="/$page" params={{ page: "notifications" }} onClick={() => setOpen(false)} className="text-xs font-semibold text-primary hover:underline">View history</Link>
           </footer>
         </section>
       )}

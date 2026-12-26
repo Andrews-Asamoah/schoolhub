@@ -61,7 +61,7 @@ export function SchoolYearCard({
         </div>
 
         {academicYear?.isCurrent && (
-          <span className="shrink-0 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[10px] font-medium text-success">
+          <span className="shrink-0 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
             Current
           </span>
         )}
@@ -91,7 +91,7 @@ export function SchoolYearCard({
           <div className="mt-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h3 className="text-xs font-semibold text-foreground">Terms</h3>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {academicYear.terms.length} total
               </span>
             </div>
@@ -128,12 +128,12 @@ export function SchoolYearCard({
                           {term.name}
                         </p>
                         {term.isCurrent && (
-                          <span className="text-[10px] font-medium text-success">
+                          <span className="text-xs font-medium text-success">
                             Current term
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {date(term.startDate)} – {date(term.endDate)}
                       </p>
                     </div>
@@ -170,7 +170,7 @@ export function RecentActivityCard({
             Latest changes recorded in this school
           </p>
         </div>
-        <span className="rounded-full border border-border px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
+        <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
           Live records
         </span>
       </div>
@@ -235,10 +235,10 @@ export function RecentActivityCard({
                   <p className="truncate text-xs font-semibold text-foreground">
                     {activity.title}
                   </p>
-                  <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
                     {activity.detail}
                   </p>
-                  <p className="mt-1 text-[10px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {timestamp(activity.createdAt)}
                   </p>
                 </div>
@@ -255,7 +255,7 @@ export function RecentActivityCard({
       )}
 
       {!canViewFinance && (
-        <p className="mt-4 border-t border-border/70 pt-3 text-[10px] text-muted-foreground">
+        <p className="mt-4 border-t border-border/70 pt-3 text-xs text-muted-foreground">
           Financial activity is restricted to authorised school roles.
         </p>
       )}

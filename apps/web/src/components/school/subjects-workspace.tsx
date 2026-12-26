@@ -184,7 +184,7 @@ export function SubjectsWorkspace() {
       cell: (subject) => (
         <span>
           <span className="block font-semibold text-foreground">{subject.name}</span>
-          <span className="text-[11px] text-muted-foreground">{subject.code}</span>
+          <span className="text-xs text-muted-foreground">{subject.code}</span>
         </span>
       ),
     },
@@ -199,7 +199,7 @@ export function SubjectsWorkspace() {
               <span
                 key={row.classId}
                 title={row.teacherName ? `Taught by ${row.teacherName}` : "No teacher assigned"}
-                className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary"
+                className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
               >
                 {row.className}
               </span>
@@ -222,8 +222,8 @@ export function SubjectsWorkspace() {
         <span
           className={
             subject.isActive
-              ? "rounded-full bg-success/10 px-2 py-1 text-[10px] font-semibold text-success"
-              : "rounded-full bg-muted px-2 py-1 text-[10px] font-semibold text-muted-foreground"
+              ? "rounded-full bg-success/10 px-2 py-1 text-xs font-semibold text-success"
+              : "rounded-full bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground"
           }
         >
           {subject.isActive ? "Active" : "Inactive"}
@@ -562,7 +562,7 @@ function AssignmentsPanel({
         <div className="space-y-4">
           <section className="space-y-2 rounded-xl border border-border p-3">
             <h3 className="text-xs font-bold">Qualified teaching team</h3>
-            <p className="text-[11px] text-muted-foreground">Selected teachers can be assigned to this subject, its classes, or a teaching area.</p>
+            <p className="text-xs text-muted-foreground">Selected teachers can be assigned to this subject, its classes, or a teaching area.</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {teachers.map((teacher) => <label key={teacher.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs">
                 <input type="checkbox" className="size-4 accent-primary" checked={selectedTeacherIds.has(teacher.id)} onChange={(event) => setSelectedTeacherIds((current) => { const next = new Set(current); if (event.target.checked) next.add(teacher.id); else next.delete(teacher.id); return next; })} />
@@ -624,7 +624,7 @@ function AssignmentsPanel({
           )}
           <section className="space-y-2 rounded-xl border border-border p-3">
             <h3 className="text-xs font-bold">Classes taking this subject</h3>
-            {hasTeachingAreas && <p className="text-[11px] text-muted-foreground">Select the classes for this subject here. Assign each area’s teacher above; a whole-subject class teacher does not apply when the subject is split into teaching areas.</p>}
+            {hasTeachingAreas && <p className="text-xs text-muted-foreground">Select the classes for this subject here. Assign each area’s teacher above; a whole-subject class teacher does not apply when the subject is split into teaching areas.</p>}
             {departmentGroups.length ? <div className="space-y-2">
               {departmentGroups.map((department) => {
                 const selectedCount = department.classes.filter((item) => selectedClasses.has(item.id)).length;
@@ -639,9 +639,9 @@ function AssignmentsPanel({
                     })}>
                       <ChevronDown className={`size-4 shrink-0 transition-transform ${expanded ? "rotate-0" : "-rotate-90"}`} />
                       <span className="truncate">{department.name}{department.code ? ` (${department.code})` : ""}</span>
-                      <span className="shrink-0 text-[10px] font-normal text-muted-foreground">{selectedCount}/{department.classes.length} selected</span>
+                      <span className="shrink-0 text-xs font-normal text-muted-foreground">{selectedCount}/{department.classes.length} selected</span>
                     </button>
-                    <label className="flex shrink-0 items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                    <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
                       <input type="checkbox" className="size-4 accent-primary" aria-label={`Select all classes in ${department.name}`} checked={allSelected} ref={(input) => { if (input) input.indeterminate = selectedCount > 0 && !allSelected; }} onChange={() => setSelectedClasses((current) => {
                         const next = new Map(current);
                         for (const schoolClass of department.classes) {

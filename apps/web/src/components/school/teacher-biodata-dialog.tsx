@@ -104,7 +104,7 @@ export function TeacherBiodataDialog({
                 <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {data.teacherId}
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                       data.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
                     }`}
                   >
@@ -181,7 +181,7 @@ export function TeacherBiodataDialog({
                 {data.subjects.length ? (
                   <ul className="flex flex-wrap gap-1.5">
                     {data.subjects.map((subject) => (
-                      <li key={subject.id} className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-foreground">
+                      <li key={subject.id} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
                         {subject.name}
                       </li>
                     ))}
@@ -199,7 +199,7 @@ export function TeacherBiodataDialog({
                 <Field label="Relationship" value={text(data.private.emergencyRelationship)} />
               </Section>
             ) : (
-              <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-[11px] text-muted-foreground">
+              <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
                 <Lock className="size-3.5 shrink-0" />
                 Home address and emergency contact are visible to school administrators only.
               </p>
@@ -214,7 +214,7 @@ export function TeacherBiodataDialog({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="border-b border-border pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 className="border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
       <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">{children}</dl>
@@ -226,7 +226,7 @@ function Field({ label, value, hidden, wide }: { label: string; value: string; h
   if (hidden) return null;
   return (
     <div className={wide ? "sm:col-span-2" : undefined}>
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm font-medium text-foreground">{value}</dd>
     </div>
   );

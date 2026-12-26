@@ -100,7 +100,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
         <div>
           <p className="text-sm font-semibold text-foreground">
             {template.name}
-            {template.category === "MOCK" && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Mock · {setup.years.find((year) => year.id === template.academicYearId)?.name ?? "year"}</span>}
+            {template.category === "MOCK" && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Mock · {setup.years.find((year) => year.id === template.academicYearId)?.name ?? "year"}</span>}
           </p>
           {template.description && <p className="mt-0.5 max-w-xs truncate text-xs text-muted-foreground">{template.description}</p>}
         </div>
@@ -149,7 +149,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
       cell: (template) => (
         <div className="space-y-1 text-xs">
           <span
-            className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
               template.isLocked
                 ? "bg-warning/10 text-warning"
                 : template.isActive
@@ -244,7 +244,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {shownUncovered.map((item) => (
-              <li key={`${item.classId}-${item.subjectId}`} className="rounded-full bg-card px-2.5 py-1 text-[11px] font-medium text-warning">
+              <li key={`${item.classId}-${item.subjectId}`} className="rounded-full bg-card px-2.5 py-1 text-xs font-medium text-warning">
                 {item.className} · {item.subjectName}
               </li>
             ))}
@@ -310,12 +310,12 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><GraduationCap className="size-4 text-primary" />{system.name}</h3>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {system.shared ? "Shared by all schools" : system.usedBy ? `Used by ${system.usedBy} assessment${system.usedBy === 1 ? "" : "s"}` : "Not used yet"}
                         {system.hasMarks && " · marks graded with it"}
                       </p>
                       {system.method === "CLASS_RANK" && (
-                        <p className="mt-1 text-[11px] text-muted-foreground">Graded by position in the class until you set mark boundaries, as WAEC does each year for each subject. Adopt it by choosing it as an assessment&rsquo;s grading scale, then use the sliders button on that assessment to set the boundaries.</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Graded by position in the class until you set mark boundaries, as WAEC does each year for each subject. Adopt it by choosing it as an assessment&rsquo;s grading scale, then use the sliders button on that assessment to set the boundaries.</p>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center">
@@ -335,7 +335,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
                   </div>
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {system.scales.map((band, index) => (
-                      <li key={band.grade} className="rounded-lg bg-muted px-2.5 py-1 text-[11px] text-foreground/80" title={band.description}>
+                      <li key={band.grade} className="rounded-lg bg-muted px-2.5 py-1 text-xs text-foreground/80" title={band.description}>
                         <span className="font-bold">{band.grade}</span> {bandRangeLabel(system.method, band, index, system.scales.length)}
                       </li>
                     ))}
@@ -346,7 +346,7 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
           </ul>
         )}
         {ownScales.length === 0 && setup.gradingSystems.length > 0 && (
-          <p className="text-[11px] text-muted-foreground">Shared scales can&rsquo;t be edited. Copy a score-based one to make your own version.</p>
+          <p className="text-xs text-muted-foreground">Shared scales can&rsquo;t be edited. Copy a score-based one to make your own version.</p>
         )}
       </section>
 

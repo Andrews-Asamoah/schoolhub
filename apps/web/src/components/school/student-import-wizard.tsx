@@ -219,7 +219,7 @@ export function StudentImportWizard({
       id: "status",
       header: "Status",
       value: (row) => STATUS[row.status].label,
-      cell: (row) => <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS[row.status].className}`}>{STATUS[row.status].label}</span>,
+      cell: (row) => <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[row.status].className}`}>{STATUS[row.status].label}</span>,
     },
     {
       id: "details",
@@ -342,7 +342,7 @@ export function StudentImportWizard({
               </button>
             </div>
             {preview.summary.error > 0 && (
-              <p className="text-[11px] text-muted-foreground">{preview.summary.error} row{preview.summary.error === 1 ? " has a problem and won't" : "s have problems and won't"} be imported. You can import the rest now, fix those in your file and upload it again. Students already added are skipped.</p>
+              <p className="text-xs text-muted-foreground">{preview.summary.error} row{preview.summary.error === 1 ? " has a problem and won't" : "s have problems and won't"} be imported. You can import the rest now, fix those in your file and upload it again. Students already added are skipped.</p>
             )}
           </div>
         )}
@@ -442,7 +442,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: "eme
   return (
     <div className={`rounded-xl border px-4 py-3 ${tones[tone]}`}>
       <p className="text-2xl font-black tabular-nums">{value}</p>
-      <p className="text-[11px] font-medium">{label}</p>
+      <p className="text-xs font-medium">{label}</p>
     </div>
   );
 }

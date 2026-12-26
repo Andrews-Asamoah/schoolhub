@@ -274,7 +274,7 @@ export function ClassesWorkspace({
       header: "Status",
       value: (schoolClass) => (schoolClass.isActive ? "Active" : "Inactive"),
       cell: (schoolClass) => (
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${schoolClass.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${schoolClass.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
           <span className={`size-1.5 rounded-full ${schoolClass.isActive ? "bg-success" : "bg-muted-foreground"}`} />
           {schoolClass.isActive ? "Active" : "Inactive"}
         </span>
@@ -510,7 +510,7 @@ export function ClassesWorkspace({
                       <p className="mt-0.5 text-xs font-medium tracking-wide text-muted-foreground">{department.code}</p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                     {department._count.classes} {department._count.classes === 1 ? "class" : "classes"}
                   </span>
                 </div>
@@ -684,7 +684,7 @@ function MetricCard({
         </span>
       </div>
       <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">{value}</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">{detail}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
     </article>
   );
 }
@@ -941,7 +941,7 @@ function ClassTeacherAssignmentsPanel({
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                     {assignmentStatus}
                   </span>
                 </li>

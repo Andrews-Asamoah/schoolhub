@@ -38,7 +38,7 @@ export const MarkRow = memo(function MarkRow({
     <TableRow>
       <TableHead scope="row" className="text-left text-foreground">
         {student.name}
-        <span className="block text-[10px] font-normal text-muted-foreground/70">{student.admissionNumber ?? ""}</span>
+        <span className="block text-xs font-normal text-muted-foreground/70">{student.admissionNumber ?? ""}</span>
       </TableHead>
       {components.flatMap((component) =>
         Array.from({ length: component.slots }, (_, slot) => {
@@ -108,7 +108,7 @@ export const MarkRow = memo(function MarkRow({
             aria-label={`Clear recorded marks for absent pupil ${student.name}`}
             disabled={absenceLocked || hasRestrictedMarks}
             onClick={() => onClearMarks(student)}
-            className="mt-1 block text-[11px] font-semibold text-warning underline disabled:opacity-50">
+            className="mt-1 block text-xs font-semibold text-warning underline disabled:opacity-50">
             Clear recorded marks
           </button>
         )}

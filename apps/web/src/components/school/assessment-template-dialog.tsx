@@ -27,8 +27,8 @@ interface Row {
 
 const box =
   "h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:bg-muted/50 disabled:text-muted-foreground";
-const label = "grid gap-1 text-[11px] font-medium text-muted-foreground";
-const heading = "text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70";
+const label = "grid gap-1 text-xs font-medium text-muted-foreground";
+const heading = "text-xs font-semibold uppercase tracking-wide text-muted-foreground/70";
 
 let rowKey = 0;
 const rowFrom = (component: { id?: string; name: string; componentType: AssessmentTypeName; maxMarks: number; weight: number; isRequired: boolean; isRepeatable: boolean; expectedCount: number; subjectStrandId?: string | null }): Row => ({
@@ -256,12 +256,12 @@ export function AssessmentTemplateDialog({
                       <SelectTrigger aria-label="Academic year" className={box}><SelectValue placeholder="Choose a year" /></SelectTrigger>
                       <SelectContent>{setup.years.map((year) => <SelectItem key={year.id} value={year.id}>{year.name}</SelectItem>)}</SelectContent>
                     </Select>
-                    <span className="text-[11px] font-normal text-muted-foreground">“Mock 1” can exist once in every academic year.</span>
+                    <span className="text-xs font-normal text-muted-foreground">“Mock 1” can exist once in every academic year.</span>
                   </label>
                   <label className={label}>
                     Mock number
                     <input className={box} type="number" min={1} max={50} value={sequence} onChange={(event) => { setSequence(event.target.value); if (!nameTouched) setName(`Mock ${event.target.value}`); }} />
-                    <span className="text-[11px] font-normal text-muted-foreground">Sets the order of the mocks in comparison charts.</span>
+                    <span className="text-xs font-normal text-muted-foreground">Sets the order of the mocks in comparison charts.</span>
                   </label>
                 </>
               )}
@@ -275,7 +275,7 @@ export function AssessmentTemplateDialog({
                     </SelectContent>
                   </Select>
                   {setup.gradingSystems.find((system) => system.id === gradingSystemId)?.method === "CLASS_RANK" && (
-                    <span className="text-[11px] font-normal text-muted-foreground">Grades come from each pupil&rsquo;s position in their class, so they can change as marks are entered.</span>
+                    <span className="text-xs font-normal text-muted-foreground">Grades come from each pupil&rsquo;s position in their class, so they can change as marks are entered.</span>
                   )}
                 </label>
               ) : (
@@ -346,7 +346,7 @@ export function AssessmentTemplateDialog({
                     return (
                       <div key={level}>
                         <div className="mb-1.5 flex items-center justify-between">
-                          <span className="text-[11px] font-semibold text-muted-foreground">{level}</span>
+                          <span className="text-xs font-semibold text-muted-foreground">{level}</span>
                           <button
                             type="button"
                             onClick={() =>
@@ -354,7 +354,7 @@ export function AssessmentTemplateDialog({
                                 all ? current.filter((id) => !inLevel.some((klass) => klass.id === id)) : [...new Set([...current, ...inLevel.map((klass) => klass.id)])],
                               )
                             }
-                            className="text-[11px] font-semibold text-primary hover:underline"
+                            className="text-xs font-semibold text-primary hover:underline"
                           >
                             {all ? `Clear ${level}` : `Select all ${level}`}
                           </button>
@@ -386,13 +386,13 @@ export function AssessmentTemplateDialog({
               <h3 className={heading}>What is marked</h3>
               <p
                 role="status"
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${weightOk ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${weightOk ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}
               >
                 {weightOk ? <CircleCheck className="size-3.5" /> : <CircleAlert className="size-3.5" />}
                 {weightSummary}{weightOk ? "" : subjectStrands.length ? " · each area must total 100%" : " · needs to be 100%"}
               </p>
             </div>
-            <div className="hidden grid-cols-[1fr_8rem_4.5rem_4.5rem_auto] gap-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70 sm:grid" aria-hidden="true">
+            <div className="hidden grid-cols-[1fr_8rem_4.5rem_4.5rem_auto] gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70 sm:grid" aria-hidden="true">
               <span>Component</span><span>Type</span><span>Out of</span><span>Weight %</span><span />
             </div>
             <ul className="space-y-3">
@@ -434,7 +434,7 @@ export function AssessmentTemplateDialog({
                       </label>
                     </div>
                   )}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-muted-foreground">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
                     <label className="inline-flex items-center gap-1.5">
                       <input type="checkbox" checked={row.isRequired} disabled={structureLocked} onChange={(event) => update(row.key, { isRequired: event.target.checked })} className="accent-primary" />
                       Needed for a grade
@@ -459,11 +459,11 @@ export function AssessmentTemplateDialog({
                   type="button"
                   disabled={rows.length >= 12}
                   onClick={() => setRows((current) => [...current, rowFrom({ name: "", componentType: "CLASS_TEST", maxMarks: 100, weight: 0, isRequired: true, isRepeatable: false, expectedCount: 1 })])}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
                 >
                   <Plus className="size-3.5" /> Add a component
                 </button>
-                <button type="button" onClick={() => setRows(STANDARD_COMPONENTS.map(rowFrom))} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted">
+                <button type="button" onClick={() => setRows(STANDARD_COMPONENTS.map(rowFrom))} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted">
                   <Wand2 className="size-3.5" /> Class assessment 30 + exam 70
                 </button>
               </div>
@@ -479,11 +479,11 @@ export function AssessmentTemplateDialog({
               </label>
               <label className="flex items-start gap-2 text-xs text-foreground/80">
                 <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} className="mt-0.5 accent-primary" />
-                <span><span className="font-semibold">Active</span><span className="block text-[11px] text-muted-foreground">Teachers can use it for the classes above.</span></span>
+                <span><span className="font-semibold">Active</span><span className="block text-xs text-muted-foreground">Teachers can use it for the classes above.</span></span>
               </label>
               <label className="flex items-start gap-2 text-xs text-foreground/80">
                 <input type="checkbox" checked={isLocked} onChange={(event) => setIsLocked(event.target.checked)} className="mt-0.5 accent-primary" />
-                <span><span className="font-semibold">Lock marks</span><span className="block text-[11px] text-muted-foreground">Stops teachers changing marks, for example after moderation.</span></span>
+                <span><span className="font-semibold">Lock marks</span><span className="block text-xs text-muted-foreground">Stops teachers changing marks, for example after moderation.</span></span>
               </label>
             </div>
           </section>

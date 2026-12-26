@@ -329,7 +329,7 @@ export function AcademicContextSwitcher() {
       {mutation.error && (
         <span
           role="alert"
-          className="text-right text-[10px] text-destructive"
+          className="text-right text-xs text-destructive"
         >
           Could not switch academic period: {mutation.error.message}
         </span>
