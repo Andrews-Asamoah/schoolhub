@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { GlobalSearch } from "./global-search";
 import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
@@ -172,6 +173,7 @@ export function SchoolWorkspaceLayout({
                 <AcademicContextSwitcher />
               </div>
             </div>
+            <GlobalSearch />
 
             {/* 3. Right side: Theme toggle, Notifications and Role switcher */}
             <div className="flex items-center gap-2 justify-end">
