@@ -1176,3 +1176,13 @@
   :is(.finance-document-print, .student-statement-print) tbody tr:nth-child(even) { background: #f5f7fa !important; }
   .student-statement-print .overflow-x-auto { overflow: visible !important; }
 }
+
+/* Phones: each table row becomes a card, with the column name beside each value. */
+@media screen and (max-width: 640px) {
+  .mobile-cards table, .mobile-cards tbody, .mobile-cards tfoot, .mobile-cards tr, .mobile-cards td { display: block; width: 100%; min-width: 0; }
+  /* Kept for screen readers, hidden from view. */
+  .mobile-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mobile-cards tbody tr { margin: 0.5rem 0; padding: 0.5rem 0; border: 1px solid var(--border); border-radius: 0.75rem; }
+  .mobile-cards td { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.375rem 0.75rem; text-align: right; white-space: normal; overflow-wrap: anywhere; border: 0; }
+  .mobile-cards td[data-label]::before { content: attr(data-label); flex: none; font-weight: 600; text-align: left; color: var(--muted-foreground); }
+}

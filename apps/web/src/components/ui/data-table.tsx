@@ -311,6 +311,7 @@ export function DataTable<T extends RowData>({
         </div>
       )}
 
+      <div className="mobile-cards">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
@@ -350,7 +351,8 @@ export function DataTable<T extends RowData>({
                 {row.getVisibleCells().map((cell) => {
                   const meta = cell.column.columnDef.meta as { className?: string } | undefined;
                   return (
-                    <TableCell key={cell.id} className={meta?.className}>
+                    <TableCell key={cell.id} className={meta?.className}
+                      data-label={typeof cell.column.columnDef.header === "string" && cell.column.columnDef.header !== "Actions" ? cell.column.columnDef.header : undefined}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   );
@@ -367,6 +369,7 @@ export function DataTable<T extends RowData>({
         </TableBody>
         {footer && <TableFooter>{footer}</TableFooter>}
       </Table>
+      </div>
 
       {!compact && paginate && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
