@@ -1,4 +1,5 @@
 import { PortalWorkQueue } from "@/components/portal/portal-work-queue";
+import { AttendanceWarnings } from "@/components/portal/attendance-warnings";
 import { useViewedPeriod } from "@/lib/viewed-period";
 import { AccountantActionCentre } from "@/components/portal/accountant-action-centre";
 import { lazy, Suspense, useState } from "react";
@@ -149,8 +150,8 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
   const data = analyticsQuery.data;
 
   if (!activeRole) return <p role="status">Loading your role…</p>;
-  if (activeRole === "guardian") return <main className="px-4 py-7 sm:px-6"><Suspense fallback={<p role="status">Loading family hub…</p>}><GuardianPortalWorkspace showSectionNav={false} /></Suspense></main>;
-  if (activeRole === "teacher") return <main className="px-4 py-7 sm:px-6"><PortalWorkQueue /></main>;
+  if (activeRole === "guardian") return <main className="px-4 py-7 sm:px-6"><AttendanceWarnings /><Suspense fallback={<p role="status">Loading family hub…</p>}><GuardianPortalWorkspace showSectionNav={false} /></Suspense></main>;
+  if (activeRole === "teacher") return <main className="px-4 py-7 sm:px-6"><AttendanceWarnings /><PortalWorkQueue /></main>;
   if (activeRole === "student") return <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9 lg:py-9"><StudentOverview /></main>;
 
   return (
