@@ -1,7 +1,7 @@
 # SchoolHub web (static build behind nginx). Build from the repository root:
 #   docker build -f apps/web/Dockerfile -t schoolhub-web .
 FROM node:22-slim AS build
-RUN npm install -g pnpm@12.4.1
+RUN npm install -g pnpm@12.31.0
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY packages/shared/package.json packages/shared/

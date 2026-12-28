@@ -16,6 +16,7 @@
     "dev:desktop": "node scripts/build-desktop.mjs --dev"
   },
   "dependencies": {
+    "@better-auth/prisma-adapter": "1.7.32",
     "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@schoolhub/shared": "workspace:*",
@@ -26,7 +27,7 @@
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-table": "^9.3.1",
     "@tauri-apps/api": "^2.12.4",
-    "better-auth": "^1.7.14",
+    "better-auth": "1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.0",
@@ -38,7 +39,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-simple-wysiwyg": "^3.4.1",
-    "recharts": "^3.10.1",
+    "recharts": "3.11.3",
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {

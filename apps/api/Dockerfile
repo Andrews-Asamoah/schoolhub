@@ -6,7 +6,7 @@ FROM node:22-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
- && npm install -g pnpm@12.4.1
+ && npm install -g pnpm@12.31.0
 
 WORKDIR /repo
 

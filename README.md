@@ -6,7 +6,7 @@ Start with [ARCHITECTURE.md](./ARCHITECTURE.md) for how the pieces fit, and [doc
 
 ## Run it locally
 
-Requirements: Node.js 22+, pnpm 12.4.1, Docker.
+Requirements: Node.js 22+, pnpm 12.31.0, Docker.
 
 ```bash
 pnpm install

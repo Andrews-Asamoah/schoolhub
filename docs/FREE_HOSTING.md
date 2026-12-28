@@ -2,12 +2,12 @@
 
 This guide puts SchoolHub online at no cost and builds an installable Android app.
 
-| Part | Where | Free allowance (checked December 2026) |
-|---|---|---|
-| Database | Neon (PostgreSQL) | 1 GB per project, no expiry, sleeps after 5 minutes idle |
-| API | Render (Docker) | 750 instance hours a month; sleeps after 15 minutes idle, about 1 minute to wake |
-| Web app | Netlify | Free plan with monthly limits; commercial use allowed |
-| Android app | Expo EAS Build | Up to 15 Android builds a month, low-priority queue |
+| Part        | Where             | Free allowance (checked December 2026)                                           |
+| ----------- | ----------------- | -------------------------------------------------------------------------------- |
+| Database    | Neon (PostgreSQL) | 1 GB per project, no expiry, sleeps after 5 minutes idle                         |
+| API         | Render (Docker)   | 750 instance hours a month; sleeps after 15 minutes idle, about 1 minute to wake |
+| Web app     | Netlify           | Free plan with monthly limits; commercial use allowed                            |
+| Android app | Expo EAS Build    | Up to 15 Android builds a month, low-priority queue                              |
 
 ## Read this first
 
@@ -30,7 +30,7 @@ The web app must call `/api` on its own address, not the API address directly. T
 ## 0. Before you start
 
 1. Create free accounts at GitHub, Neon, Render, Netlify and Expo (expo.dev).
-2. Install Node 22 and Git. Then run `corepack enable` and `corepack prepare pnpm@12.4.1 --activate`.
+2. Install Node 22 and Git. Then run `corepack enable` and `corepack prepare pnpm@12.31.0 --activate`.
 3. Push this repository to your own GitHub account (private is fine). Render and Netlify deploy from there.
 4. Install the project once: `pnpm install`.
 
@@ -67,12 +67,12 @@ Run `pnpm db:deploy` again after pulling any update that adds a migration, befor
 1. In Render choose **New → Blueprint**, connect your GitHub repository, and select this repo. Render reads `render.yaml`.
 2. Fill in the prompted values:
 
-| Variable | Value |
-|---|---|
-| `DATABASE_URL` | the Neon string from step 2 |
-| `BETTER_AUTH_SECRET` | from step 1 |
-| `SCHOOL_SMS_ENCRYPTION_KEY`, `PAYROLL_DETAILS_ENCRYPTION_KEY` | from step 1 |
-| `BETTER_AUTH_URL`, `WEB_ORIGIN` | `https://example.com` for now; you set the real value in step 5 |
+| Variable                                                      | Value                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------- |
+| `DATABASE_URL`                                                | the Neon string from step 2                                     |
+| `BETTER_AUTH_SECRET`                                          | from step 1                                                     |
+| `SCHOOL_SMS_ENCRYPTION_KEY`, `PAYROLL_DETAILS_ENCRYPTION_KEY` | from step 1                                                     |
+| `BETTER_AUTH_URL`, `WEB_ORIGIN`                               | `https://example.com` for now; you set the real value in step 5 |
 
 3. Wait for the first build (several minutes). Then open `https://<your-service>.onrender.com/api/health/ready`. It should answer with a healthy status. If it says the database is unreachable, recheck `DATABASE_URL`.
 4. Note the address `https://<your-service>.onrender.com`.
@@ -125,7 +125,7 @@ eas env:create --environment preview --name EXPO_PUBLIC_API_URL \
   --value https://<your-service>.onrender.com --visibility plaintext
 ```
 
-   If your `eas-cli` version rejects these flags, run `eas env:create --help`. Anything starting with `EXPO_PUBLIC_` is readable inside the app, so never put a secret in one.
+If your `eas-cli` version rejects these flags, run `eas env:create --help`. Anything starting with `EXPO_PUBLIC_` is readable inside the app, so never put a secret in one.
 
 3. Optional: for the Fees screen and password-reset links, also set `EXPO_PUBLIC_PORTAL_ORIGIN` to `https://<your-site>.netlify.app` in the same way.
 4. Build:
@@ -134,9 +134,10 @@ eas env:create --environment preview --name EXPO_PUBLIC_API_URL \
 eas build --platform android --profile preview
 ```
 
-   - If EAS says the project belongs to another account, run `eas init` and accept a new project. `app.json` has a project ID and owner from the original developer.
-   - When asked, let EAS generate the Android keystore. Back it up later with `eas credentials`. Updates must be signed with the same key.
-   - The free queue can take from minutes to an hour or more.
+- If EAS says the project belongs to another account, run `eas init` and accept a new project. `app.json` has a project ID and owner from the original developer.
+- When asked, let EAS generate the Android keystore. Back it up later with `eas credentials`. Updates must be signed with the same key.
+- The free queue can take from minutes to an hour or more.
+
 5. When the build finishes, open the link or scan the QR code on the phone and download the `.apk`. Allow "install unknown apps" for the browser when Android asks.
 6. Open the app and enter a school code. The first request can take about a minute while the API wakes.
 
@@ -153,15 +154,15 @@ You get 15 free Android builds a month. Only the first build needs everything ab
 
 ## 10. Troubleshooting
 
-| What you see | Likely cause |
-|---|---|
-| Sign-in loops or "invalid origin" | `WEB_ORIGIN` or `BETTER_AUTH_URL` is not exactly the Netlify address (step 5) |
-| Web shows "school not found" | The address has no `?school=<subdomain>` yet (step 6) |
-| Every request fails with 502 or hangs about a minute | The API was asleep. Retry after a minute (step 7) |
-| Health check says the database is unreachable | Wrong `DATABASE_URL`, or the Neon project was paused and is waking. Retry |
-| `pnpm db:deploy` fails on a pooled address | Use the direct (non-pooler) connection string for migrations |
-| Logo or photo upload returns 503 | R2 storage is not configured (optional feature) |
-| Phone app: "Set EXPO_PUBLIC_API_URL" | The variable was missing when the APK was built. Set it and rebuild |
+| What you see                                         | Likely cause                                                                  |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Sign-in loops or "invalid origin"                    | `WEB_ORIGIN` or `BETTER_AUTH_URL` is not exactly the Netlify address (step 5) |
+| Web shows "school not found"                         | The address has no `?school=<subdomain>` yet (step 6)                         |
+| Every request fails with 502 or hangs about a minute | The API was asleep. Retry after a minute (step 7)                             |
+| Health check says the database is unreachable        | Wrong `DATABASE_URL`, or the Neon project was paused and is waking. Retry     |
+| `pnpm db:deploy` fails on a pooled address           | Use the direct (non-pooler) connection string for migrations                  |
+| Logo or photo upload returns 503                     | R2 storage is not configured (optional feature)                               |
+| Phone app: "Set EXPO_PUBLIC_API_URL"                 | The variable was missing when the APK was built. Set it and rebuild           |
 
 ## Moving to paid hosting
 

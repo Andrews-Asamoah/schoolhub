@@ -7,7 +7,7 @@ for Windows setup builds, signed updates and release tags.
 ## Quick start: build and run the Windows executable
 
 Use PowerShell from the repository root. Install Node.js 22 or later, pnpm
-12.4.1, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio
+12.31.0, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio
 Build Tools with **Desktop development with C++**, WebView2 Runtime, Perl and
 NASM. See the [Tauri Windows prerequisites][tauri-prereqs].
 
