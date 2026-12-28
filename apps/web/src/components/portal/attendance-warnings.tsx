@@ -9,7 +9,7 @@ export function AttendanceWarnings() {
   if (warnings.isError) return <InlineError message="Could not check attendance warnings." />;
   if (!warnings.data?.length) return null;
   return (
-    <section aria-label="Attendance warnings" className="mb-6 rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">
+    <section aria-label="Attendance warnings" className="mb-6 rounded-2xl border border-warning/50 bg-warning/10 p-4">
       <h2 className="font-semibold">Attendance below 80% this term</h2>
       <ul className="mt-2 divide-y divide-border text-sm">
         {warnings.data.map(item => (

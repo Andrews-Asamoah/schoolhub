@@ -2,12 +2,11 @@ import { BadRequestException, Body, ConflictException, Controller, Get, NotFound
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { SchoolTenantGuard } from "../../common/guards/school-tenant.guard.js";
 import { RolesGuard } from "../../common/guards/roles.guard.js";
-import { FINANCE_PAYROLL_EXPORT_ROLES, FINANCE_READ_ROLES, FINANCE_WRITE_ROLES, FINANCE_APPROVAL_ACTION_ROLES, canExportFinancePayroll } from "./finance.permissions.js";
-import { FinanceAuditInterceptor, FinanceSelfAudited } from "./finance-audit.interceptor.js";
+import { FINANCE_READ_ROLES, FINANCE_WRITE_ROLES } from "./finance.permissions.js";
+import { FinanceAuditInterceptor } from "./finance-audit.interceptor.js";
 import { FinanceWriteRateLimitGuard, SuperAdminReasonGuard } from "./finance-safeguards.js";
 import { Roles } from "../../common/decorators/roles.decorator.js";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
-import { CurrentSchoolRole } from "../../common/decorators/current-school-role.decorator.js";
 import { CurrentUser, type AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
 import type { School } from "@prisma/client";

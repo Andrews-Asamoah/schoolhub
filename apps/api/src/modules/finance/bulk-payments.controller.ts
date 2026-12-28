@@ -1,15 +1,14 @@
 import { createHash } from "node:crypto";
-import { FinanceAuditInterceptor, FinanceSelfAudited } from "./finance-audit.interceptor.js";
+import { FinanceSelfAudited } from "./finance-audit.interceptor.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { FinanceService } from "./finance.service.js";
-import { BadRequestException, Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
 import { SchoolTenantGuard } from "../../common/guards/school-tenant.guard.js";
 import { RolesGuard } from "../../common/guards/roles.guard.js";
-import { FINANCE_PAYROLL_EXPORT_ROLES, FINANCE_READ_ROLES, FINANCE_WRITE_ROLES, FINANCE_APPROVAL_ACTION_ROLES, canExportFinancePayroll } from "./finance.permissions.js";
+import { FINANCE_WRITE_ROLES } from "./finance.permissions.js";
 import { FinanceWriteRateLimitGuard, SuperAdminReasonGuard } from "./finance-safeguards.js";
 import { Roles } from "../../common/decorators/roles.decorator.js";
 import { CurrentSchool } from "../../common/decorators/current-school.decorator.js";
-import { CurrentSchoolRole } from "../../common/decorators/current-school-role.decorator.js";
 import { CurrentUser, type AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
 import type { School } from "@prisma/client";

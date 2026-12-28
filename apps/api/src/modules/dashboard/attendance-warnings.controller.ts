@@ -8,7 +8,6 @@ import { CurrentSchoolRole } from "../../common/decorators/current-school-role.d
 import type { School } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { TeacherScopeService } from "../../common/scope/teacher-scope.service.js";
-import { assignedClassIds } from "../../common/scope/teacher-access.js";
 
 export const WARNING_BELOW = 80;
 const MIN_DAYS = 5; // A rate over fewer marked days says little.

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
@@ -103,15 +104,15 @@ export function BulkPayments() {
             : `${result.results.length} payments, GHS ${result.results.reduce((sum, r) => sum + r.total, 0).toFixed(2)}. ${result.valid ? "Ready to record." : "Fix the errors and upload again. Nothing was saved."}`}
         </p>
         <div className="max-h-80 overflow-auto">
-          <table className="w-full text-left text-sm">
-            <thead><tr><th>Student</th><th>Bill</th><th className="text-right">Amount</th><th className="pl-4">Status</th></tr></thead>
-            <tbody>{result.results.map(line => (
-              <tr key={line.row} className="border-t border-border">
-                <td>{line.student}</td><td>{line.billNumber}</td><td className="text-right tabular-nums">{line.total.toFixed(2)}</td>
-                <td className={line.error ? "pl-4 text-destructive" : "pl-4"}>{line.error || (line.saved ? "Recorded" : "OK")}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+          <Table dense>
+            <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>Bill</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{result.results.map(line => (
+              <TableRow key={line.row}>
+                <TableCell>{line.student}</TableCell><TableCell>{line.billNumber}</TableCell><TableCell className="text-right tabular-nums">{line.total.toFixed(2)}</TableCell>
+                <TableCell className={line.error ? "text-destructive" : undefined}>{line.error || (line.saved ? "Recorded" : "OK")}</TableCell>
+              </TableRow>
+            ))}</TableBody>
+          </Table>
         </div>
         {!committed && result.valid && <Button disabled={upload.isPending} onClick={() => upload.mutate({ rows, commit: true })}>Record {rows.length} payments</Button>}
       </>)}
