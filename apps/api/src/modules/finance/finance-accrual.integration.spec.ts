@@ -117,12 +117,17 @@ describe.skipIf(!enabled)("accrual cutover (database)", { timeout: 60_000 }, () 
   });
 
   it("posts legacy opening AR once, invoices new earned fees, clears AR on receipt and restores AR on reversal", async () => {
+    // A receipt taken on the cash basis, before receivables were tracked in the ledger.
+    const early = await finance.recordPayment(schoolId, userId, {
+      studentId, billId: legacyBillId, amount: 10,
+      paymentMethod: "CASH", paymentDate: today(),
+    } as never);
     const activated = await finance.activateAccrualCutover(schoolId, userId, {
       approvalReference: "OWNER-APPROVAL-002",
-      expectedOpeningReceivables: "100.00",
+      expectedOpeningReceivables: "90.00",
       confirmInvoiceRevenuePolicy: true,
     });
-    expect(activated.openingReceivables).toBe("100.00");
+    expect(activated.openingReceivables).toBe("90.00");
     await expect(finance.activateAccrualCutover(schoolId, userId, {
       approvalReference: "OWNER-APPROVAL-003",
       expectedOpeningReceivables: "100.00",
@@ -137,18 +142,20 @@ describe.skipIf(!enabled)("accrual cutover (database)", { timeout: 60_000 }, () 
     const arAccount = await db.chartAccount.findFirstOrThrow({
       where: { schoolId, category: "ACCOUNTS_RECEIVABLE", accountType: "ASSET" },
     });
-    expect(arAccount.balance.toFixed(2)).toBe("150.00");
+    expect(arAccount.balance.toFixed(2)).toBe("140.00");
     const receipt = await finance.recordPayment(schoolId, userId, {
       studentId, billId: legacyBillId, amount: 30,
       paymentMethod: "CASH", paymentDate: today(),
     } as never);
     const refreshed = await db.chartAccount.findUniqueOrThrow({ where: { id: arAccount.id } });
-    expect(refreshed.balance.toFixed(2)).toBe("120.00");
+    expect(refreshed.balance.toFixed(2)).toBe("110.00");
     const journal = await db.transaction.findUniqueOrThrow({ where: { id: receipt.transactionId! } });
     expect(journal.creditAccountId).toBe(arAccount.id);
 
     await finance.reversePayment(schoolId, userId, receipt.id, { kind: "VOID", reason: "Cutover regression" });
-    expect((await db.chartAccount.findUniqueOrThrow({ where: { id: arAccount.id } })).balance.toFixed(2)).toBe("150.00");
+    expect((await db.chartAccount.findUniqueOrThrow({ where: { id: arAccount.id } })).balance.toFixed(2)).toBe("140.00");
+    // Reversing the pre-cutover receipt makes that fee owed again, so receivables must rise with the invoice.
+    await finance.reversePayment(schoolId, userId, early.id, { kind: "VOID", reason: "Cheque returned unpaid" });
     const current = await finance.getReceivablesCloseReadiness(schoolId);
     expect(current.openInvoices).toBe("150.00");
     expect(current.journalReceivables).toBe("150.00");

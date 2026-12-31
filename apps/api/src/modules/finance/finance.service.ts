@@ -1673,11 +1673,11 @@ export class FinanceService {
     input: { kind: "VOID" | "REFUND"; reason: string },
   ) {
     return withSerializableRetry(() => this.prisma.client.$transaction(async (tx) => {
-      await this.lockAccrualTransition(tx, schoolId);
+      const accrual = await this.lockAccrualTransition(tx, schoolId);
       await tx.$executeRaw`SELECT id FROM payments WHERE id = ${paymentId} AND "schoolId" = ${schoolId} FOR UPDATE`;
       const payment = await tx.payment.findFirst({
         where: { id: paymentId, schoolId },
-        include: { paymentItems: { include: { billItem: { select: { id: true, billId: true } } } }, billAllocations: true, transaction: true },
+        include: { paymentItems: { include: { billItem: { select: { id: true, billId: true } } } }, billAllocations: true, transaction: { include: { creditAccount: { select: { category: true } } } } },
       });
       if (!payment) throw new NotFoundException("Payment not found.");
       if (payment.reversedAt || payment.status !== "COMPLETED") {
@@ -1800,10 +1800,19 @@ export class FinanceService {
       if (payment.transaction) {
         const original = payment.transaction;
         const date = new Date();
+        // A receipt posted before accrual cutover credited income, not receivables. Once
+        // receivables are tracked, reversing it must put the reopened fee back into them;
+        // the income stays, because the fee is still owed.
+        const debitAccountId = accrual && original.creditAccount.category !== "ACCOUNTS_RECEIVABLE"
+          ? (await this.ensureAccount(tx, schoolId, {
+              accountType: "ASSET", category: "ACCOUNTS_RECEIVABLE",
+              name: "Student Fees Receivable", code: "1200",
+            })).id
+          : original.creditAccountId;
         const reversal = await this.postingService.post(tx, {
           schoolId, date,
           description: `${input.kind === "REFUND" ? "Refund" : "Void"} of receipt ${payment.paymentNumber}: ${input.reason}`,
-          amount: original.amount, debitAccountId: original.creditAccountId,
+          amount: original.amount, debitAccountId,
           creditAccountId: original.debitAccountId, transactionType: "ADJUSTMENT",
           category: original.category, referenceType: "PAYMENT_REVERSAL",
           referenceId: payment.id, referenceNumber: payment.paymentNumber,
