@@ -553,6 +553,7 @@ describe.skipIf(!enabled)(
         await tx.auditLog.deleteMany({ where: { schoolId: { in: ids } } });
         await tx.notification.deleteMany({ where: { schoolId: { in: ids } } });
         await tx.supportTicket.deleteMany({ where: { schoolId: { in: ids } } });
+        await tx.school.deleteMany({ where: { id: { in: ids } } });
         await tx.organization.deleteMany({
           where: { id: { in: schools.map((row) => row.organizationId) } },
         });

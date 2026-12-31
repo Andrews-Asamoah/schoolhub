@@ -1,3 +1,4 @@
+import { FinanceStepUpService } from "./finance-step-up.service.js";
 import { FinanceCloseService } from "./finance-close.service.js";
 import { FinanceBankReconciliationController } from "./finance-bank-reconciliation.controller.js";
 import { FinanceBankReconciliationService } from "./finance-bank-reconciliation.service.js";
@@ -32,7 +33,7 @@ import { FinanceApprovalSettingsService } from "./finance-approval-settings.serv
 
 @Module({
   controllers: [BulkPaymentsController, ScholarshipSchemesController, FinanceBankReconciliationController, FinanceAccountPurposeController, FinanceController, FinanceRevenueController, FinancePeriodsController, FinanceManualJournalsController, FinanceApprovalSettingsController, TeacherPayslipsController],
-  providers: [FinanceCloseService, FinanceBankReconciliationService, FinanceReceivableAdjustmentsService, FinanceAccountPurposeService, FinanceManualJournalsService, FinancePeriodPreparationService, FinanceRevenueAdjustmentsService, FinanceService, FinanceExportsService, FinanceApprovalService, FinancePostingService, FinanceLedgerIntegrityService, FinanceAuditInterceptor,
+  providers: [FinanceStepUpService, FinanceCloseService, FinanceBankReconciliationService, FinanceReceivableAdjustmentsService, FinanceAccountPurposeService, FinanceManualJournalsService, FinancePeriodPreparationService, FinanceRevenueAdjustmentsService, FinanceService, FinanceExportsService, FinanceApprovalService, FinancePostingService, FinanceLedgerIntegrityService, FinanceAuditInterceptor,
     PayrollSettingsService, FinanceBreakdownService, FinanceActionCentreService, FinanceApprovalSettingsService, FinanceIntegrityJob, DatabaseFinanceRateLimitStore, { provide: FINANCE_RATE_LIMIT_STORE, useExisting: DatabaseFinanceRateLimitStore }],
   exports: [FinanceService, FinanceApprovalService],
 })

@@ -54,6 +54,7 @@ describe.skipIf(!DB)("stage 1 security controls (real database)", () => {
   });
 
   afterAll(async () => {
+    await prisma.school.deleteMany({ where: { organizationId: orgId } });
     await prisma.organization.deleteMany({ where: { id: orgId } });
     await prisma.userProfile.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });

@@ -151,6 +151,7 @@ describe.skipIf(!database)(
     afterAll(async () => {
       if (!prisma) return;
       if (schoolId) await prisma.school.deleteMany({ where: { id: schoolId } });
+      if (orgId) await prisma.school.deleteMany({ where: { organizationId: orgId } });
       if (orgId) await prisma.organization.deleteMany({ where: { id: orgId } });
       if (userId) await prisma.user.deleteMany({ where: { id: userId } });
       if (planId)

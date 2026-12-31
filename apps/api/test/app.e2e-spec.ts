@@ -1,30 +1,28 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { AppModule } from '../src/app.module.js';
 
+const url = process.env.TEST_DATABASE_URL ?? '';
+const enabled = /test/i.test((() => { try { return new URL(url).pathname; } catch { return ''; } })());
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+describe.skipIf(!enabled)('application boot (e2e)', { timeout: 60000 }, () => {
+  let app: INestApplication;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    process.env.BETTER_AUTH_SECRET ??= 'app-e2e-secret-0123456789abcdef0123456789';
+    process.env.BETTER_AUTH_URL ??= 'http://localhost:3000';
+    process.env.WEB_ORIGIN ??= 'http://localhost:5173';
+    const { AppModule } = await import('../src/app.module.js');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
+  afterAll(async () => { await app?.close(); });
 
-  afterEach(async () => {
-    await app.close();
+  it('answers the liveness probe', async () => {
+    await request(app.getHttpServer()).get('/health/live').expect(200);
   });
 });

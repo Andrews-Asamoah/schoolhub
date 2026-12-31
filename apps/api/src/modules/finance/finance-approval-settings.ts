@@ -92,8 +92,12 @@ function approvalInputSchema(roles: typeof FINANCE_APPROVER_ROLE_OPTIONS | typeo
 }
 
 export const approvalSettingInputSchema = approvalInputSchema(FINANCE_APPROVER_ROLE_OPTIONS);
-export const payrollRunApprovalSettingInputSchema = approvalInputSchema(PAYROLL_RUN_APPROVER_ROLES);
-export type ApprovalSettingInput = z.infer<typeof approvalSettingInputSchema>;
+export const payrollRunApprovalSettingInputSchema = approvalInputSchema(PAYROLL_RUN_APPROVER_ROLES).safeExtend({
+  reason: z.string().trim().min(10, "Explain why, in at least 10 characters.").max(500).optional(),
+  totpCode: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.").optional(),
+  password: z.string().min(1).max(256).optional(),
+});
+export type ApprovalSettingInput = z.infer<typeof approvalSettingInputSchema> & { reason?: string };
 
 type SettingReader = Pick<Prisma.TransactionClient, "financeApprovalSetting">;
 

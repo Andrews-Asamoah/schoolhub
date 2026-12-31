@@ -74,6 +74,7 @@ describe.skipIf(!database)("platform team school assignments", () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.auditLog.deleteMany({ where: { userId: { in: [actor.id, ...(employee ? [employee] : [])] } } });
+    await prisma.school.deleteMany({ where: { organizationId: { in: organizations } } });
     await prisma.organization.deleteMany({ where: { id: { in: organizations } } });
     await prisma.user.deleteMany({ where: { id: { in: [actor.id, `tenant-${suffix}`, ...(employee ? [employee] : [])] } } });
     await prisma.$disconnect();

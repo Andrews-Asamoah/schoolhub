@@ -711,6 +711,7 @@ describe.skipIf(!enabled)(
         await tx.schoolNotificationSettings.deleteMany({ where: { schoolId } });
         await tx.auditLog.deleteMany({ where: { schoolId } });
         await tx.notification.deleteMany({ where: { schoolId } });
+        await tx.school.deleteMany({ where: { organizationId: run } });
         await tx.organization.delete({ where: { id: run } });
         await tx.user.deleteMany({ where: { id: { startsWith: run } } });
       });

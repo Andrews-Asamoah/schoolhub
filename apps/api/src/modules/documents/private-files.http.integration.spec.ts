@@ -66,6 +66,7 @@ describe.skipIf(!enabled)("private file HTTP authorization (PostgreSQL)", () => 
   afterAll(async () => {
     await app?.close();
     if (db) {
+      await db.school.deleteMany({ where: { organizationId: { startsWith: run } } });
       await db.organization.deleteMany({ where: { id: { startsWith: run } } });
       await db.user.deleteMany({ where: { id: { startsWith: run } } });
       await db.$disconnect();

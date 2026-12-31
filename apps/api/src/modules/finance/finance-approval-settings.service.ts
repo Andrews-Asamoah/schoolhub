@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable } from "@nestjs/common";
 import type { FinanceApprovalControl } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { writeAudit, type AuditActor } from "../../common/audit/audit.js";
@@ -54,6 +54,10 @@ export class FinanceApprovalSettingsService {
     if (control === "PAYROLL_RUN" && !input.required && !isSuperAdmin && role !== "owner") {
       throw new ForbiddenException("Only the school owner can switch off the independent payroll review.");
     }
+    const waivesPayrollReview = control === "PAYROLL_RUN" && !input.required;
+    if (waivesPayrollReview && !input.reason) {
+      throw new BadRequestException("Give a reason for switching off the independent payroll review.");
+    }
     const roles = input.required ? [...new Set(input.approverRoles)].sort() : [];
     await this.prisma.client.$transaction(async tx => {
       const before = await tx.financeApprovalSetting.findUnique({ where: { schoolId_control: { schoolId, control } } });
@@ -66,8 +70,23 @@ export class FinanceApprovalSettingsService {
       await writeAudit(tx, actor, {
         action: "UPDATE", entityType: "finance.approval-setting.update", entityId: control, schoolId,
         oldValues: { required: previouslyRequired, approverRoles: previousRoles, configured },
-        newValues: { required: input.required, approverRoles: roles },
+        newValues: { required: input.required, approverRoles: roles, ...(waivesPayrollReview ? { reason: input.reason } : {}) },
       });
+      if (waivesPayrollReview && previouslyRequired) {
+        const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { organizationId: true } });
+        const leaders = await tx.member.findMany({
+          where: { organizationId: school.organizationId, OR: [{ role: { contains: "owner" } }, { role: { contains: "admin" } }] },
+          select: { userId: true },
+        });
+        await tx.notification.createMany({
+          data: leaders.map(({ userId }) => ({
+            schoolId, userId, type: "FINANCIAL_MESSAGE" as const,
+            title: "Independent payroll review switched off",
+            message: `Payroll drafts no longer need a second person to approve them. Reason: ${input.reason}`,
+            link: "/finance-approvals",
+          })),
+        });
+      }
     });
     const all = await this.list(schoolId);
     return all.find(item => item.control === control)!;

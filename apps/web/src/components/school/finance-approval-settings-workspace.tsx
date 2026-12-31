@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useSession } from "@/lib/auth-client";
 import type { FinanceApprovalControl } from "@/lib/finance-approval";
 import { InlineError } from "@/components/ui/inline-error";
 
@@ -39,7 +40,11 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
   ] : APPROVER_ROLES;
   const [required, setRequired] = useState(setting.required);
   const [roles, setRoles] = useState<string[]>(setting.approverRoles);
-
+  const [reason, setReason] = useState("");
+  const [proof, setProof] = useState("");
+  const { data: session } = useSession();
+  const hasTwoFactor = Boolean((session?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled);
+  const waiving = payrollRun && !required;
 
   useEffect(() => {
     setRequired(setting.required);
@@ -48,10 +53,15 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
 
   const save = useMutation({
     mutationFn: () => apiFetch<ApprovalSetting>(`/finance/approval-settings/${setting.control}`, {
-      method: "PUT", body: JSON.stringify({ required, approverRoles: required ? roles : [] }),
+      method: "PUT", body: JSON.stringify({
+        required, approverRoles: required ? roles : [],
+        ...(waiving ? { reason: reason.trim(), [hasTwoFactor ? "totpCode" : "password"]: proof } : {}),
+      }),
     }),
     onSuccess: async () => {
       toast.success("Saved.");
+      setReason("");
+      setProof("");
       await client.invalidateQueries({ queryKey: ["finance-approval-settings"] });
     },
     meta: { silent: true },
@@ -59,7 +69,8 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
 
   const unchanged = required === setting.required
     && (!required || [...roles].sort().join() === [...setting.approverRoles].sort().join());
-  const invalid = required && roles.length === 0;
+  const needsProof = waiving && !unchanged;
+  const invalid = (required && roles.length === 0) || (needsProof && (reason.trim().length < 10 || !proof));
 
   return (
     <li className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -95,6 +106,24 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
             ? "The accountant can approve their own draft and confirm disbursement. The approval is recorded as having no second reviewer."
             : "The accountant can complete this step alone. The activity log records that there was no second approver."}
         </p>
+      )}
+      {needsProof && (
+        <div className="space-y-2 text-sm">
+          <label className="block">
+            Reason (at least 10 characters)
+            <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)}
+              className="mt-1 block w-full rounded-lg border border-border bg-background p-2" />
+          </label>
+          <label className="block">
+            {hasTwoFactor ? "Authenticator code" : "Your password"}
+            <input value={proof} type={hasTwoFactor ? "text" : "password"}
+              inputMode={hasTwoFactor ? "numeric" : undefined} maxLength={hasTwoFactor ? 6 : 256}
+              autoComplete={hasTwoFactor ? "one-time-code" : "current-password"}
+              onChange={(event) => setProof(event.target.value)}
+              className="mt-1 block w-full rounded-lg border border-border bg-background p-2" />
+          </label>
+          <p className="text-muted-foreground">Owners and administrators will be notified.</p>
+        </div>
       )}
       <InlineError error={save.error} />
       <div className="flex items-center gap-3">

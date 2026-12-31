@@ -98,6 +98,7 @@ describe.skipIf(!DB)("two-factor authentication (real database)", () => {
       await prisma.auditLog.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.member.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.school.deleteMany({ where: { code: { startsWith: "E2E" }, subdomain: { contains: RUN } } });
+      await prisma.school.deleteMany({ where: { organization: { slug: { contains: RUN } } } });
       await prisma.organization.deleteMany({ where: { slug: { contains: RUN } } });
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     }
