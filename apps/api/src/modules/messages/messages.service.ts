@@ -128,15 +128,26 @@ export class MessagesService {
   private async getTeacherFamilyRecipients(schoolId: string, userId: string): Promise<TeacherFamilyRecipients> {
     const classIds = await this.teacherScope.getTaughtClassIds(schoolId, userId);
     if (!classIds.length) return { student: [], guardian: [] };
+    const academicYear = await this.prisma.client.academicYear.findFirst({
+      where: { schoolId, isCurrent: true },
+      include: { terms: { where: { isCurrent: true }, take: 1 } },
+    });
+    const term = academicYear?.terms[0];
+    if (!academicYear || !term) return { student: [], guardian: [] };
     const students = await this.prisma.client.student.findMany({
       where: {
         schoolId,
         deletedAt: null,
         status: "ACTIVE",
-        OR: [
-          { classId: { in: classIds } },
-          { enrollments: { some: { classId: { in: classIds }, status: "ACTIVE" } } },
-        ],
+        enrollments: {
+          some: {
+            classId: { in: classIds },
+            academicYearId: academicYear.id,
+            termId: term.id,
+            status: "ACTIVE",
+            class: { schoolId },
+          },
+        },
       },
       select: {
         profile: { select: { userId: true } },
