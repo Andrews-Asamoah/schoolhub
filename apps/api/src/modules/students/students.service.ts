@@ -989,7 +989,17 @@ export class StudentsService {
           id: studentId,
           schoolId,
           deletedAt: null,
-          enrollments: { some: { classId: { in: scopeClassIds } } },
+          enrollments: {
+            some: {
+              classId: { in: scopeClassIds },
+              status: { in: ['ACTIVE', 'COMPLETED'] },
+              term: {
+                isCurrent: true,
+                academicYear: { isCurrent: true, schoolId },
+              },
+              class: { schoolId },
+            },
+          },
         },
         select: { id: true },
       });

@@ -204,11 +204,17 @@ export class AcademicsController {
 
   @Get('classes/:id/teacher-assignments')
   @Roles('owner', 'admin', 'teacher', 'staff')
-  listClassTeacherAssignments(
+  async listClassTeacherAssignments(
     @CurrentSchool() school: School,
     @Param('id') id: string,
+    @CurrentSchoolRole() role?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.academicsService.listClassTeacherAssignments(school.id, id);
+    return this.academicsService.listClassTeacherAssignments(
+      school.id,
+      id,
+      await this.scopeFor(school, role, user),
+    );
   }
 
   @Post('classes/:id/teacher-assignments')

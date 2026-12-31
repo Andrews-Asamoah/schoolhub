@@ -57,6 +57,37 @@ describe("StudentsService.getMyWardFees guardian isolation", () => {
 });
 
 describe("StudentsService.getProfileView student photo", () => {
+  it("hides profiles without an active enrollment in the teacher's current school classes", async () => {
+    const findFirst = vi.fn().mockResolvedValue(null);
+    const service = new StudentsService(
+      { client: { student: { findFirst } } } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.getProfileView("school-1", "student-1", ["class-1"]),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "student-1",
+        schoolId: "school-1",
+        deletedAt: null,
+        enrollments: {
+          some: {
+            classId: { in: ["class-1"] },
+            status: { in: ["ACTIVE", "COMPLETED"] },
+            term: {
+              isCurrent: true,
+              academicYear: { isCurrent: true, schoolId: "school-1" },
+            },
+            class: { schoolId: "school-1" },
+          },
+        },
+      },
+      select: { id: true },
+    });
+  });
+
   it("projects the account image on a teacher-scoped student profile", async () => {
     const image = "https://school.example/pupil.webp";
     const findFirst = vi
@@ -84,7 +115,17 @@ describe("StudentsService.getProfileView student photo", () => {
         id: "student-1",
         schoolId: "school-1",
         deletedAt: null,
-        enrollments: { some: { classId: { in: ["class-1"] } } },
+        enrollments: {
+          some: {
+            classId: { in: ["class-1"] },
+            status: { in: ["ACTIVE", "COMPLETED"] },
+            term: {
+              isCurrent: true,
+              academicYear: { isCurrent: true, schoolId: "school-1" },
+            },
+            class: { schoolId: "school-1" },
+          },
+        },
       },
       select: { id: true },
     });

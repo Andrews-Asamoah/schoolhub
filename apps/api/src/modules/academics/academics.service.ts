@@ -227,7 +227,14 @@ export class AcademicsService {
     }
   }
 
-  async listClassTeacherAssignments(schoolId: string, classId: string) {
+  async listClassTeacherAssignments(
+    schoolId: string,
+    classId: string,
+    scopeClassIds?: string[],
+  ) {
+    if (scopeClassIds && !scopeClassIds.includes(classId)) {
+      throw new NotFoundException('Class not found');
+    }
     await this.requireClass(schoolId, classId);
     return this.prisma.client.classTeacherAssignment.findMany({
       where: { schoolId, classId, teacher: { schoolId } },
