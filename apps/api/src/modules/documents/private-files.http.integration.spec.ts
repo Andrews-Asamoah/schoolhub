@@ -12,6 +12,7 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import { PrivateStorageService } from "../storage/private-storage.service.js";
 import { UploadValidationService } from "../storage/upload-validation.service.js";
 import { StorageCleanupService } from "../storage/storage-cleanup.service.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
 import { RolesGuard } from "../../common/guards/roles.guard.js";
 import { SchoolTenantGuard } from "../../common/guards/school-tenant.guard.js";
 
@@ -51,7 +52,8 @@ describe.skipIf(!enabled)("private file HTTP authorization (PostgreSQL)", () => 
     }
     const module = await Test.createTestingModule({ controllers: [DocumentsController], providers: [DocumentsService, RolesGuard, SchoolTenantGuard,
       { provide: PrismaService, useValue: { client: db } }, { provide: PrivateStorageService, useValue: { read } },
-      { provide: UploadValidationService, useValue: {} }, { provide: StorageCleanupService, useValue: {} }] }).compile();
+      { provide: UploadValidationService, useValue: {} }, { provide: StorageCleanupService, useValue: {} },
+      { provide: StorageQuotaService, useValue: { upload: (_schoolId: string, _bytes: number, task: () => Promise<unknown>) => task() } }] }).compile();
     app = module.createNestApplication(); app.setGlobalPrefix("api"); app.useLogger(false);
     // Authentication is isolated here; real Better Auth sign-in has its own database E2E.
     app.use(async (req: any, _res: unknown, next: () => void) => {

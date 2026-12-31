@@ -46,7 +46,7 @@ export class ExcuseRequestsService {
    const checked=await this.validation.document(file.buffer);key=`schools/${school.id}/files/excuses/${id}.${checked.ext}`;mime=checked.mime;size=checked.buffer.length;
    if(size>MAX_BYTES)throw new BadRequestException("The validated evidence exceeds 5 MB.");
    reservation=await this.cleanup.reserve(school.id,key);
-   await this.quota.upload(school.id,checked.buffer.length,()=>this.storage.upload(school.id,key,checked.buffer,checked.mime));
+   await this.quota.upload(school.id,checked.buffer.length,()=>this.storage.upload(school.id,key!,checked.buffer,checked.mime));
   }
   try{return await this.prisma.client.$transaction(async tx=>{
    const row=await tx.attendanceExcuseRequest.create({data:{id,schoolId:school.id,studentId:input.studentId,guardianId:guardian.id,fromDate,toDate,reason:input.reason.trim(),attachmentKey:key,attachmentMime:mime,attachmentSize:size},select:visible});

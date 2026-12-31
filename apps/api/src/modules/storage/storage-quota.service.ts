@@ -16,7 +16,7 @@ export class StorageQuotaService {
    * upload. Usage is measured from both buckets, so legacy files and objects
    * without a database size column are included.
    */
-  async upload<T>(schoolId: string, incomingBytes: number, task: () => Promise<T>): Promise<T> {
+  async upload<T>(schoolId: string, incomingBytes: number, task: () => Promise<T>, replacingKey?: string | null): Promise<T> {
     return this.prisma.client.$transaction(async (tx) => {
       await tx.$executeRaw`
         SELECT pg_advisory_xact_lock(hashtext(${schoolId}), hashtext('schoolhub-storage-quota'))
@@ -28,8 +28,8 @@ export class StorageQuotaService {
       const limitMb = subscription?.plan?.maxStorageMb;
       if (limitMb !== null && limitMb !== undefined) {
         const [publicBytes, privateBytes] = await Promise.all([
-          this.publicStorage.storedBytesForSchool(schoolId),
-          this.privateStorage.storedBytesForSchool(schoolId),
+          this.publicStorage.storedBytesForSchool(schoolId, replacingKey),
+          this.privateStorage.storedBytesForSchool(schoolId, replacingKey),
         ]);
         const usedBytes = publicBytes + privateBytes;
         const limitBytes = limitMb * 1024 * 1024;

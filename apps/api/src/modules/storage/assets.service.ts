@@ -49,14 +49,13 @@ export class AssetsService {
 
   async setSchoolLogo(school: School, file: Express.Multer.File | undefined) {
     const image = await this.readImage(file, "logo");
+    const previousKey = this.r2.keyFromUrl(school.logo);
     const url = await this.quota.upload(school.id, image.buffer.length, () =>
-      this.r2.upload(this.r2.keys.logo(school.id, image.ext), image.buffer, image.mime))
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "ServiceUnavailableException") {
-          throw error;
-        }
-        throw new InternalServerErrorException("Could not store the logo.");
-      });
+      this.r2.upload(this.r2.keys.logo(school.id, image.ext), image.buffer, image.mime)
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.name === "ServiceUnavailableException") throw error;
+          throw new InternalServerErrorException("Could not store the logo.");
+        }), previousKey?.startsWith(this.r2.keys.schoolPrefix(school.id)) ? previousKey : null);
 
     await this.prisma.client.$transaction([
       this.prisma.client.school.update({ where: { id: school.id }, data: { logo: url } }),
@@ -87,9 +86,10 @@ export class AssetsService {
       where: { id: userId },
       select: { image: true },
     });
+    const previousKey = this.r2.keyFromUrl(previous?.image);
     const url = await this.quota.upload(school.id, image.buffer.length, () => this.r2.upload(
       this.r2.keys.avatar(school.id, userId, image.ext), image.buffer, image.mime,
-    ));
+    ), previousKey?.startsWith(this.r2.keys.schoolPrefix(school.id)) ? previousKey : null);
     await this.prisma.client.user.update({ where: { id: userId }, data: { image: url } });
     await this.removeOwned(school, previous?.image);
     return { image: url };
@@ -232,7 +232,8 @@ export class AssetsService {
     const image = await this.readImage(file);
     const key = this.r2.keys.signature(school.id, kind, personId, image.ext);
     const reservation = await this.cleanup.reserve(school.id, key);
-    await this.quota.upload(school.id, image.buffer.length, () => this.storage.upload(school.id, key, image.buffer, image.mime));
+    await this.quota.upload(school.id, image.buffer.length,
+      () => this.storage.upload(school.id, key, image.buffer, image.mime), profile.signatureStorageKey);
     const url = `/api/schools/current/signatures/${kind}/${personId}`;
     try {
       await this.prisma.client.$transaction(async tx => {

@@ -11,7 +11,7 @@ describe("managed person photos", () => {
     it(`rejects a missing or cross-school ${kind} before uploading`, async () => {
       const findFirst = vi.fn().mockResolvedValue(null);
       const prisma = { client: { [kind]: { findFirst } } };
-      const service = new AssetsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+      const service = new AssetsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never);
       const upload = vi.spyOn(service, "setAvatar");
       await expect(service.setPersonAvatar({ id: "school-a" } as never, kind, "other-person", undefined, {} as never)).rejects.toThrow("Person not found");
       expect(findFirst).toHaveBeenCalledWith({ where: { id: "other-person", schoolId: "school-a", deletedAt: null }, select: { profileId: true } });
@@ -19,7 +19,7 @@ describe("managed person photos", () => {
     });
   }
   it("rejects unsupported person kinds", async () => {
-    const service = new AssetsService({} as never, {} as never, {} as never, {} as never, {} as never);
+    const service = new AssetsService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     await expect(service.setPersonAvatar({ id: "school-a" } as never, "guardian", "id", undefined, {} as never)).rejects.toThrow("Invalid photo target");
   });
 
@@ -29,6 +29,7 @@ describe("managed person photos", () => {
     ]);
     const service = new AssetsService(
       { client: { student: { findMany } } } as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

@@ -119,7 +119,7 @@ export class R2Service {
 
   /** Exact current usage for one school's prefix, including old objects that
    * were uploaded before quota enforcement existed. */
-  async storedBytesForSchool(schoolId: string): Promise<number> {
+  async storedBytesForSchool(schoolId: string, exceptKey?: string | null): Promise<number> {
     if (!this.isConfigured) return 0;
     let total = 0;
     let continuationToken: string | undefined;
@@ -129,7 +129,9 @@ export class R2Service {
         Prefix: this.keys.schoolPrefix(schoolId),
         ContinuationToken: continuationToken,
       }), { abortSignal: AbortSignal.timeout(30_000) });
-      for (const object of page.Contents ?? []) total += object.Size ?? 0;
+      for (const object of page.Contents ?? []) {
+        if (object.Key !== exceptKey) total += object.Size ?? 0;
+      }
       continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (continuationToken);
     return total;

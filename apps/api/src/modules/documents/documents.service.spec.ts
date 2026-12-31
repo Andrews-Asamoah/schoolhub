@@ -14,7 +14,8 @@ function build() {
   const storage = { upload: vi.fn(), read: vi.fn().mockResolvedValue(Buffer.from("contents")) };
   const validation = { document: vi.fn().mockResolvedValue({ buffer: file.buffer, mime: "application/pdf", ext: "pdf" }) };
   const cleanup = { enqueue: vi.fn(), reserve: vi.fn().mockResolvedValue("reserved"), keep: vi.fn() };
-  return { service: new DocumentsService({ client } as never, storage as never, validation as never, cleanup as never), client, storage, validation, cleanup };
+  const quota = { upload: (_schoolId: string, _bytes: number, task: () => Promise<unknown>) => task() };
+  return { service: new DocumentsService({ client } as never, storage as never, validation as never, cleanup as never, quota as never), client, storage, validation, cleanup };
 }
 describe("private school documents", () => {
   it("paginates and filters audience without exposing storage keys or legacy public URLs", async () => {

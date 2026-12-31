@@ -37,6 +37,7 @@ describe("two-factor policy helpers", () => {
   it("recognises owners and admins, including as a secondary role", () => {
     expect(hasSchoolAdminRole(new Set(["owner"]))).toBe(true);
     expect(hasSchoolAdminRole(new Set(["teacher", "admin"]))).toBe(true);
+    expect(hasSchoolAdminRole(new Set(["headteacher"]))).toBe(true);
     expect(hasSchoolAdminRole(new Set(["teacher", "accountant", "student"]))).toBe(false);
   });
 });

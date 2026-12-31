@@ -6,7 +6,8 @@ function fixture(){
  const db={guardian:{findFirst:vi.fn().mockResolvedValue({id:"guardian"})},guardianStudent:{findFirst:vi.fn().mockResolvedValue(null)},attendanceExcuseRequest:{findFirst:vi.fn(),findMany:vi.fn().mockResolvedValue([]),count:vi.fn().mockResolvedValue(0),updateMany:vi.fn().mockResolvedValue({count:0})},notification:{create:vi.fn()},auditLog:{create:vi.fn()},$transaction:vi.fn()};
  db.$transaction.mockImplementation(async (callback:(tx:unknown)=>unknown)=>callback(db));
  const storage={upload:vi.fn(),read:vi.fn()},validation={document:vi.fn()},cleanup={reserve:vi.fn(),keep:vi.fn(),enqueue:vi.fn()};
- return {db,storage,validation,service:new ExcuseRequestsService({client:db} as never,storage as never,validation as never,cleanup as never)};
+ const quota={upload:(_schoolId:string,_bytes:number,task:()=>Promise<unknown>)=>task()};
+ return {db,storage,validation,service:new ExcuseRequestsService({client:db} as never,storage as never,validation as never,cleanup as never,quota as never)};
 }
 describe("absence request privacy and review",()=>{
  it("rejects an unlinked child's request before processing evidence",async()=>{
