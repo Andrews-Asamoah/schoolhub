@@ -3,7 +3,8 @@ import { SyncModule } from "./modules/sync/sync.module.js";
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { TenantThrottlerGuard } from "./common/guards/tenant-throttler.guard.js";
+import { IpCeilingGuard } from "./common/guards/tenant-throttler.guard.js";
+import { RateLimitModule } from "./common/guards/rate-limit.module.js";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
 import { HealthController } from "./health.controller.js";
@@ -44,7 +45,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
 
 @Module({
   imports: [
-    // Default limit for every route (TenantThrottlerGuard, below). Buckets are per tenant and user,
+    // Default limit for every route (RateLimitModule, below). Buckets are per verified user,
     // not per IP, because many pupils share one school IP address. Sensitive controllers keep their
     // own stricter @Throttle rules.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 120 }]),
@@ -59,6 +60,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
       disableTrustedOriginsCors: true,
       bodyParser: { rawBody: true, json: { limit: "4mb" } },
     }),
+    RateLimitModule,
     SchoolsModule,
     StudentsModule,
     StudentDeletionModule,
@@ -94,7 +96,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
       provide: APP_FILTER,
       useClass: GlobalExceptionFilter,
     },
-    { provide: APP_GUARD, useClass: TenantThrottlerGuard },
+    { provide: APP_GUARD, useClass: IpCeilingGuard },
   ],
 })
 export class AppModule {}

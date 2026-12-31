@@ -15,24 +15,17 @@ describe("TenantThrottlerGuard tracker", () => {
     getTracker(req: Record<string, unknown>): Promise<string>;
   };
 
-  it("does not allow arbitrary credentials or tenant headers to create new buckets", async () => {
-    const a = await guard.getTracker({ ip: "1.1.1.1", headers: { "x-school-subdomain": "wesley", authorization: "Bearer aaa" } });
-    const b = await guard.getTracker({ ip: "1.1.1.1", headers: { "x-school-subdomain": "other", authorization: "Bearer bbb" } });
-    expect(a).toBe(b);
+  it("separates verified users who share one school IP", async () => {
+    const a = await guard.getTracker({ ip: "1.1.1.1", headers: {}, session: { user: { id: "aaa" } } });
+    const b = await guard.getTracker({ ip: "1.1.1.1", headers: {}, session: { user: { id: "bbb" } } });
+    expect(a).not.toBe(b);
   });
 
-  it("keys the global bucket by client IP", async () => {
-    const a = await guard.getTracker({ ip: "2.2.2.2", headers: { "x-school-subdomain": "wesley" } });
-    const b = await guard.getTracker({ ip: "2.2.2.2", headers: { "x-school-subdomain": "other" } });
-    const c = await guard.getTracker({ ip: "2.2.2.3", headers: { "x-school-subdomain": "wesley" } });
+  it("ignores unverified headers, so rotating them cannot buy a new bucket", async () => {
+    const a = await guard.getTracker({ ip: "2.2.2.2", headers: { "x-school-subdomain": "a", authorization: "Bearer one" } });
+    const b = await guard.getTracker({ ip: "2.2.2.2", headers: { "x-school-subdomain": "b", cookie: "better-auth.session_token=two" } });
     expect(a).toBe("ip-2.2.2.2");
-    expect(a).toBe(b);
-    expect(a).not.toBe(c);
-  });
-
-  it("never puts the raw token in the key", async () => {
-    const key = await guard.getTracker({ ip: "3.3.3.3", headers: { authorization: "Bearer secret-token" } });
-    expect(key).not.toContain("secret-token");
+    expect(b).toBe(a);
   });
 });
 

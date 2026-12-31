@@ -51,6 +51,9 @@ export class FinanceApprovalSettingsService {
     if (!isSuperAdmin && role !== "owner" && role !== "admin") {
       throw new ForbiddenException("Only the school owner or an administrator can change who approves finance work.");
     }
+    if (control === "PAYROLL_RUN" && !input.required && !isSuperAdmin && role !== "owner") {
+      throw new ForbiddenException("Only the school owner can switch off the independent payroll review.");
+    }
     const roles = input.required ? [...new Set(input.approverRoles)].sort() : [];
     await this.prisma.client.$transaction(async tx => {
       const before = await tx.financeApprovalSetting.findUnique({ where: { schoolId_control: { schoolId, control } } });

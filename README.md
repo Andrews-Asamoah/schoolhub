@@ -2,7 +2,7 @@
 
 Multi-tenant school management platform: a NestJS API (`apps/api`), a React web app (`apps/web`) and shared Zod contracts (`packages/shared`), on PostgreSQL via Prisma. Each school is reached at its own subdomain (for example `manna-int.schoolhub.gh`).
 
-Start with [ARCHITECTURE.md](./ARCHITECTURE.md) for how the pieces fit, and [docs/plans](./docs/plans) for the phased delivery plans.
+Start with [ARCHITECTURE.md](./ARCHITECTURE.md) for how the pieces fit.
 
 ## Run it locally
 

@@ -273,7 +273,7 @@ export class SupportService {
       },
     });
     return members
-      .filter(({ role, roles }) => ![role, ...roles].some((value) => value === "owner" || value === "admin"))
+      .filter(({ role, roles }) => ![role, ...roles].some((value) => value === "owner" || value === "admin" || value === "headteacher"))
       .map(({ user, role, roles }) => ({
         id: user.id,
         name: user.name,
@@ -342,7 +342,7 @@ export class SupportService {
       select: { banned: true, role: true, roles: true, user: { select: { banned: true } } },
     });
     if (!target || target.banned || target.user.banned) throw new NotFoundException("Active school user not found");
-    if ([target.role, ...target.roles].some((value) => value === "owner" || value === "admin")) {
+    if ([target.role, ...target.roles].some((value) => value === "owner" || value === "admin" || value === "headteacher")) {
       throw new BadRequestException("Use the platform support channel for school administrator access issues.");
     }
     const now = new Date();

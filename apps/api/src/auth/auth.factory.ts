@@ -15,6 +15,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PLATFORM_STAFF_ROLE,
   passwordSchema,
+  decodeStudentLoginIdentifier,
 } from "@schoolhub/shared";
 
 /** Better Auth endpoints that accept a brand-new password from the client. */
@@ -177,7 +178,8 @@ export function createAuth(prisma: PrismaLike) {
             ? /^([a-z0-9][a-z0-9._+-]{0,119})@login\.([a-z0-9][a-z0-9-]{0,62})\.schoolhub\.invalid$/i.exec(body.email)
             : null;
           if (alias) {
-            const [, identifier, subdomain] = alias;
+            const [, encoded, subdomain] = alias;
+            const identifier = decodeStudentLoginIdentifier(encoded!);
             const school = await schoolSupportDb.school.findUnique({
               where: { subdomain: subdomain!.toLowerCase() },
               select: { id: true },
@@ -188,8 +190,8 @@ export function createAuth(prisma: PrismaLike) {
                   schoolId: school.id,
                   deletedAt: null,
                   OR: [
-                    { username: identifier!.toLowerCase() },
-                    { admissionNumber: { equals: identifier!.toLowerCase(), mode: "insensitive" } },
+                    { username: identifier },
+                    { admissionNumber: { equals: identifier, mode: "insensitive" } },
                   ],
                 },
                 select: { profile: { select: { user: { select: { email: true } } } } },
@@ -206,6 +208,10 @@ export function createAuth(prisma: PrismaLike) {
           if ((session?.user as { role?: string } | undefined)?.role === PLATFORM_STAFF_ROLE) {
             throw new APIError("FORBIDDEN", { message: "Platform staff can only use assigned school operations." });
           }
+        }
+        // Names of students and guardians are locked; this route would change them without any check.
+        if (ctx.path === "/update-user") {
+          throw new APIError("NOT_FOUND", { message: "Not found" });
         }
         if (ctx.path === "/send-verification-email") {
           const session = await getSessionFromCtx(ctx);
@@ -246,7 +252,7 @@ export function createAuth(prisma: PrismaLike) {
           if (schoolAdminTwoFactorRequired() && !actorAccount?.twoFactorEnabled) {
             throw new APIError("FORBIDDEN", { message: "Two-factor authentication is required for school support impersonation." });
           }
-          if (!targetMember || targetMember.banned || targetRoles.some((role) => role === "owner" || role === "admin")) {
+          if (!targetMember || targetMember.banned || targetRoles.some((role) => role === "owner" || role === "admin" || role === "headteacher")) {
             throw new APIError("FORBIDDEN", { message: "Support impersonation is limited to active, non-administrator members of this school." });
           }
           const authorization = await schoolSupportDb.userSupportImpersonation.findFirst({

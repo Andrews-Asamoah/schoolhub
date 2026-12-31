@@ -85,10 +85,17 @@ export function studentLoginEmail(admissionNumber: string, schoolSubdomain: stri
     .toLowerCase()}.${STUDENT_LOGIN_EMAIL_DOMAIN}`;
 }
 
+export function decodeStudentLoginIdentifier(local: string) {
+  return local.toLowerCase().replace(/\+([0-9a-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
 /** Non-disclosing address used to submit a student username to Better Auth.
  * The API resolves it internally during sign-in and never returns the account email. */
 export function studentLoginAlias(identifier: string, schoolSubdomain: string) {
-  const local = identifier.trim().toLowerCase().replace(/[^a-z0-9._+-]/g, "-").slice(0, 120) || "unknown";
+  // Reversible: admission numbers may contain "/" or spaces, which become "+2f" and "+20".
+  const local = identifier.trim().toLowerCase()
+    .replace(/[^a-z0-9._-]|\.(?=\.|$)/g, (c) => "+" + c.charCodeAt(0).toString(16).padStart(2, "0").slice(-2))
+    .slice(0, 120) || "unknown";
   return `${local}@login.${schoolSubdomain.trim().toLowerCase()}.schoolhub.invalid`;
 }
 

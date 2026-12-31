@@ -112,7 +112,7 @@ export function useSchoolOrganization(autoSelectSingle = true) {
       ? [({ id: tenantSchool.organizationId, name: tenantSchool.name } as NonNullable<typeof activeOrganization>)]
       : organizations ?? [],
     isPending: activeQuery.isPending || organizationsPending || tenantLoading,
-    selectionError,
+    selectionError: selectionError ?? (activeQuery.error && !isPlatformSupport ? "Could not load your school. Reload the page to try again." : null),
     tenantSchool,
     isTenantSite,
     isPlatformSupport,
