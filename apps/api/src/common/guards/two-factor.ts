@@ -4,7 +4,7 @@ import { ForbiddenException } from "@nestjs/common";
 export const TWO_FACTOR_REQUIRED = "TWO_FACTOR_REQUIRED";
 
 /** School roles that hold administrative power over a whole school. */
-export const SCHOOL_ADMIN_ROLES = ["owner", "admin"] as const;
+export const SCHOOL_ADMIN_ROLES = ["owner", "admin", "headteacher"] as const;
 
 /**
  * Platform super-admins must always use two-factor authentication. School

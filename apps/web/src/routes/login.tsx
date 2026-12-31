@@ -20,7 +20,7 @@ import {
   type FormEvent,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { studentLoginEmail } from "@schoolhub/shared";
+import { studentLoginAlias } from "@schoolhub/shared";
 import { apiFetch, getClientSubdomain } from "@/lib/api";
 import { ThemeToggle } from "@/components/school/theme-toggle";
 import { consumeLogoutNotice } from "@/hooks/use-logout";
@@ -320,7 +320,7 @@ function LoginPage() {
           { method: "POST", body: JSON.stringify({ identifier: loginEmail }) },
         ).catch(() => null);
         loginEmail =
-          resolved?.email ?? studentLoginEmail(loginEmail, schoolSub);
+          resolved?.email ?? studentLoginAlias(loginEmail, schoolSub);
       }
       if (subdomain) await platform.prepareSignIn?.(subdomain);
       const result = await signIn.email({ email: loginEmail, password });

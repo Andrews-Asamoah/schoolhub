@@ -265,14 +265,23 @@ export class AcademicsController {
 
   @Get('clubs')
   @Roles('owner', 'admin', 'staff', 'teacher', 'student', 'guardian')
-  listClubs(@CurrentSchool() school: School) {
-    return this.academicsService.listClubs(school.id);
+  listClubs(
+    @CurrentSchool() school: School,
+    @CurrentSchoolRole() role: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.academicsService.listClubs(school.id, role, user.id);
   }
 
   @Get('clubs/:id')
   @Roles('owner', 'admin', 'staff', 'teacher', 'student', 'guardian')
-  getClub(@CurrentSchool() school: School, @Param('id') id: string) {
-    return this.academicsService.getClub(school.id, id);
+  getClub(
+    @CurrentSchool() school: School,
+    @CurrentSchoolRole() role: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.academicsService.getClub(school.id, id, role, user.id);
   }
 
   @Post('clubs')

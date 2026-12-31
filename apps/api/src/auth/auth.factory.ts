@@ -27,7 +27,10 @@ type PrismaLike = Parameters<typeof prismaAdapter>[0];
 
 interface SchoolSupportAuthDb {
   user: { findUnique(args: unknown): Promise<{ twoFactorEnabled: boolean } | null> };
-  school: { findUnique(args: unknown): Promise<{ id: string } | null> };
+  school: { findUnique(args: unknown): Promise<{ id: string; subdomain?: string } | null> };
+  student: {
+    findFirst(args: unknown): Promise<{ profile: { user: { email: string } } } | null>;
+  };
   member: {
     findUnique(args: unknown): Promise<{ role: string; roles: string[]; banned: boolean } | null>;
   };
@@ -46,6 +49,14 @@ const DISABLED_TWO_FACTOR_PATHS = new Set([
   "/two-factor/get-totp-uri",
   "/two-factor/send-otp",
   "/two-factor/verify-otp",
+]);
+
+/** Organization APIs used by the school switcher. All other plugin routes
+ * bypass SchoolHub's tenant policies and are intentionally unavailable. */
+const ALLOWED_ORGANIZATION_PATHS = new Set([
+  "/organization/list",
+  "/organization/set-active",
+  "/organization/get-organization",
 ]);
 
 // The Admin plugin is enabled only for its impersonation endpoint. Tenant roles
@@ -157,7 +168,40 @@ export function createAuth(prisma: PrismaLike) {
           const message = desktopVersionError(headers.get("x-schoolhub-client-version"));
           if (message) throw new APIError("UPGRADE_REQUIRED", { code: "DESKTOP_UPDATE_REQUIRED", message });
         }
+        // Student identifiers are sent as synthetic aliases so the public
+        // resolver never discloses account email addresses. Resolve only inside
+        // the credential check, and only against the school encoded in alias.
+        if (ctx.path === "/sign-in/email") {
+          const body = ctx.body as { email?: unknown } | undefined;
+          const alias = typeof body?.email === "string"
+            ? /^([a-z0-9][a-z0-9._+-]{0,119})@login\.([a-z0-9][a-z0-9-]{0,62})\.schoolhub\.invalid$/i.exec(body.email)
+            : null;
+          if (alias) {
+            const [, identifier, subdomain] = alias;
+            const school = await schoolSupportDb.school.findUnique({
+              where: { subdomain: subdomain!.toLowerCase() },
+              select: { id: true },
+            });
+            if (school) {
+              const student = await schoolSupportDb.student.findFirst({
+                where: {
+                  schoolId: school.id,
+                  deletedAt: null,
+                  OR: [
+                    { username: identifier!.toLowerCase() },
+                    { admissionNumber: { equals: identifier!.toLowerCase(), mode: "insensitive" } },
+                  ],
+                },
+                select: { profile: { select: { user: { select: { email: true } } } } },
+              });
+              if (student) body!.email = student.profile.user.email;
+            }
+          }
+        }
         if (ctx.path.startsWith("/organization/")) {
+          if (!ALLOWED_ORGANIZATION_PATHS.has(ctx.path)) {
+            throw new APIError("NOT_FOUND", { message: "Not found" });
+          }
           const session = await getSessionFromCtx(ctx);
           if ((session?.user as { role?: string } | undefined)?.role === PLATFORM_STAFF_ROLE) {
             throw new APIError("FORBIDDEN", { message: "Platform staff can only use assigned school operations." });
@@ -482,7 +526,10 @@ export function createAuth(prisma: PrismaLike) {
         adminRoles: ["schoolSupportAdmin"],
         impersonationSessionDuration: 30 * 60,
       }),
-      organization(), // each school = one organization
+      organization({
+        allowUserToCreateOrganization: false,
+        disableOrganizationDeletion: true,
+      }), // each school = one organization; only switcher reads are exposed above
       bearer(), // token auth for mobile and desktop
       twoFactor({
         issuer: process.env.TWO_FACTOR_ISSUER ?? "SchoolHub",

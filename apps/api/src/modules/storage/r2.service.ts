@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -114,6 +115,24 @@ export class R2Service {
       }),
     );
     return this.publicUrl(key);
+  }
+
+  /** Exact current usage for one school's prefix, including old objects that
+   * were uploaded before quota enforcement existed. */
+  async storedBytesForSchool(schoolId: string): Promise<number> {
+    if (!this.isConfigured) return 0;
+    let total = 0;
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.getClient().send(new ListObjectsV2Command({
+        Bucket: env.R2_BUCKET_NAME,
+        Prefix: this.keys.schoolPrefix(schoolId),
+        ContinuationToken: continuationToken,
+      }), { abortSignal: AbortSignal.timeout(30_000) });
+      for (const object of page.Contents ?? []) total += object.Size ?? 0;
+      continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (continuationToken);
+    return total;
   }
 
   /**

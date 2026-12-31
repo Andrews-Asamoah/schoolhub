@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, DeleteObjectCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, DeleteObjectCommand, HeadBucketCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { Readable } from "node:stream";
 import { env } from "../../env.js";
@@ -53,6 +53,23 @@ export class PrivateStorageService {
     this.assertOwned(schoolId, key);
     await this.storage().send(new PutObjectCommand({ Bucket: env.R2_PRIVATE_BUCKET_NAME, Key: key, Body: body,
       ContentType: contentType, CacheControl: "private, no-store" }), { abortSignal: AbortSignal.timeout(30_000) });
+  }
+
+  /** Exact current usage for one school's private prefix. */
+  async storedBytesForSchool(schoolId: string): Promise<number> {
+    if (this.missingConfig().length) return 0;
+    let total = 0;
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.storage().send(new ListObjectsV2Command({
+        Bucket: env.R2_PRIVATE_BUCKET_NAME,
+        Prefix: `schools/${schoolId}/`,
+        ContinuationToken: continuationToken,
+      }), { abortSignal: AbortSignal.timeout(30_000) });
+      for (const object of page.Contents ?? []) total += object.Size ?? 0;
+      continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (continuationToken);
+    return total;
   }
 
   async read(schoolId: string, key: string, maxBytes: number) {

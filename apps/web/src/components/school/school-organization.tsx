@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
+import { apiFetch } from "@/lib/api";
 import { useTenantSchool } from "@/lib/tenant";
 import { useSession } from "@/lib/auth-client";
 import { getPlatformSupportAccess } from "@/lib/platform-support-access";
@@ -8,8 +9,13 @@ import { PLATFORM_STAFF_ROLE } from "@schoolhub/shared";
 
 export function useSchoolOrganization(autoSelectSingle = true) {
   const queryClient = useQueryClient();
-  const { data: activeOrganization, isPending: activePending } =
-    authClient.useActiveOrganization();
+  type ActiveOrganization = NonNullable<ReturnType<typeof authClient.useActiveOrganization>["data"]>;
+  const activeQuery = useQuery({
+    queryKey: ["auth", "active-organization"],
+    queryFn: () => apiFetch<ActiveOrganization | null>("/auth/organization/get-organization"),
+    retry: false,
+  });
+  const activeOrganization = activeQuery.data;
   const { data: organizations, isPending: organizationsPending } =
     authClient.useListOrganizations();
   const { school: tenantSchool, isTenantSite, isLoading: tenantLoading } = useTenantSchool();
@@ -20,7 +26,7 @@ export function useSchoolOrganization(autoSelectSingle = true) {
   const [selectionError, setSelectionError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (activePending || organizationsPending || tenantLoading) return;
+    if (activeQuery.isPending || organizationsPending || tenantLoading) return;
 
     if (isPlatformSupport) {
       setSelectionError(null);
@@ -87,7 +93,7 @@ export function useSchoolOrganization(autoSelectSingle = true) {
       });
   }, [
     activeOrganization,
-    activePending,
+    activeQuery.isPending,
     autoSelectSingle,
     isTenantSite,
     organizations,
@@ -105,7 +111,7 @@ export function useSchoolOrganization(autoSelectSingle = true) {
     organizations: isPlatformSupport && tenantSchool
       ? [({ id: tenantSchool.organizationId, name: tenantSchool.name } as NonNullable<typeof activeOrganization>)]
       : organizations ?? [],
-    isPending: activePending || organizationsPending || tenantLoading,
+    isPending: activeQuery.isPending || organizationsPending || tenantLoading,
     selectionError,
     tenantSchool,
     isTenantSite,

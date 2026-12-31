@@ -149,7 +149,7 @@ You get 15 free Android builds a month. Only the first build needs everything ab
 
 ## 9. Updating later
 
-- **API or web:** push to the GitHub branch. Render and Netlify rebuild. Run `pnpm db:deploy` first if the update has a new migration.
+- **API or web:** Netlify can rebuild on push. Render automatic deployment is disabled; promote the API only after the matching database migration workflow succeeds. Run `pnpm db:deploy` first if the update has a new migration.
 - **Mobile:** run the build again from step 8 and install the new APK over the old one.
 
 ## 10. Troubleshooting

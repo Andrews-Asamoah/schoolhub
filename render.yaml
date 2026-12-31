@@ -8,7 +8,8 @@ services:
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health/live
-    autoDeploy: true
+    # Releases must be promoted only after the matching database migration workflow succeeds.
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production

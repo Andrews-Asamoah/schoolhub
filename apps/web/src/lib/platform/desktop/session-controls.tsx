@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { authClient } from "../../auth-client";
-import { studentLoginEmail } from "@schoolhub/shared";
+import { studentLoginAlias } from "@schoolhub/shared";
 import { apiFetch } from "@/lib/api";
 import { forgetDesktopSession, resumeDesktopSession } from "./session";
 
@@ -27,7 +27,7 @@ export default function DesktopSessionControls({
       `/schools/public/${encodeURIComponent(school)}/resolve-login`,
       { method: "POST", body: JSON.stringify({ identifier: value }) },
     ).catch(() => null);
-    return resolved?.email ?? studentLoginEmail(value, school);
+    return resolved?.email ?? studentLoginAlias(value, school);
   }
   async function run(resume: boolean) {
     if (busy || disabled) return;

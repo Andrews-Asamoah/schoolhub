@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { authClient } from "@/lib/auth-client";
+import { useSchoolOrganization } from "@/components/school/school-organization";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CheckCircle2, GraduationCap, HeartHandshake, LoaderCircle, Plus, Search, ShieldCheck, ToggleLeft, ToggleRight, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -253,7 +253,7 @@ function ScholarshipStudentSearch({ search, onSearchChange, selected, onToggle }
 }) {
   const queryText = search.trim();
   const debounced = useDebouncedValue(queryText, 220);
-  const { data: organization } = authClient.useActiveOrganization();
+  const { activeOrganization: organization } = useSchoolOrganization(false);
   const ready = !!queryText && queryText === debounced;
   const selectedIds = new Set(selected.map(student => student.id));
   const atLimit = selected.length >= MAX_AWARD_STUDENTS;

@@ -843,9 +843,30 @@ export class AcademicsService {
     });
   }
 
-  async listClubs(schoolId: string) {
+  private async clubStudentScope(schoolId: string, role?: string, userId?: string) {
+    if (role === "student" && userId) {
+      const student = await this.prisma.client.student.findFirst({
+        where: { schoolId, deletedAt: null, profile: { userId } },
+        select: { id: true },
+      });
+      return student ? [student.id] : [];
+    }
+    if (role === "guardian" && userId) {
+      const wards = await this.prisma.client.guardianStudent.findMany({
+        where: { guardian: { schoolId, deletedAt: null, profile: { userId } } },
+        select: { studentId: true },
+      });
+      return wards.map(({ studentId }) => studentId);
+    }
+    return null;
+  }
+
+  async listClubs(schoolId: string, role?: string, userId?: string) {
+    const studentIds = await this.clubStudentScope(schoolId, role, userId);
+    if (studentIds && studentIds.length === 0) return [];
+    const memberFilter = studentIds ? { studentId: { in: studentIds } } : undefined;
     return this.prisma.client.club.findMany({
-      where: { schoolId },
+      where: { schoolId, ...(memberFilter ? { members: { some: memberFilter } } : {}) },
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       include: {
         teacherInCharge: {
@@ -856,10 +877,9 @@ export class AcademicsService {
             profile: { select: { firstName: true, lastName: true } },
           },
         },
-        _count: {
-          select: { members: true },
-        },
+        _count: { select: { members: memberFilter ? { where: memberFilter } : true } },
         members: {
+          ...(memberFilter ? { where: memberFilter } : {}),
           include: {
             student: {
               select: {
@@ -881,9 +901,12 @@ export class AcademicsService {
     });
   }
 
-  async getClub(schoolId: string, clubId: string) {
+  async getClub(schoolId: string, clubId: string, role?: string, userId?: string) {
+    const studentIds = await this.clubStudentScope(schoolId, role, userId);
+    if (studentIds && studentIds.length === 0) throw new NotFoundException('Club not found.');
+    const memberFilter = studentIds ? { studentId: { in: studentIds } } : undefined;
     const club = await this.prisma.client.club.findFirst({
-      where: { id: clubId, schoolId },
+      where: { id: clubId, schoolId, ...(memberFilter ? { members: { some: memberFilter } } : {}) },
       include: {
         teacherInCharge: {
           select: {
@@ -893,8 +916,9 @@ export class AcademicsService {
             profile: { select: { firstName: true, lastName: true } },
           },
         },
-        _count: { select: { members: true } },
+        _count: { select: { members: memberFilter ? { where: memberFilter } : true } },
         members: {
+          ...(memberFilter ? { where: memberFilter } : {}),
           include: {
             student: {
               select: {

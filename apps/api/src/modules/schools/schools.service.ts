@@ -11,7 +11,7 @@ import type { Prisma, School } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { authRoleForSchoolRoles } from "../../auth/school-support-role.js";
 import {
-  studentEmailDomain,
+  studentLoginAlias,
   type CreateAcademicYearInput,
   type CreateTermInput,
   type UpdateAcademicYearInput,
@@ -28,6 +28,7 @@ import {
   toIsoDate,
 } from "./academic-calendar.js";
 import { canManageAcademicContext } from "../../common/academic-context.js";
+import { assertSubscriptionCapacity } from "../../common/subscription-capacity.js";
 
 @Injectable()
 export class SchoolsService {
@@ -36,11 +37,9 @@ export class SchoolsService {
   private readonly resolveHits = new Map<string, number[]>();
 
   /**
-   * Turns what a person typed in the sign-in box into the email to sign in
-   * with. A student types their username (a.asamoah) or, for older records,
-   * their admission number; anything containing "@" is used as given.
-   * Unknown names get a plausible address back, so the response never reveals
-   * whether a username exists - the sign-in itself then simply fails.
+   * Turns a username/admission number into a synthetic login alias. Better Auth
+   * resolves that alias internally during sign-in; this endpoint never queries
+   * or returns the student's account email.
    */
   async resolveLoginIdentifier(subdomain: string, identifier: string, ip: string) {
     const now = Date.now();
@@ -57,22 +56,10 @@ export class SchoolsService {
 
     const school = await this.prisma.client.school.findUnique({
       where: { subdomain: subdomain.toLowerCase().trim() },
-      select: { id: true, email: true, subdomain: true },
+      select: { id: true, subdomain: true },
     });
     if (!school) throw new NotFoundException("School not found.");
-    const student = await this.prisma.client.student.findFirst({
-      where: {
-        schoolId: school.id,
-        deletedAt: null,
-        OR: [{ username: id }, { admissionNumber: { equals: id, mode: "insensitive" } }],
-      },
-      select: { profile: { select: { user: { select: { email: true } } } } },
-    });
-    return {
-      email:
-        student?.profile.user.email ??
-        `${id}@${studentEmailDomain(school.email, school.subdomain)}`,
-    };
+    return { email: studentLoginAlias(id, school.subdomain) };
   }
 
   async getCurrentSchool(schoolId: string, role?: string) {
@@ -437,9 +424,10 @@ export class SchoolsService {
 
     const existing = await tx.teacher.findFirst({
       where: { schoolId, profileId: profile.id },
-      select: { id: true },
+      select: { id: true, deletedAt: true },
     });
     if (existing) {
+      if (existing.deletedAt) await assertSubscriptionCapacity(tx, schoolId, "teachers");
       await tx.teacher.update({
         where: { id: existing.id },
         data: { isActive: true, deletedAt: null },
@@ -450,6 +438,7 @@ export class SchoolsService {
     if (!departmentId) {
       throw new BadRequestException("Choose a department for this teacher.");
     }
+    await assertSubscriptionCapacity(tx, schoolId, "teachers");
     const department = await tx.department.findFirst({
       where: { id: departmentId, schoolId, isActive: true },
       select: { id: true },
@@ -492,9 +481,10 @@ export class SchoolsService {
 
     const own = await tx.guardian.findFirst({
       where: { schoolId, profileId: profile.id },
-      select: { id: true },
+      select: { id: true, deletedAt: true },
     });
     if (own) {
+      if (own.deletedAt) await assertSubscriptionCapacity(tx, schoolId, "guardians");
       await tx.guardian.update({
         where: { id: own.id },
         data: { isActive: true, deletedAt: null, canLogin: true },
@@ -519,6 +509,7 @@ export class SchoolsService {
     if (!contactPhone) {
       throw new BadRequestException("Enter a phone number for this parent.");
     }
+    await assertSubscriptionCapacity(tx, schoolId, "guardians");
     await tx.guardian.create({
       data: {
         schoolId,

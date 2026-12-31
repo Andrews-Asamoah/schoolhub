@@ -85,6 +85,13 @@ export function studentLoginEmail(admissionNumber: string, schoolSubdomain: stri
     .toLowerCase()}.${STUDENT_LOGIN_EMAIL_DOMAIN}`;
 }
 
+/** Non-disclosing address used to submit a student username to Better Auth.
+ * The API resolves it internally during sign-in and never returns the account email. */
+export function studentLoginAlias(identifier: string, schoolSubdomain: string) {
+  const local = identifier.trim().toLowerCase().replace(/[^a-z0-9._+-]/g, "-").slice(0, 120) || "unknown";
+  return `${local}@login.${schoolSubdomain.trim().toLowerCase()}.schoolhub.invalid`;
+}
+
 /**
  * Free mail providers. A school that registered with one of these (e.g.
  * info@gmail.com) has no domain of its own, and many schools would share it,
