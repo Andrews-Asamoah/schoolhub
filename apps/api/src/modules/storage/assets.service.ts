@@ -15,6 +15,7 @@ import { UploadValidationService } from "./upload-validation.service.js";
 import { StorageCleanupService } from "./storage-cleanup.service.js";
 import { writeAudit, type AuditActor } from "../../common/audit/audit.js";
 import { R2Service } from "./r2.service.js";
+import { StorageQuotaService } from "./storage-quota.service.js";
 
 @Injectable()
 export class AssetsService {
@@ -24,6 +25,7 @@ export class AssetsService {
     private readonly storage: PrivateStorageService,
     private readonly validation: UploadValidationService,
     private readonly cleanup: StorageCleanupService,
+    private readonly quota: StorageQuotaService,
   ) {}
 
   private async readImage(file: Express.Multer.File | undefined, purpose: "document" | "profile" | "logo" = "document") {
@@ -47,8 +49,8 @@ export class AssetsService {
 
   async setSchoolLogo(school: School, file: Express.Multer.File | undefined) {
     const image = await this.readImage(file, "logo");
-    const url = await this.r2
-      .upload(this.r2.keys.logo(school.id, image.ext), image.buffer, image.mime)
+    const url = await this.quota.upload(school.id, image.buffer.length, () =>
+      this.r2.upload(this.r2.keys.logo(school.id, image.ext), image.buffer, image.mime))
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "ServiceUnavailableException") {
           throw error;
@@ -85,11 +87,9 @@ export class AssetsService {
       where: { id: userId },
       select: { image: true },
     });
-    const url = await this.r2.upload(
-      this.r2.keys.avatar(school.id, userId, image.ext),
-      image.buffer,
-      image.mime,
-    );
+    const url = await this.quota.upload(school.id, image.buffer.length, () => this.r2.upload(
+      this.r2.keys.avatar(school.id, userId, image.ext), image.buffer, image.mime,
+    ));
     await this.prisma.client.user.update({ where: { id: userId }, data: { image: url } });
     await this.removeOwned(school, previous?.image);
     return { image: url };
@@ -232,7 +232,7 @@ export class AssetsService {
     const image = await this.readImage(file);
     const key = this.r2.keys.signature(school.id, kind, personId, image.ext);
     const reservation = await this.cleanup.reserve(school.id, key);
-    await this.storage.upload(school.id, key, image.buffer, image.mime);
+    await this.quota.upload(school.id, image.buffer.length, () => this.storage.upload(school.id, key, image.buffer, image.mime));
     const url = `/api/schools/current/signatures/${kind}/${personId}`;
     try {
       await this.prisma.client.$transaction(async tx => {

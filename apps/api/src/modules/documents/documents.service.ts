@@ -6,6 +6,7 @@ import { writeAudit, type AuditActor } from "../../common/audit/audit.js";
 import { PrivateStorageService } from "../storage/private-storage.service.js";
 import { UploadValidationService } from "../storage/upload-validation.service.js";
 import { StorageCleanupService } from "../storage/storage-cleanup.service.js";
+import { StorageQuotaService } from "../storage/storage-quota.service.js";
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const leadership = (role: string) => ["owner", "admin", "headteacher"].includes(role);
@@ -15,7 +16,8 @@ const visibleWhere = (schoolId: string, role: string) => ({ schoolId, entityType
 @Injectable()
 export class DocumentsService {
   constructor(private readonly prisma: PrismaService, private readonly storage: PrivateStorageService,
-    private readonly validation: UploadValidationService, private readonly cleanup: StorageCleanupService) {}
+    private readonly validation: UploadValidationService, private readonly cleanup: StorageCleanupService,
+    private readonly quota: StorageQuotaService) {}
 
   async listSchoolDocuments(schoolId: string, role: string, page: number, limit: number, search = "") {
     const where = { ...visibleWhere(schoolId, role), ...(search ? { OR: [
@@ -43,7 +45,8 @@ export class DocumentsService {
     const id = randomUUID();
     const key = `schools/${school.id}/files/documents/${id}.${validated.ext}`;
     const reservation = await this.cleanup.reserve(school.id, key);
-    await this.storage.upload(school.id, key, validated.buffer, validated.mime);
+    await this.quota.upload(school.id, validated.buffer.length,
+      () => this.storage.upload(school.id, key, validated.buffer, validated.mime));
     try {
       const doc = await this.prisma.client.$transaction(async tx => {
         const created = await tx.document.create({ data: { id, schoolId: school.id, title: normalizedTitle,

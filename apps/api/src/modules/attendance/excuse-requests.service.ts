@@ -7,6 +7,7 @@ import {writeAudit,type AuditActor} from "../../common/audit/audit.js";
 import {PrivateStorageService} from "../storage/private-storage.service.js";
 import {UploadValidationService} from "../storage/upload-validation.service.js";
 import {StorageCleanupService} from "../storage/storage-cleanup.service.js";
+import {StorageQuotaService} from "../storage/storage-quota.service.js";
 
 const MAX_BYTES=5*1024*1024;
 const managers=new Set<string>(SCHOOL_ADMIN_ROLES);
@@ -16,7 +17,8 @@ const visible={id:true,studentId:true,fromDate:true,toDate:true,reason:true,stat
 @Injectable()
 export class ExcuseRequestsService {
  constructor(private readonly prisma:PrismaService,private readonly storage:PrivateStorageService,
-  private readonly validation:UploadValidationService,private readonly cleanup:StorageCleanupService){}
+  private readonly validation:UploadValidationService,private readonly cleanup:StorageCleanupService,
+  private readonly quota:StorageQuotaService){}
  private async guardian(schoolId:string,userId:string){
   const guardian=await this.prisma.client.guardian.findFirst({where:{schoolId,deletedAt:null,isActive:true,profile:{userId}},select:{id:true}});
   if(!guardian)throw new NotFoundException("Guardian record not found.");return guardian;
@@ -43,7 +45,8 @@ export class ExcuseRequestsService {
    if(!file.buffer?.length||file.buffer.length>MAX_BYTES)throw new BadRequestException("Evidence must be a PDF or image of 5 MB or smaller.");
    const checked=await this.validation.document(file.buffer);key=`schools/${school.id}/files/excuses/${id}.${checked.ext}`;mime=checked.mime;size=checked.buffer.length;
    if(size>MAX_BYTES)throw new BadRequestException("The validated evidence exceeds 5 MB.");
-   reservation=await this.cleanup.reserve(school.id,key);await this.storage.upload(school.id,key,checked.buffer,checked.mime);
+   reservation=await this.cleanup.reserve(school.id,key);
+   await this.quota.upload(school.id,checked.buffer.length,()=>this.storage.upload(school.id,key,checked.buffer,checked.mime));
   }
   try{return await this.prisma.client.$transaction(async tx=>{
    const row=await tx.attendanceExcuseRequest.create({data:{id,schoolId:school.id,studentId:input.studentId,guardianId:guardian.id,fromDate,toDate,reason:input.reason.trim(),attachmentKey:key,attachmentMime:mime,attachmentSize:size},select:visible});
