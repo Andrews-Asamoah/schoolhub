@@ -199,6 +199,7 @@ export class AttendanceController {
   @Roles("owner", "admin", "headteacher", "teacher", "staff", "accountant")
   getStudentAttendance(
     @CurrentSchool() school: School,
+    @CurrentUser() user: AuthenticatedUser,
     @Param("studentId") studentId: string,
     @CurrentSchoolRole() role: string | undefined,
     @Headers("x-academic-year-id") academicYearId?: string,
@@ -210,6 +211,7 @@ export class AttendanceController {
       role,
       academicYearId,
       termId,
+      user.id,
     );
   }
 

@@ -31,6 +31,7 @@ export class AssessmentsService {
     studentId: string,
     termId: string,
     role?: string,
+    scopeClassIds?: string[],
   ) {
     const term = await this.prisma.client.term.findFirst({
       where: {
@@ -75,6 +76,9 @@ export class AssessmentsService {
       throw new NotFoundException(
         "Student has no enrollment in the selected academic term.",
       );
+    }
+    if (role === "teacher" && !scopeClassIds?.includes(enrollment.classId)) {
+      throw new NotFoundException("Student report not found.");
     }
 
     const scores = await this.prisma.client.assessmentScore.findMany({

@@ -30,6 +30,7 @@ import {
 } from "@schoolhub/shared";
 import { AssessmentEntryService } from "./assessment-entry.service.js";
 import { AssessmentMarksImportService } from "./assessment-marks-import.service.js";
+import { TeacherScopeService } from "../../common/scope/teacher-scope.service.js";
 import type { School } from "@prisma/client";
 
 @Controller("assessments")
@@ -39,6 +40,7 @@ export class AssessmentsController {
     private readonly assessmentsService: AssessmentsService,
     private readonly entry: AssessmentEntryService,
     private readonly marksImport: AssessmentMarksImportService,
+    private readonly teacherScope: TeacherScopeService,
   ) {}
 
   /** The marks screen for one class and subject: roster, applicable assessments, marks and totals. */
@@ -119,17 +121,22 @@ export class AssessmentsController {
 
   @Get("student/:studentId/report")
   @Roles("owner", "admin", "headteacher", "teacher")
-  getStudentReport(
+  async getStudentReport(
     @CurrentSchool() school: School,
     @Param("studentId") studentId: string,
     @Query("termId") termId: string,
     @CurrentSchoolRole() role: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
+    const classIds = role === "teacher"
+      ? await this.teacherScope.getTaughtClassIds(school.id, user.id)
+      : undefined;
     return this.assessmentsService.getStudentReportCard(
       school.id,
       studentId,
       termId,
       role,
+      classIds,
     );
   }
 }

@@ -229,6 +229,7 @@ export class AttendanceService {
     role?: string,
     academicYearId?: string,
     termId?: string,
+    userId?: string,
   ) {
     const { academicYear, term } = await this.resolveAcademicContext(
       schoolId,
@@ -236,6 +237,22 @@ export class AttendanceService {
       termId,
       role,
     );
+    if (role === "teacher") {
+      const taught = userId ? await this.teacherScope.getTaughtClassIds(schoolId, userId) : [];
+      const enrollment = taught.length ? await this.prisma.client.enrollment.findFirst({
+        where: {
+          studentId,
+          classId: { in: taught },
+          academicYearId: academicYear.id,
+          termId: term.id,
+          status: "ACTIVE",
+          student: { schoolId, deletedAt: null },
+          class: { schoolId, deletedAt: null },
+        },
+        select: { id: true },
+      }) : null;
+      if (!enrollment) throw new NotFoundException("Student attendance not found.");
+    }
     // Feature disabled by default: preserve the original recorded-register calculation.
     // The legacy denominator is only the number of saved entries, never inferred school days.
     const policy = await this.calendarService.getPolicy(schoolId);
