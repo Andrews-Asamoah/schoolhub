@@ -778,7 +778,7 @@ export class FinanceExportsService {
       select: { month: true, year: true, status: true, payslips: {
         where: { schoolId: context.schoolId },
         select: {
-          basicSalary: true, allowances: true, grossSalary: true, ssnitEmployee: true, ssnitEmployer: true, incomeTax: true,
+          basicSalary: true, allowances: true, grossSalary: true, ssnitEmployee: true, ssnitEmployer: true, incomeTax: true, tier2Contribution: true,
           residency: true, teacherId: true, staffId: true,
           staff: { select: { staffId: true, staffNumber: true, profile: { select: { firstName: true, lastName: true } } } },
           teacher: { select: { teacherId: true, staffNumber: true, firstName: true, lastName: true, profile: { select: { firstName: true, lastName: true } } } },
@@ -800,6 +800,10 @@ export class FinanceExportsService {
     const sealedBy = new Map(details.map(detail => [
       detail.teacherId ? `TEACHER:${detail.teacherId}` : `STAFF:${detail.staffId}`, detail.encryptedData,
     ]));
+    // Tier 2 is paid to the private trustee, so it must come out of what goes to SSNIT.
+    if (type === "ssnit" && run.payslips.some(slip => slip.tier2Contribution === null)) {
+      throw new BadRequestException("This run has no saved Tier 2 allocation, so the SSNIT amount cannot be worked out. Generate a new draft with an approved Tier 2 scheme.");
+    }
     const field = type === "paye" ? "tin" : "ssnitNumber";
     const label = type === "paye" ? "TIN" : "SSNIT number";
     const missing: string[] = [];
@@ -819,7 +823,8 @@ export class FinanceExportsService {
         ? [index + 1, name, employeeNumber, identifier, slip.residency === "RESIDENT" ? "Resident" : "Non-resident",
           Number(slip.basicSalary), Number(slip.allowances), Number(slip.grossSalary), Number(slip.ssnitEmployee), Number(slip.incomeTax)]
         : [index + 1, name, employeeNumber, identifier, Number(slip.basicSalary), Number(slip.ssnitEmployee), Number(slip.ssnitEmployer),
-          Number(slip.ssnitEmployee) + Number(slip.ssnitEmployer)];
+          Number(slip.tier2Contribution),
+          slip.ssnitEmployee.plus(slip.ssnitEmployer).minus(slip.tier2Contribution!).toNumber()];
     });
     if (missing.length) {
       const shown = missing.slice(0, 5).join(", ") + (missing.length > 5 ? `, and ${missing.length - 5} more` : "");
@@ -835,9 +840,9 @@ export class FinanceExportsService {
       reportInfo: this.statutoryInfo(school.name, period, recordId, context, "Confidential tax information. File with the Ghana Revenue Authority by the 15th of the following month."),
     } : {
       title: "SSNIT Tier 1 schedule",
-      headers: ["No.", "Employee", "Staff number", "SSNIT number", "Basic salary (GHS)", "Employee contribution (GHS)", "Employer contribution (GHS)", "Total contribution (GHS)"],
-      columnTypes: ["number", "text", "text", "text", "money", "money", "money", "money"],
-      rows, totalColumns: [4, 5, 6, 7],
+      headers: ["No.", "Employee", "Staff number", "SSNIT number", "Basic salary (GHS)", "Employee contribution (GHS)", "Employer contribution (GHS)", "Less Tier 2 (GHS)", "Payable to SSNIT (GHS)"],
+      columnTypes: ["number", "text", "text", "text", "money", "money", "money", "money", "money"],
+      rows, totalColumns: [4, 5, 6, 7, 8],
       reportInfo: this.statutoryInfo(school.name, period, recordId, context, "Confidential pension information. Pay and file with SSNIT by the 14th of the following month."),
     });
     await this.auditExport(context, `statutory-return-${type}.xlsx`, rows.length, { recordId });

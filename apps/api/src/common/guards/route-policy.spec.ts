@@ -3,6 +3,13 @@ import { RequestMethod } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it, vi } from 'vitest';
 
+// Vite provides import.meta.glob to tests; the API's TypeScript config does not declare it.
+declare global {
+  interface ImportMeta {
+    glob(pattern: string, options: { eager: true }): Record<string, unknown>;
+  }
+}
+
 vi.mock('../../env.js', () => ({ env: {} }));
 const modules = import.meta.glob('../../**/*.controller.ts', { eager: true }) as Record<string, Record<string, unknown>>;
 

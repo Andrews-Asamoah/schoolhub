@@ -49,7 +49,10 @@ export function resolvePayrollSettings(
   }
   const tax = choose(taxRows, "PAYE tax schedule");
   const bands = assertValidTaxBands(tax.bands);
-  const keys = [...new Set(schemeRows.map(row => row.key))];
+  // The statutory schemes must resolve once configured. Any other scheme that was ended with no
+  // successor simply stops applying, so it cannot block every later payroll run.
+  const statutory = new Set(["SSNIT_TIER1", "SSNIT_TIER2"]);
+  const keys = [...new Set(schemeRows.filter(row => statutory.has(row.key) || applies(row, periodEnd)).map(row => row.key))];
   if (!keys.length) throw new BadRequestException("No payroll contribution schemes configured.");
   const selected = keys.map(key => choose(schemeRows.filter(row => row.key === key), `contribution scheme ${key}`));
   if (!selected.some(s => s.key === "SSNIT_TIER1")) throw new BadRequestException("Approved SSNIT_TIER1 contribution scheme is missing.");

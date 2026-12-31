@@ -4259,10 +4259,17 @@ export class FinanceService {
     });
     if (!payroll) throw new NotFoundException("Payroll run not found.");
     if (payroll.status === "DRAFT" && input.status === "CANCELLED") {
-      return db.payrollRecord.update({
-        where: { id: payroll.id, schoolId, status: "DRAFT" },
-        data: { status: "CANCELLED" },
-        include: { payslips: true, _count: { select: { payslips: true } } },
+      return db.$transaction(async (tx) => {
+        const cancelled = await tx.payrollRecord.update({
+          where: { id: payroll.id, schoolId, status: "DRAFT" },
+          data: { status: "CANCELLED" },
+          include: { payslips: true, _count: { select: { payslips: true } } },
+        });
+        await this.writeAudit(tx, {
+          actorId, schoolId, action: "UPDATE", entityType: "PAYROLL_RECORD", entityId: payroll.id,
+          oldValues: { status: "DRAFT" }, newValues: { status: "CANCELLED" },
+        });
+        return cancelled;
       });
     }
     if (payroll.status === "APPROVED" && input.status === "PAID") {

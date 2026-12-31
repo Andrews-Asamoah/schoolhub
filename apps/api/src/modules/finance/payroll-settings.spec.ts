@@ -35,6 +35,15 @@ describe("P1 approved payroll settings resolution", () => {
     const local = { ...tax, schoolId: "school" };
     expect(() => resolvePayrollSettings("school", new Date("2027-01-31T00:00:00Z"), [tax, local, { ...local, id: "dup" }], [tier])).toThrow(/overlapping/);
   });
+  it("does not let an ended voluntary scheme block later payroll", () => {
+    const ended = { ...tier, id: "t3", key: "TIER3", effectiveTo: new Date("2026-10-31T00:00:00Z") };
+    const result = resolvePayrollSettings("school", new Date("2027-01-31T00:00:00Z"), [tax], [tier, ended]);
+    expect(result.settings.schemes.map(s => s.key)).toEqual(["SSNIT_TIER1"]);
+  });
+  it("still blocks when a statutory scheme has lapsed", () => {
+    const lapsed = { ...tier, id: "t2", key: "SSNIT_TIER2", effectiveTo: new Date("2026-10-31T00:00:00Z") };
+    expect(() => resolvePayrollSettings("school", new Date("2027-01-31T00:00:00Z"), [tax], [tier, lapsed])).toThrow(/SSNIT_TIER2/);
+  });
   it("prefers an approved school-specific override", () => {
     const result = resolvePayrollSettings("school", new Date("2027-01-31T00:00:00Z"), [tax, { ...tax, id: "local", schoolId: "school" }], [tier]);
     expect(result.taxScheduleId).toBe("local");

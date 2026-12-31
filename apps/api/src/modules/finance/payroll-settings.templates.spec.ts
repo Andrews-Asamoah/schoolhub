@@ -27,6 +27,7 @@ describe("Ghana starter payroll templates", () => {
     const [tier1, tier2] = ghanaSchemeTemplates("2026-01-01");
     expect(tier1!.key).toBe("SSNIT_TIER1");
     expect([tier2!.employeeRate, tier2!.employerRate, tier2!.memoRate]).toEqual(["0", "0", "5"]);
+    expect([tier1!.insurableMax, tier2!.insurableMax]).toEqual(["69000", "69000"]);
     expect(GHANA_PAYE_2026.sourceNote.length).toBeGreaterThan(20);
   });
 });

@@ -104,6 +104,7 @@ describe.skipIf(!enabled)("payroll salary register and Tier 2 on PostgreSQL", { 
     const replacement = await service.generatePayrollDraft(schoolId, maker, period);
     const recordId = replacement.payrollRecord.id;
     expect(replacement.payrollRecord.runNumber).toBe(2);
+    expect(await db.auditLog.count({ where: { schoolId, entityType: "PAYROLL_RECORD", entityId: first.payrollRecord.id } })).toBe(1);
     await expect(service.transitionPayroll(schoolId, recordId, { status: "APPROVED" }, accountant)).rejects.toThrow(/cannot approve/);
     await expect(service.transitionPayroll(schoolId, recordId, { status: "APPROVED" }, { ...accountant, role: "owner" }))
       .rejects.toThrow(/cannot approve/);
@@ -130,6 +131,14 @@ describe.skipIf(!enabled)("payroll salary register and Tier 2 on PostgreSQL", { 
     expect(staffRow.getCell(7).value).toBe(Number(slip.tier2Contribution));
     expect(slip.tier2Contribution?.toFixed(2)).toBe(slip.basicSalary.mul(0.05).toFixed(2));
     expect(slip.ssnitEmployee.toFixed(2)).toBe(slip.basicSalary.mul(0.055).toFixed(2));
+
+    const ssnitFile = await exports.payrollStatutoryReturnExcel(context, recordId, "ssnit");
+    const ssnitBook = new ExcelJS.Workbook();
+    await ssnitBook.xlsx.load(ssnitFile.buffer as unknown as ArrayBuffer);
+    const ssnitSheet = ssnitBook.worksheets[0]!;
+    const ssnitRow = [ssnitSheet.getRow(2), ssnitSheet.getRow(3)].find(row => row.getCell(4).value === "00001111")!;
+    // SSNIT receives 13.5% of basic; the other 5% of the 18.5% goes to the Tier 2 trustee.
+    expect(ssnitRow.getCell(9).value).toBe(slip.basicSalary.mul(0.135).toDecimalPlaces(2).toNumber());
 
     await service.transitionPayroll(schoolId, recordId, { status: "PAID", paymentMethod: "BANK_TRANSFER" }, accountant);
     const posting = await db.transaction.findFirstOrThrow({ where: { schoolId, referenceId: recordId, description: "Allocate Tier 2 pension contributions" } });

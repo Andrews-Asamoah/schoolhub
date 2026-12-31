@@ -12,6 +12,7 @@ const GRA_PAYE_SOURCE =
 const SSNIT_SOURCE =
   "National Pensions Act, 2008 (Act 766): 5.5% employee and 13% employer on basic salary under the combined SSNIT "
   + "scheme; the Tier 2 share (5% of basic salary) is carved out of it and shown as a memo allocation. "
+  + "Maximum insurable earnings are GHS 69,000 a month from 1 January 2026. "
   + "Confirm against the current SSNIT circular before approving.";
 
 export const GHANA_PAYE_2026: Omit<TaxScheduleDraftInput, "effectiveFrom" | "effectiveTo"> & { effectiveFrom: string } = {
@@ -34,12 +35,12 @@ export function ghanaSchemeTemplates(effectiveFrom: string): ContributionSchemeD
   return [
     {
       key: "SSNIT_TIER1", label: "SSNIT (combined Tier 1)", trustee: "SSNIT", base: "BASIC",
-      employeeRate: "5.5", employerRate: "13", memoRate: "0", employeeShareTaxDeductible: true,
+      employeeRate: "5.5", employerRate: "13", memoRate: "0", employeeShareTaxDeductible: true, insurableMax: "69000",
       effectiveFrom, sourceNote: SSNIT_SOURCE,
     },
     {
       key: "SSNIT_TIER2", label: "Tier 2 allocation (memo)", trustee: null, base: "BASIC",
-      employeeRate: "0", employerRate: "0", memoRate: "5", employeeShareTaxDeductible: false,
+      employeeRate: "0", employerRate: "0", memoRate: "5", employeeShareTaxDeductible: false, insurableMax: "69000",
       effectiveFrom, sourceNote: SSNIT_SOURCE,
     },
   ];
