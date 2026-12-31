@@ -108,7 +108,7 @@ test("a detail can return to a tab without stacking a second tab bar", async () 
     { initialUrl: "/" },
   );
   await act(async () => router.push("/(guardian)/ward/1"));
-  await act(async () => router.dismissTo("/(guardian)/attendance-history"));
+  await act(async () => router.dismissTo("/(guardian)/(tabs)/attendance-history"));
   expect(screen).toHavePathname("/attendance-history");
   // Back returns to the previous tab, not to the child profile.
   await testRouter.back("/");

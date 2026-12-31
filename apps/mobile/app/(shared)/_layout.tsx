@@ -7,8 +7,14 @@ export default function SharedLayout() {
   const pathname = usePathname();
   const { id } = useLocalSearchParams<{ id?: string }>();
   if (!activeRole) return <Redirect href="/" />;
-  if (pathname === "/messages")
-    return <Redirect href={`/(${activeRole})/${activeRole}-messages`} />;
+  if (pathname === "/messages") {
+    const messagesHref = {
+      teacher: "/(teacher)/teacher-messages",
+      student: "/(student)/student-messages",
+      guardian: "/(guardian)/guardian-messages",
+    } as const;
+    return <Redirect href={messagesHref[activeRole]} />;
+  }
   const path =
     pathname.startsWith("/announcements/") && id
       ? `/announcements/${id}`

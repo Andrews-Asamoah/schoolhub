@@ -22,7 +22,7 @@ export default function TeacherTabs() {
           tabBar={(props) => (
             <PortalTabBar
               {...props}
-              preloadFromHome="/(teacher)/teacher-classes"
+              preloadFromHome="/(teacher)/(tabs)/teacher-classes"
             />
           )}
           screenOptions={{ headerShown: false, lazy: true }}

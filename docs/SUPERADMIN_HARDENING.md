@@ -32,5 +32,6 @@
 
 * **Two-factor authentication** for super-admins: needs Better Auth's `twoFactor` plugin, a schema migration, enrolment + sign-in UI and recovery codes. Highest-value next step.
 * **Distributed rate limiting:** Better Auth's limiter and the throttler use in-memory storage. Use Redis when running more than one API instance.
-* **Plan limits** (max students/teachers) are not enforced.
+* Capacity limits for students, teachers, guardians, and staff are enforced on the inspected creation paths through `assertSubscriptionCapacity`. Storage uploads enforce the plan's `maxStorageMb` across public and private school objects through `StorageQuotaService`. These checks do not establish that every historical object or every write path has been audited.
+* `SubscriptionPlan.features` remains a free-form string list. Desktop entitlement checks consume it, but a general typed feature catalogue and school-level override model are not implemented.
 * Remaining raw-colour classes in other pages (`pnpm --filter @schoolhub/web lint:theme`); the files touched here are clean.

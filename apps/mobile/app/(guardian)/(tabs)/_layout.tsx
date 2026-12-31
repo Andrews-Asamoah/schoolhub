@@ -22,7 +22,7 @@ export default function GuardianTabs() {
           tabBar={(props) => (
             <PortalTabBar
               {...props}
-              preloadFromHome="/(guardian)/attendance-history"
+              preloadFromHome="/(guardian)/(tabs)/attendance-history"
             />
           )}
           screenOptions={{ headerShown: false, lazy: true }}

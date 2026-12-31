@@ -178,7 +178,7 @@ export function TeacherHome() {
         </QueryState>
         <LinkButton
           label="View assignments"
-          href="/(teacher)/teacher-assignments"
+          href="/(teacher)/(tabs)/teacher-assignments"
         />
       </Panel>
     </TeacherPage>

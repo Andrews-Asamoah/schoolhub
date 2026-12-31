@@ -16,7 +16,7 @@ jest.mock("@/theme/theme", () => {
 
 test("back goes back when there is history", async () => {
   jest.mocked(router.canGoBack).mockReturnValue(true);
-  await render(<HeaderBackButton fallback="/(student)" />);
+  await render(<HeaderBackButton fallback="/(student)/(tabs)" />);
   await fireEvent.press(screen.getByRole("button", { name: "Go back" }));
   expect(router.back).toHaveBeenCalledTimes(1);
   expect(router.replace).not.toHaveBeenCalled();
@@ -24,7 +24,7 @@ test("back goes back when there is history", async () => {
 
 test("back falls back to the given route when the stack is empty", async () => {
   jest.mocked(router.canGoBack).mockReturnValue(false);
-  await render(<HeaderBackButton fallback="/(student)" />);
+  await render(<HeaderBackButton fallback="/(student)/(tabs)" />);
   await fireEvent.press(screen.getByRole("button", { name: "Go back" }));
-  expect(router.replace).toHaveBeenCalledWith("/(student)");
+  expect(router.replace).toHaveBeenCalledWith("/(student)/(tabs)");
 });

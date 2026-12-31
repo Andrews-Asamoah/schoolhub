@@ -204,8 +204,8 @@ The API package also defines focused build, lint, unit-test, and end-to-end-test
 
 ## 8. Current boundaries and growth points
 
-- There is no implemented desktop or mobile client yet; bearer auth and Tauri origins are enabling backend configuration, not proof of a shipped native app.
-- The web route tree and dashboard are currently small scaffolding around sign-in and a current-school request. Complete domain workflows and populated dashboard metrics remain to be built.
-- Several Prisma areas (for example inventory, payroll, support, notifications, and clubs) are represented in the data schema but do not have corresponding Nest feature modules in the current application composition.
+- The repository includes web, Expo/React Native mobile, and Tauri desktop applications. Mobile implements teacher, student, and guardian portals; desktop reuses the web application. Native release and device acceptance still require separate validation.
+- Web and mobile contain implemented school workflows. Portal coverage differs by client, so consult each application's route tree and feature modules before assuming parity.
+- Some Prisma areas may still have incomplete workflow coverage. Confirm the current Nest module and route inventory before treating a schema model as an implemented product feature.
 - Keep new API features tenant-scoped: add a domain module, guard its routes, pass the resolved school/user from request context, validate inputs using shared schemas, and enforce role requirements for writes.
 - When adding a new shared request shape, add it to `packages/shared` and consume it from both the API and client where appropriate, while always validating on the server.
