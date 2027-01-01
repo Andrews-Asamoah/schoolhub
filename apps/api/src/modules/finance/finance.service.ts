@@ -4073,11 +4073,11 @@ export class FinanceService {
       const [teachers, staff, periodYear] = await Promise.all([
         db.teacher.findMany({
           where: { schoolId, isActive: true, deletedAt: null },
-          select: { id: true, monthlySalary: true },
+          select: { id: true, monthlySalary: true, profileId: true, firstName: true, lastName: true },
         }),
         db.staff.findMany({
           where: { schoolId, isActive: true, deletedAt: null },
-          select: { id: true, monthlySalary: true },
+          select: { id: true, monthlySalary: true, profileId: true },
         }),
         db.academicYear.findFirst({
           where: { schoolId, startDate: { lte: periodEnd }, endDate: { gte: periodEnd } },
@@ -4102,6 +4102,16 @@ export class FinanceService {
       ];
       if (!eligible.length) {
         throw new BadRequestException("No active teachers or staff have a positive monthly salary. Add salary details before generating payroll.");
+      }
+
+      // One account may hold both a teacher and a staff record. Never guess which salary is right.
+      const paidAsStaff = new Set(staff.filter(person => Number(person.monthlySalary ?? 0) > 0).map(person => person.profileId));
+      const twice = teachers.filter(person => person.profileId && Number(person.monthlySalary ?? 0) > 0 && paidAsStaff.has(person.profileId));
+      if (twice.length) {
+        const names = twice.slice(0, 5).map(person => [person.firstName, person.lastName].filter(Boolean).join(" ") || "An employee");
+        throw new BadRequestException(
+          `${names.join(", ")}${twice.length > 5 ? ` and ${twice.length - 5} more` : ""} would be paid twice: there is a salary on both the teacher and the staff record. Set one of the two salaries to zero, then generate the draft again.`,
+        );
       }
 
       const payslips = eligible.map((person) => {
@@ -4178,11 +4188,11 @@ export class FinanceService {
   async transitionPayroll(
     schoolId: string,
     payrollRecordId: string,
-    input: { status: "APPROVED" | "PAID" | "CANCELLED"; paymentMethod?: string },
+    input: { status: "APPROVED" | "PAID" | "CANCELLED"; paymentMethod?: string; reason?: string },
     actor: { id: string; role: string | undefined },
   ) {
     const actorId = actor.id;
-    if (input.status !== "APPROVED" && actor.role !== "accountant") {
+    if (input.status === "PAID" && actor.role !== "accountant") {
       throw new ForbiddenException("Only the school accountant can cancel a draft or confirm disbursement.");
     }
     const db = this.prisma.client;
@@ -4212,8 +4222,13 @@ export class FinanceService {
           select: {
             grossSalary: true, netSalary: true, incomeTax: true,
             ssnitEmployee: true, ssnitEmployer: true, otherDeductions: true,
+            teacher: { select: { profileId: true } }, staff: { select: { profileId: true } },
           },
         });
+        const paidProfiles = approvalSlips.map(slip => slip.teacher?.profileId ?? slip.staff?.profileId).filter(Boolean);
+        if (new Set(paidProfiles).size !== paidProfiles.length) {
+          throw new BadRequestException("This draft pays one person twice. Cancel it, set one of their two salaries to zero and generate it again.");
+        }
         if (approvalSlips.length !== payroll._count.payslips) {
           throw new ConflictException("Payroll payslips changed during approval. Refresh and review the run.");
         }
@@ -4267,6 +4282,12 @@ export class FinanceService {
       select: { id: true, status: true },
     });
     if (!payroll) throw new NotFoundException("Payroll run not found.");
+    if (payroll.status === "APPROVED" && input.status === "CANCELLED") {
+      return this.cancelApprovedPayroll(schoolId, payroll.id, input.reason, actor);
+    }
+    if (input.status === "CANCELLED" && actor.role !== "accountant") {
+      throw new ForbiddenException("Only the school accountant can cancel a draft or confirm disbursement.");
+    }
     if (payroll.status === "DRAFT" && input.status === "CANCELLED") {
       return db.$transaction(async (tx) => {
         const cancelled = await tx.payrollRecord.update({
@@ -4443,6 +4464,43 @@ export class FinanceService {
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     }
     throw new BadRequestException(`Payroll cannot move from ${payroll.status} to ${input.status}.`);
+  }
+
+  /**
+   * An approved run that has not been paid has posted nothing to the ledger, so it can be withdrawn
+   * and generated again. It takes someone other than the preparer, and a recorded reason.
+   */
+  private async cancelApprovedPayroll(
+    schoolId: string,
+    payrollRecordId: string,
+    reason: string | undefined,
+    actor: { id: string; role: string | undefined },
+  ) {
+    const why = reason?.trim() ?? "";
+    if (why.length < 10) throw new BadRequestException("Say why this approved run is being cancelled (at least 10 characters).");
+    return withSerializableRetry(() => this.prisma.client.$transaction(async (tx) => {
+      const run = await tx.payrollRecord.findFirst({
+        where: { id: payrollRecordId, schoolId }, select: { status: true, processedById: true },
+      });
+      if (run?.status !== "APPROVED") throw new BadRequestException("Only an approved, unpaid payroll run can be cancelled this way.");
+      const setting = await loadApprovalSetting(tx, schoolId, "PAYROLL_RUN");
+      if (actor.role !== "owner" && !mayApprovePayrollRun(setting, actor.role)) {
+        throw new ForbiddenException("Only the owner or a payroll approver can cancel an approved run.");
+      }
+      if (run.processedById === actor.id) {
+        throw new ForbiddenException("Someone other than the person who prepared this payroll must cancel it.");
+      }
+      const cancelled = await tx.payrollRecord.update({
+        where: { id: payrollRecordId, schoolId, status: "APPROVED" },
+        data: { status: "CANCELLED" },
+        include: { payslips: true, _count: { select: { payslips: true } } },
+      });
+      await this.writeAudit(tx, {
+        actorId: actor.id, schoolId, action: "UPDATE", entityType: "PAYROLL_RECORD", entityId: payrollRecordId,
+        oldValues: { status: "APPROVED" }, newValues: { status: "CANCELLED", reason: why },
+      });
+      return cancelled;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   }
 
   listOwnTeacherPayslips(schoolId: string, userId: string) {

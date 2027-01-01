@@ -79,6 +79,7 @@ const payrollDraftSchema = z.object({
 const payrollTransitionSchema = z.object({
   status: z.enum(["APPROVED", "PAID", "CANCELLED"]),
   paymentMethod: z.enum(["CASH", "BANK_TRANSFER", "CHEQUE", "MOBILE_MONEY", "CARD", "ONLINE", "OTHER"]).optional(),
+  reason: z.string().trim().min(10, "Give a reason of at least 10 characters.").max(500).optional(),
 });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format: YYYY-MM-DD");
 const rate = z.string().regex(/^\d{1,3}(?:\.\d{1,3})?$/, "Enter a percentage with up to three decimals.");
@@ -832,7 +833,7 @@ export class FinanceController {
   recordPayment(
     @CurrentSchool() school: School,
     @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(recordPaymentSchema)) body: RecordPaymentInput,
+    @Body(new ZodValidationPipe(recordPaymentSchema.required({ idempotencyKey: true }))) body: RecordPaymentInput,
   ) {
     return this.financeService.recordPayment(school.id, user.id, body);
   }
