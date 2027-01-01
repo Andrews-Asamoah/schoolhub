@@ -9,6 +9,7 @@ import type { School, Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import type { AuthenticatedUser } from "../../common/decorators/current-user.decorator.js";
 import { TeacherScopeService } from "../../common/scope/teacher-scope.service.js";
+import { guardianOnlyLockedOut } from "../../common/guards/guardian-access.js";
 import { richTextPlainText, sanitizeRichText } from "../../common/rich-text.js";
 
 const ALL_ROLES = ["owner", "admin", "headteacher", "teacher", "accountant", "staff", "student", "guardian"];
@@ -89,7 +90,8 @@ export class MessagesService {
       orderBy: { user: { name: "asc" } },
       take: 200,
     });
-    return members.map(({ userId: id, role: primaryRole, roles, user }) => ({
+    const lockedOut = await guardianOnlyLockedOut(this.prisma.client, members, schoolId);
+    return members.filter(member => !lockedOut.has(member.userId)).map(({ userId: id, role: primaryRole, roles, user }) => ({
       ...user,
       id,
       role: primaryRole,
@@ -117,8 +119,14 @@ export class MessagesService {
     const families = role === "teacher" ? await this.getTeacherFamilyRecipients(schoolId, userId) : undefined;
     return Promise.all(groups.map(async (group) => ({
       group,
-      count: await this.prisma.client.member.count({ where: this.groupWhere(organizationId, userId, group, families) }),
+      count: await this.countReachable(schoolId, this.groupWhere(organizationId, userId, group, families)),
     })));
+  }
+
+  private async countReachable(schoolId: string, where: Prisma.memberWhereInput) {
+    const members = await this.prisma.client.member.findMany({ where, select: { userId: true, role: true, roles: true } });
+    const lockedOut = await guardianOnlyLockedOut(this.prisma.client, members, schoolId);
+    return members.filter(member => !lockedOut.has(member.userId)).length;
   }
 
   /**
@@ -284,9 +292,10 @@ export class MessagesService {
             ...(teacherTargets.length ? [{ userId: { in: teacherTargets } }] : []),
           ],
         },
-        select: { userId: true },
+        select: { userId: true, role: true, roles: true },
       });
-      const recipientIds = [...new Set(memberships.map(({ userId }) => userId))];
+      const lockedOut = await guardianOnlyLockedOut(tx, memberships, school.id);
+      const recipientIds = [...new Set(memberships.map(({ userId }) => userId).filter(id => !lockedOut.has(id)))];
       if (!group && recipientIds.length !== individualIds.length) {
         throw new ForbiddenException("Every recipient must be an active, permitted member of this school.");
       }

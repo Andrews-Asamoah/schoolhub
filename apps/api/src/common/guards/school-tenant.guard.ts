@@ -13,6 +13,7 @@ import { evaluateSubscriptionAccess, PLATFORM_STAFF_ROLE, SUBSCRIPTION_INACTIVE 
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { actorFromRequest, writeAudit } from "../audit/audit.js";
 import { ALLOW_INACTIVE_SUBSCRIPTION } from "../decorators/allow-inactive-subscription.decorator.js";
+import { deactivatedGuardianIds } from "./guardian-access.js";
 import { assertPasswordChangeNotPending } from "./password-change.js";
 import {
   assertTwoFactorEnabled,
@@ -226,10 +227,19 @@ export class SchoolTenantGuard implements CanActivate {
 
       const availableRoles = new Set([member.role, ...member.roles]);
       const requestedRole = request.headers["x-school-role"];
-      const activeRole =
-        typeof requestedRole === "string" && requestedRole.length > 0
-          ? requestedRole
-          : member.role;
+      const explicitRole = typeof requestedRole === "string" && requestedRole.length > 0;
+      let activeRole = explicitRole ? requestedRole as string : member.role;
+      // A deactivated guardian loses the guardian role, and with it all access if they hold no other.
+      if (availableRoles.has("guardian") && (activeRole === "guardian" || availableRoles.size === 1)) {
+        const school = await this.prisma.client.school.findUnique({ where: { organizationId }, select: { id: true } });
+        if (school && (await deactivatedGuardianIds(this.prisma.client, [user.id], school.id)).has(user.id)) {
+          const otherRole = [...availableRoles].find(role => role !== "guardian");
+          if (explicitRole || !otherRole) {
+            throw new ForbiddenException("Your guardian access to this school has been deactivated.");
+          }
+          activeRole = otherRole;
+        }
+      }
       if (!availableRoles.has(activeRole)) {
         throw new ForbiddenException(
           "The selected role is not assigned to your school account.",

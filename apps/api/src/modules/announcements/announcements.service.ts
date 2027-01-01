@@ -190,7 +190,7 @@ export class AnnouncementsService {
 
   private async getUserGuardianClassIds(schoolId: string, userId: string) {
     const guardian = await this.prisma.client.guardian.findFirst({
-      where: { schoolId, deletedAt: null, profile: { userId } },
+      where: { schoolId, deletedAt: null, isActive: true, profile: { userId } },
       select: {
         students: {
           where: { student: { schoolId, deletedAt: null, status: "ACTIVE" } },

@@ -860,7 +860,10 @@ export class AcademicsService {
     }
     if (role === "guardian" && userId) {
       const wards = await this.prisma.client.guardianStudent.findMany({
-        where: { guardian: { schoolId, deletedAt: null, profile: { userId } } },
+        where: {
+          guardian: { schoolId, deletedAt: null, isActive: true, profile: { userId } },
+          student: { schoolId, deletedAt: null },
+        },
         select: { studentId: true },
       });
       return wards.map(({ studentId }) => studentId);

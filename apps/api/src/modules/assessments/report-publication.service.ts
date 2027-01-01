@@ -124,7 +124,7 @@ export class ReportPublicationService {
   async getGuardianPublishedReports(schoolId: string, userId: string) {
     const guardian = await this.prisma.client.guardian.findFirst({
       where: { schoolId, deletedAt: null, isActive: true, profile: { userId } },
-      select: { students: { where: { receiveReports: true }, select: { student: { select: { id: true, admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true } } } } } } },
+      select: { students: { where: { receiveReports: true, student: { schoolId, deletedAt: null } }, select: { student: { select: { id: true, admissionNumber: true, profile: { select: { firstName: true, otherNames: true, lastName: true } } } } } } },
     });
     if (!guardian) throw new NotFoundException("Guardian record not found.");
     const studentIds = guardian.students.map((row) => row.student.id);

@@ -1,3 +1,4 @@
+import { guardianOnlyLockedOut } from '../../common/guards/guardian-access.js';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -580,11 +581,22 @@ export class PeopleService {
   }
 
   async setGuardianStatus(schoolId: string, id: string, isActive: boolean) {
-    const result = await this.prisma.client.guardian.updateMany({
-      where: { id, schoolId, deletedAt: null },
-      data: { isActive },
+    await this.prisma.client.$transaction(async (tx) => {
+      const result = await tx.guardian.updateMany({
+        where: { id, schoolId, deletedAt: null },
+        data: { isActive },
+      });
+      if (!result.count) throw new NotFoundException('Guardian not found.');
+      if (isActive) return;
+      // Sign them out everywhere, unless another role still needs the account.
+      const guardian = await tx.guardian.findUnique({ where: { id }, select: { profile: { select: { userId: true } } } });
+      const userId = guardian?.profile?.userId;
+      if (!userId) return;
+      const member = await tx.member.findUnique({ where: { userId }, select: { userId: true, role: true, roles: true } });
+      if (member && (await guardianOnlyLockedOut(tx, [member], schoolId)).has(userId)) {
+        await tx.session.deleteMany({ where: { userId } });
+      }
     });
-    if (!result.count) throw new NotFoundException('Guardian not found.');
     return this.prisma.client.guardian.findFirstOrThrow({
       where: { id, schoolId },
       select: { id: true, isActive: true },

@@ -1,3 +1,4 @@
+import { deactivatedGuardianIds } from '../../common/guards/guardian-access.js';
 import {
   Injectable,
   Logger,
@@ -198,6 +199,9 @@ export class MobilePushService
       membership.banned ||
       ![membership.role, ...membership.roles].includes(device.role)
     )
+      return;
+    if (device.role === 'guardian'
+      && (await deactivatedGuardianIds(this.prisma.client, [device.userId], device.schoolId)).has(device.userId))
       return;
     if (!notification || /external-exam|bece/i.test(notification.link ?? ''))
       return;

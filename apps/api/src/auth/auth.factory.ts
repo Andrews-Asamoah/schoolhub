@@ -1,4 +1,5 @@
 import { desktopVersionError } from "../common/desktop-policy.js";
+import { guardianOnlyLockedOut } from "../common/guards/guardian-access.js";
 import { sendAccountVerification } from "./verification-mail.js";
 import { nativeAuthOrigin, trustedAuthOrigins } from "./native-auth-origin.js";
 import { originPolicy } from "../common/origin-policy.js";
@@ -499,6 +500,12 @@ export function createAuth(prisma: PrismaLike) {
             });
             if (account?.banned) {
               throw new APIError("FORBIDDEN", { message: "This account has been suspended." });
+            }
+            const membership = await (prisma as unknown as {
+              member: { findUnique: (args: unknown) => Promise<{ userId: string; role: string; roles: string[] } | null> };
+            }).member.findUnique({ where: { userId: session.userId }, select: { userId: true, role: true, roles: true } });
+            if (membership && (await guardianOnlyLockedOut(prisma, [membership])).has(session.userId)) {
+              throw new APIError("FORBIDDEN", { message: "Your access has been deactivated. Please contact the school." });
             }
             const platformAccount = account?.role === "superAdmin" || account?.role === PLATFORM_STAFF_ROLE;
             if (platformAccount && clientPlatform === "desktop") {
