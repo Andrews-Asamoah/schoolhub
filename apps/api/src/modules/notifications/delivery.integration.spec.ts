@@ -218,6 +218,26 @@ describe.skipIf(!enabled)(
         }),
       ).toBe(0);
     });
+    it('sends nothing to a guardian the school has deactivated', async () => {
+      accept();
+      transport.send.mockClear();
+      await db.member.update({ where: { id: run }, data: { role: 'guardian' } });
+      const profile = await db.userProfile.findUniqueOrThrow({ where: { userId } });
+      const guardian = await db.guardian.create({ data: { schoolId, guardianId: run, profileId: profile.id,
+        firstName: 'Test', lastName: 'User', phone: '0241234567', relationshipType: 'GUARDIAN', isActive: false } });
+      try {
+        for (const channel of ['EMAIL', 'SMS']) {
+          const row = await delivery(channel);
+          await service.dispatch(row.id);
+          expect(await db.notificationDelivery.findUniqueOrThrow({ where: { id: row.id } }))
+            .toMatchObject({ status: 'SUPPRESSED', reason: 'MEMBERSHIP_OR_SCHOOL_INACTIVE' });
+        }
+        expect(transport.send).not.toHaveBeenCalled();
+      } finally {
+        await db.guardian.delete({ where: { id: guardian.id } });
+        await db.member.update({ where: { id: run }, data: { role: 'owner' } });
+      }
+    });
     it('commits announcement publication and its audience atomically, including outbox rollback', async () => {
       const authorId = run + '-author';
       await db.user.create({

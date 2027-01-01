@@ -48,19 +48,31 @@ describe("gradeRemark", () => {
 });
 
 describe("overallPositions", () => {
+  const marks = (...rows: [string, number][]) => rows.map(([subjectId, percentage]) => ({ subjectId, percentage }));
+  const compulsory = new Map([["c1", new Set(["maths", "english", "never-assessed"])]]);
+
   it("ranks within each class by average percentage, sharing ties", () => {
     const positions = overallPositions([
-      { id: "a", classId: "c1", subjectPercentages: [90, 80] },
-      { id: "b", classId: "c1", subjectPercentages: [70, 70] },
-      { id: "c", classId: "c1", subjectPercentages: [80, 90] },
-      { id: "d", classId: "c2", subjectPercentages: [40] },
-      { id: "e", classId: "c1", subjectPercentages: [] },
-    ]);
-    expect(positions.get("a")).toBe(1);
-    expect(positions.get("c")).toBe(1);
-    expect(positions.get("b")).toBe(3);
-    expect(positions.get("d")).toBe(1);
-    expect(positions.has("e")).toBe(false);
+      { id: "a", classId: "c1", results: marks(["maths", 90], ["english", 80]) },
+      { id: "b", classId: "c1", results: marks(["maths", 70], ["english", 70]) },
+      { id: "c", classId: "c1", results: marks(["maths", 80], ["english", 90]) },
+      { id: "d", classId: "c2", results: marks(["maths", 40]) },
+    ], compulsory);
+    expect(["a", "c", "b", "d"].map((id) => positions.get(id))).toEqual([1, 1, 3, 1]);
+  });
+  it("ranks everyone, counting a missing compulsory subject as zero", () => {
+    const positions = overallPositions([
+      { id: "full", classId: "c1", results: marks(["maths", 60], ["english", 60]) },
+      { id: "absent", classId: "c1", results: marks(["maths", 99]) }, // (99 + 0) / 2 = 49.5
+    ], compulsory);
+    expect([positions.get("full"), positions.get("absent")]).toEqual([1, 2]);
+  });
+  it("does not add a zero for an elective", () => {
+    const positions = overallPositions([
+      { id: "a", classId: "c1", results: marks(["maths", 70], ["english", 70], ["french", 100]) }, // 80
+      { id: "b", classId: "c1", results: marks(["maths", 75], ["english", 75]) }, // 75, not 50
+    ], compulsory);
+    expect([positions.get("a"), positions.get("b")]).toEqual([1, 2]);
   });
 });
 

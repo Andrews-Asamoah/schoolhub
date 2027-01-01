@@ -131,8 +131,14 @@ export function TwoFactorChallenge({ onVerified, onCancel, allowTrustDevice = fa
             </span>
           </label>
         )}
-        <button type="submit" disabled={!ready || busy} className="superadmin-button-primary flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold disabled:opacity-60">
-          {busy && <LoaderCircle className="size-4 animate-spin" />} {busy ? "Verifying…" : "Verify and sign in"}
+        <button
+          type="submit"
+          disabled={!ready || busy}
+          aria-busy={busy}
+          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition duration-200 hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/25 active:translate-y-0 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:hover:translate-y-0"
+        >
+          {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
+          <span>{busy ? "Verifying…" : "Verify and sign in"}</span>
         </button>
       </form>
 

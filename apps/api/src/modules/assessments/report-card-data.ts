@@ -143,21 +143,28 @@ export function gradeRemark(grade: string | null, scales: readonly { grade: stri
 }
 
 /**
- * Overall class position: pupils ranked by their average subject percentage,
- * with equal averages sharing a position. Only pupils in the batch are ranked.
+ * Overall class position: every pupil is ranked by their average subject percentage, with
+ * equal averages sharing a position. A compulsory subject that anyone in the class has a
+ * result for counts as zero for a pupil with none, so missing work never lifts a position.
+ * Unfinished results count as they stand. Electives count only for those who have them.
  */
 export function overallPositions(
-  pupils: readonly { id: string; classId: string; subjectPercentages: readonly number[] }[],
+  pupils: readonly { id: string; classId: string; results: readonly { subjectId: string; percentage: number }[] }[],
+  compulsoryByClass: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, number> {
   const result = new Map<string, number>();
-  const byClass = new Map<string, { id: string; percentage: number | null }[]>();
-  for (const pupil of pupils) {
-    const average = pupil.subjectPercentages.length
-      ? round2(pupil.subjectPercentages.reduce((sum, value) => sum + value, 0) / pupil.subjectPercentages.length)
-      : null;
-    byClass.set(pupil.classId, [...(byClass.get(pupil.classId) ?? []), { id: pupil.id, percentage: average }]);
+  for (const classId of new Set(pupils.map((pupil) => pupil.classId))) {
+    const classmates = pupils.filter((pupil) => pupil.classId === classId);
+    const assessed = new Set(classmates.flatMap((pupil) => pupil.results.map((row) => row.subjectId)));
+    const required = [...(compulsoryByClass.get(classId) ?? [])].filter((id) => assessed.has(id));
+    const rows = classmates.map((pupil) => {
+      const has = new Set(pupil.results.map((row) => row.subjectId));
+      const subjects = pupil.results.length + required.filter((id) => !has.has(id)).length;
+      const total = pupil.results.reduce((sum, row) => sum + row.percentage, 0);
+      return { id: pupil.id, percentage: subjects ? round2(total / subjects) : null };
+    });
+    for (const [id, position] of rankByPercentage(rows)) result.set(id, position);
   }
-  for (const rows of byClass.values()) for (const [id, position] of rankByPercentage(rows)) result.set(id, position);
   return result;
 }
 

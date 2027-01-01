@@ -219,6 +219,11 @@ export class ReportPublicationService {
         },
       });
       const reportableStudents = students.filter((student) => student.assessmentScores.length > 0);
+      const compulsory = await db.classSubject.findMany({
+        where: { classId: { in: classIds }, isCompulsory: true, subject: { schoolId, deletedAt: null, isActive: true } },
+        select: { classId: true, subjectId: true },
+      });
+      const compulsoryByClass = new Map(classIds.map((classId) => [classId, new Set(compulsory.filter((row) => row.classId === classId).map((row) => row.subjectId))]));
       const [classSizes, attendanceRows] = await Promise.all([
         db.enrollment.groupBy({
           by: ["classId"],
@@ -247,8 +252,10 @@ export class ReportPublicationService {
       ]));
       const positions = overallPositions(reportableStudents.flatMap((student) => {
         const classId = student.enrollments[0]?.class.id;
-        return classId ? [{ id: student.id, classId, subjectPercentages: subjectsByStudent.get(student.id)!.map((row) => row.percentage) }] : [];
-      }));
+        return classId ? [{ id: student.id, classId, results: student.assessmentScores.map((score) => ({
+          subjectId: score.subject.id, percentage: Number(score.percentage),
+        })) }] : [];
+      }), compulsoryByClass);
       if (!reportableStudents.length) {
         throw new BadRequestException("No submitted marks were found for this assessment in the selected classes and term. Teachers must submit their mark sheets before reports can be generated.");
       }

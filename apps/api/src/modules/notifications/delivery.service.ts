@@ -1,3 +1,4 @@
+import { guardianOnlyLockedOut } from '../../common/guards/guardian-access.js';
 import { SchoolSmsService } from './school-sms.service.js';
 import { evaluateSubscriptionAccess } from '@schoolhub/shared';
 import {
@@ -227,6 +228,7 @@ export class NotificationDeliveryService
         !user ||
         user.banned ||
         !membership ||
+        (await guardianOnlyLockedOut(tx, [membership], row.schoolId)).has(row.userId) ||
         !evaluateSubscriptionAccess(
           school.organization.subscriptionStatus,
           school.organization.expiresAt,
