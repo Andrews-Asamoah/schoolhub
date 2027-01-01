@@ -6,7 +6,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { SidebarUserMenu } from "@/components/ui/sidebar-user-menu";
-import { getOwnPortalItem, getSchoolNavGroupsForRole } from "@/lib/school-navigation";
+import { toNavEntries } from "@/lib/navigation-hubs";
+import { usePinnedPages } from "@/lib/pinned-pages";
+import { getOwnPortalItem, getSchoolNavGroupsForRole, getSchoolNavItem } from "@/lib/school-navigation";
 import { schoolRoleLabel, useSchoolRole } from "@/components/school/school-role-switcher";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel,
@@ -41,6 +43,7 @@ export function SchoolSidebar({
   const navGroups = getSchoolNavGroupsForRole(activeRole ?? undefined);
   const ownPortal = getOwnPortalItem(activeRole ?? undefined);
   const activeSection = navGroups.find(group => group.items.some(item => item.id === activePage))?.label ?? null;
+  const { pinned } = usePinnedPages(activeRole);
   const [expandedSection, setExpandedSection] = useState<string | null>(activeSection);
   // Route and role changes reveal the appropriate group, without opening multiple accordions.
   useEffect(() => { setExpandedSection(activeSection); }, [activeSection]);
@@ -78,6 +81,19 @@ export function SchoolSidebar({
             </SidebarMenuButton>
           )}
         </SidebarGroup>
+        {pinned.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Pinned</SidebarGroupLabel>
+            {pinned.flatMap((id) => getSchoolNavItem(id) ?? []).map(({ id, label, icon: Icon }) => (
+              <SidebarMenuButton key={id} asChild active={activePage === id} tooltip={label} className="school-sidebar-nav-item">
+                <Link to="/$page" params={{ page: id }}>
+                  <Icon className="size-[18px] shrink-0" aria-hidden="true" />
+                  <span className="sidebar-expanded min-w-0 flex-1 truncate">{label}</span>
+                </Link>
+              </SidebarMenuButton>
+            ))}
+          </SidebarGroup>
+        )}
         {navGroups.map(group => (
           <SidebarNavSection key={group.label}
             id={group.label} label={group.label}
@@ -85,8 +101,8 @@ export function SchoolSidebar({
             active={group.label === activeSection}
             expanded={expandedSection === group.label}
             onToggle={() => setExpandedSection(current => current === group.label ? null : group.label)}
-            renderItems={flyout => group.items.map(({ id, label, icon: Icon }) => (
-              <SidebarMenuButton key={id} asChild flyout={flyout} active={activePage === id}
+            renderItems={flyout => toNavEntries(group.items).map(({ page: id, label, icon: Icon, pages }) => (
+              <SidebarMenuButton key={id} asChild flyout={flyout} active={pages.some(page => page.id === activePage)}
                 tooltip={label} className="school-sidebar-nav-item">
                 <Link to="/$page" params={{ page: id }}>
                   <Icon className="size-[16px] shrink-0" aria-hidden="true" />

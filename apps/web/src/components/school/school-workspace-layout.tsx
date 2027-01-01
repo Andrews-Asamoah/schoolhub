@@ -15,6 +15,7 @@ import {
 } from "@/components/school/school-organization";
 import { SchoolRoleSwitcher } from "@/components/school/school-role-switcher";
 import { ThemeToggle } from "@/components/school/theme-toggle";
+import { RelatedPages } from "./related-pages";
 import { TwoFactorNudge } from "./two-factor-nudge";
 import { DashboardNotificationsMenu } from "@/components/school/dashboard/dashboard-notifications-menu";
 import { clearPlatformSupportAccess } from "@/lib/platform-support-access";
@@ -143,7 +144,7 @@ export function SchoolWorkspaceLayout({
         
         <div className="min-w-0 flex-1 flex flex-col">
           {/* Top Header Bar (Using the exact same responsive grid structure) */}
-          <header className="sticky top-0 z-30 grid grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-border/70 bg-card/85 px-3 py-2.5 backdrop-blur-xl transition-all  sm:px-6 md:px-8 min-h-[4.5rem]">
+          <header className="sticky top-0 z-30 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-border/70 bg-card/85 px-3 py-2.5 backdrop-blur-xl transition-all  sm:px-6 md:px-8 min-h-[4.5rem]">
             
             {/* 1. Left side: Sidebar trigger & optional desktop breadcrumb */}
             <div className="flex min-w-0 items-center gap-3">
@@ -268,7 +269,7 @@ export function SchoolWorkspaceLayout({
 
             {!organizationLoading &&
               (organizations.length === 1 || isPlatformSupport) &&
-              activeOrganization && <Fragment key={periodVersion}>{children}</Fragment>}
+              activeOrganization && <Fragment key={periodVersion}><RelatedPages activePage={activePage} />{children}</Fragment>}
           </PageContainer>
         </div>
       </div>
