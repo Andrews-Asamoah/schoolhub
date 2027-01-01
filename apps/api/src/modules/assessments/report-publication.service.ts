@@ -250,7 +250,7 @@ export class ReportPublicationService {
           cells: score.componentScores.map((c) => ({ componentId: c.componentId, componentName: c.component.name, weight: Number(c.component.weight), marksObtained: Number(c.marksObtained), maxMarks: Number(c.maxMarks), percentage: Number(c.percentage), scopeKey: c.scopeKey })),
         })),
       ]));
-      const positions = overallPositions(reportableStudents.flatMap((student) => {
+      const standings = overallPositions(reportableStudents.flatMap((student) => {
         const classId = student.enrollments[0]?.class.id;
         return classId ? [{ id: student.id, classId, results: student.assessmentScores.map((score) => ({
           subjectId: score.subject.id, percentage: Number(score.percentage),
@@ -282,7 +282,7 @@ export class ReportPublicationService {
             student: { id: student.id, class: classRow },
             academicYearId: set.academicYearId,
             termId: set.termId,
-            summary: buildSummary(subjects, positions.get(student.id) ?? null, classRow ? (sizeByClass.get(classRow.id) ?? 0) : 0),
+            summary: buildSummary(subjects, standings.get(student.id), classRow ? (sizeByClass.get(classRow.id) ?? 0) : 0),
             attendance: summariseAttendance(statusesByStudent.get(student.id) ?? []),
             subjects,
             // The scale the grades came from, kept in the sealed snapshot so the printed report can explain them.

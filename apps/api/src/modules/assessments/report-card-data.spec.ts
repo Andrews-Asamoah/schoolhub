@@ -58,21 +58,23 @@ describe("overallPositions", () => {
       { id: "c", classId: "c1", results: marks(["maths", 80], ["english", 90]) },
       { id: "d", classId: "c2", results: marks(["maths", 40]) },
     ], compulsory);
-    expect(["a", "c", "b", "d"].map((id) => positions.get(id))).toEqual([1, 1, 3, 1]);
+    expect(["a", "c", "b", "d"].map((id) => positions.get(id)?.position)).toEqual([1, 1, 3, 1]);
   });
   it("ranks everyone, counting a missing compulsory subject as zero", () => {
     const positions = overallPositions([
       { id: "full", classId: "c1", results: marks(["maths", 60], ["english", 60]) },
-      { id: "absent", classId: "c1", results: marks(["maths", 99]) }, // (99 + 0) / 2 = 49.5
+      { id: "absent", classId: "c1", results: marks(["maths", 99]) },
     ], compulsory);
-    expect([positions.get("full"), positions.get("absent")]).toEqual([1, 2]);
+    expect(positions.get("full")).toEqual({ position: 1, average: 60 });
+    expect(positions.get("absent")).toEqual({ position: 2, average: 49.5 });
   });
   it("does not add a zero for an elective", () => {
     const positions = overallPositions([
       { id: "a", classId: "c1", results: marks(["maths", 70], ["english", 70], ["french", 100]) }, // 80
       { id: "b", classId: "c1", results: marks(["maths", 75], ["english", 75]) }, // 75, not 50
     ], compulsory);
-    expect([positions.get("a"), positions.get("b")]).toEqual([1, 2]);
+    expect(positions.get("a")).toEqual({ position: 1, average: 80 });
+    expect(positions.get("b")).toEqual({ position: 2, average: 75 });
   });
 });
 

@@ -143,16 +143,16 @@ export function gradeRemark(grade: string | null, scales: readonly { grade: stri
 }
 
 /**
- * Overall class position: every pupil is ranked by their average subject percentage, with
- * equal averages sharing a position. A compulsory subject that anyone in the class has a
+ * Overall class position and average: every pupil is ranked by their average subject percentage,
+ * with equal averages sharing a position. The report prints this same average. A compulsory subject that anyone in the class has a
  * result for counts as zero for a pupil with none, so missing work never lifts a position.
  * Unfinished results count as they stand. Electives count only for those who have them.
  */
 export function overallPositions(
   pupils: readonly { id: string; classId: string; results: readonly { subjectId: string; percentage: number }[] }[],
   compulsoryByClass: ReadonlyMap<string, ReadonlySet<string>>,
-): Map<string, number> {
-  const result = new Map<string, number>();
+): Map<string, { position: number; average: number }> {
+  const result = new Map<string, { position: number; average: number }>();
   for (const classId of new Set(pupils.map((pupil) => pupil.classId))) {
     const classmates = pupils.filter((pupil) => pupil.classId === classId);
     const assessed = new Set(classmates.flatMap((pupil) => pupil.results.map((row) => row.subjectId)));
@@ -163,7 +163,10 @@ export function overallPositions(
       const total = pupil.results.reduce((sum, row) => sum + row.percentage, 0);
       return { id: pupil.id, percentage: subjects ? round2(total / subjects) : null };
     });
-    for (const [id, position] of rankByPercentage(rows)) result.set(id, position);
+    const positions = rankByPercentage(rows);
+    for (const { id, percentage } of rows) {
+      if (percentage !== null) result.set(id, { position: positions.get(id)!, average: percentage });
+    }
   }
   return result;
 }
@@ -230,7 +233,6 @@ export function buildSubjectRow(row: ScoreRow) {
 export type ReportSubjectRow = ReturnType<typeof buildSubjectRow>;
 
 /** The pupil-level figures shown at the top of a report. */
-export function buildSummary(subjects: readonly ReportSubjectRow[], position: number | null, classSize: number) {
-  const average = subjects.length ? round2(subjects.reduce((sum, row) => sum + row.percentage, 0) / subjects.length) : null;
-  return { average, subjectsGraded: subjects.length, overallPosition: position, classSize };
+export function buildSummary(subjects: readonly ReportSubjectRow[], standing: { position: number; average: number } | undefined, classSize: number) {
+  return { average: standing?.average ?? null, subjectsGraded: subjects.length, overallPosition: standing?.position ?? null, classSize };
 }
