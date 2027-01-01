@@ -181,7 +181,7 @@ function AdminDashboard() {
         <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-40 size-44 rounded-full bg-info/10 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/10 px-3 py-1.5 text-[11px] font-semibold text-brand-foreground/80 backdrop-blur">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/10 px-3 py-1.5 text-xs font-semibold text-brand-foreground/80 backdrop-blur">
               <Sparkles className="size-3.5 text-brand-foreground/80" />
               SchuleHub platform control
             </div>
@@ -286,7 +286,7 @@ function AdminDashboard() {
               <h2 className="text-sm font-semibold text-foreground sm:text-base">Platform subscription distribution</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">Current subscription status across every enrolled school, not only the newest records.</p>
             </div>
-            <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">Platform-wide</span>
+            <span className="rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-semibold text-muted-foreground">Platform-wide</span>
           </div>
           {statsLoading ? (
             <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">Loading subscription data…</div>

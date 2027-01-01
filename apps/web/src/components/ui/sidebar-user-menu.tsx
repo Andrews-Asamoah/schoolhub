@@ -132,7 +132,7 @@ export function SidebarUserMenu({ name, email, image, roleLabel, profileLink }: 
           <span className="block truncate text-xs font-semibold text-foreground">
             {displayName}
           </span>
-          <span className="block truncate text-[10px] text-muted-foreground">
+          <span className="block truncate text-xs text-muted-foreground">
             {email ?? roleLabel ?? "Signed in"}
           </span>
         </span>
@@ -190,7 +190,7 @@ export function SidebarUserMenu({ name, email, image, roleLabel, profileLink }: 
                     </p>
                   )}
                   {roleLabel && (
-                    <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                       <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
                       {roleLabel}
                     </span>
@@ -216,7 +216,7 @@ export function SidebarUserMenu({ name, email, image, roleLabel, profileLink }: 
                       <span className="block text-xs font-semibold text-foreground">
                         My profile
                       </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         View and edit your details
                       </span>
                     </span>
@@ -245,7 +245,7 @@ export function SidebarUserMenu({ name, email, image, roleLabel, profileLink }: 
                   <span className="block text-xs font-semibold text-destructive">
                     {isSigningOut ? "Signing out…" : "Sign out"}
                   </span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-xs text-muted-foreground">
                     End your session on this device
                   </span>
                 </span>

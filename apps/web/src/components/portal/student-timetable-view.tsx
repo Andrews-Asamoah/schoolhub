@@ -351,7 +351,7 @@ export function StudentTimetableView() {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 size-72 rounded-full bg-brand-accent/15 blur-3xl" />
         <div className="relative grid gap-7 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-foreground/95">
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-brand-foreground/95">
               <span className="relative flex size-2">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-70" />
                 <span className="relative inline-flex size-2 rounded-full bg-success" />
@@ -383,7 +383,7 @@ export function StudentTimetableView() {
 
           <div className="rounded-2xl border border-brand-foreground/15 bg-brand-foreground/10 p-5 shadow-lg shadow-foreground/10 backdrop-blur-md sm:p-6">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-foreground/80">Local time</span>
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-brand-foreground/80">Local time</span>
               <Clock3 className="size-4 text-info" />
             </div>
             <time className="mt-2 block font-mono text-3xl font-black tracking-tight tabular-nums sm:text-4xl">
@@ -458,7 +458,7 @@ export function StudentTimetableView() {
                   {currentEntry ? "Happening right now" : "Your current status"}
                 </div>
                 <span className={cn(
-                  "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide",
+                  "rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wide",
                   currentEntry
                     ? "bg-success/10 text-success  "
                     : "bg-muted text-muted-foreground  ",
@@ -503,7 +503,7 @@ export function StudentTimetableView() {
                     )}
                   </div>
                   <div className="mt-5">
-                    <div className="mb-2 flex items-center justify-between gap-3 text-[11px]">
+                    <div className="mb-2 flex items-center justify-between gap-3 text-xs">
                       <span className="font-semibold text-muted-foreground ">Period progress</span>
                       <span className="font-bold tabular-nums text-success ">
                         {currentMinutesLeft} min remaining
@@ -554,7 +554,7 @@ export function StudentTimetableView() {
                   Up next
                 </div>
                 {nextEntry && (
-                  <span className="rounded-full bg-highlight/10 px-2.5 py-1 text-[10px] font-bold text-highlight  ">
+                  <span className="rounded-full bg-highlight/10 px-2.5 py-1 text-xs font-bold text-highlight  ">
                     {nextEntry.minutesAway < 60
                       ? `In ${Math.max(1, Math.ceil(nextEntry.minutesAway))} min`
                       : nextEntry.dayOffset === 0
@@ -658,7 +658,7 @@ export function StudentTimetableView() {
                     >
                       {isToday && (
                         <span className={cn(
-                          "mb-1 text-[9px] font-black uppercase tracking-wider",
+                          "mb-1 text-xs font-black uppercase tracking-wider",
                           selected ? "text-primary" : "text-success ",
                         )}>
                           Today
@@ -666,7 +666,7 @@ export function StudentTimetableView() {
                       )}
                       <span className="text-sm font-bold">{DAY_SHORT[day]}</span>
                       <span className={cn(
-                        "mt-1 text-[10px] font-semibold",
+                        "mt-1 text-xs font-semibold",
                         selected ? "text-primary" : "text-muted-foreground",
                       )}>
                         {count} {count === 1 ? "period" : "periods"}
@@ -677,7 +677,7 @@ export function StudentTimetableView() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-medium text-muted-foreground ">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-muted-foreground ">
               <span className="inline-flex items-center gap-2">
                 <span className="size-2.5 rounded-full bg-success/20" /> Live now
               </span>
@@ -700,7 +700,7 @@ export function StudentTimetableView() {
                   </p>
                 </div>
                 {isSelectedDayToday && (
-                  <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-[10px] font-bold text-success  ">
+                  <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-xs font-bold text-success  ">
                     <span className="size-1.5 animate-pulse rounded-full bg-success/20" /> Live day view
                   </span>
                 )}
@@ -792,17 +792,17 @@ export function StudentTimetableView() {
                                     {periodTitle(entry)}
                                   </h4>
                                   {isCurrent && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-success px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-success-foreground">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-success px-2 py-0.5 text-xs font-black uppercase tracking-wide text-success-foreground">
                                       <span className="size-1.5 animate-pulse rounded-full bg-success-foreground" /> Live now
                                     </span>
                                   )}
                                   {isNext && (
-                                    <span className="rounded-full bg-highlight px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-highlight-foreground">
+                                    <span className="rounded-full bg-highlight px-2 py-0.5 text-xs font-black uppercase tracking-wide text-highlight-foreground">
                                       Next up
                                     </span>
                                   )}
                                   {isCompleted && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold uppercase text-muted-foreground  ">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-bold uppercase text-muted-foreground  ">
                                       <Check className="size-3" /> Completed
                                     </span>
                                   )}
@@ -816,7 +816,7 @@ export function StudentTimetableView() {
                               </div>
                             </div>
                             {isCurrent && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-card/70 px-2.5 py-1 text-[10px] font-bold text-success   ">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-card/70 px-2.5 py-1 text-xs font-bold text-success   ">
                                 <Timer className="size-3.5" /> {currentMinutesLeft} min left
                               </span>
                             )}
@@ -827,14 +827,14 @@ export function StudentTimetableView() {
                               {entry.teacher?.name && (
                                 <span className="inline-flex items-center gap-2">
                                   <span className={cn(
-                                    "flex size-7 items-center justify-center rounded-full text-[9px] font-black",
+                                    "flex size-7 items-center justify-center rounded-full text-xs font-black",
                                     isCurrent
                                       ? "bg-success/10 text-success  "
                                       : "bg-primary/10 text-primary  ",
                                   )}>
                                     {teacherInitials(entry.teacher.name)}
                                   </span>
-                                  <span><span className="block text-[10px] text-muted-foreground">Teacher</span><span className="font-semibold">{entry.teacher.name}</span></span>
+                                  <span><span className="block text-xs text-muted-foreground">Teacher</span><span className="font-semibold">{entry.teacher.name}</span></span>
                                 </span>
                               )}
                               {entry.classroom?.name && (
@@ -842,7 +842,7 @@ export function StudentTimetableView() {
                                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground  ">
                                     <MapPin className="size-3.5" />
                                   </span>
-                                  <span><span className="block text-[10px] text-muted-foreground">Room</span><span className="font-semibold">{entry.classroom.name}</span></span>
+                                  <span><span className="block text-xs text-muted-foreground">Room</span><span className="font-semibold">{entry.classroom.name}</span></span>
                                 </span>
                               )}
                             </div>
@@ -857,7 +857,7 @@ export function StudentTimetableView() {
                             </div>
                           )}
                           {!isCurrent && !isCompleted && isFuture && entry.type !== "BREAK" && (
-                            <div className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                            <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                               <Activity className="size-3.5" /> Get ready for this period
                             </div>
                           )}

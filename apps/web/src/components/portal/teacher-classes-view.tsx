@@ -45,7 +45,7 @@ export function TeacherClassesView({
                     <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
                       {klass.name}
                       {klass.isClassTeacher && (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Class teacher</span>
+                        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">Class teacher</span>
                       )}
                     </h3>
                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -68,7 +68,7 @@ export function TeacherClassesView({
 
               {klass.subjects.length > 0 && (
                 <div className="mt-4 border-t border-border/60 pt-3">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">I teach here</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">I teach here</p>
                   <ul className="flex flex-wrap gap-2">
                     {klass.subjects.map((subject) => (
                       <li key={subject.id}>

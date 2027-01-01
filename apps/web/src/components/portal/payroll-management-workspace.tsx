@@ -337,7 +337,7 @@ export function PayrollManagementWorkspace() {
 { id: "employee", header: "Employee", cell: (person) => <><p className="font-semibold text-foreground">{person.name}</p><p className="mt-1 text-xs text-muted-foreground">{person.identifier}</p></>, value: (person) => person.name },
 { id: "type", header: "Type", cell: (person) => person.type === "TEACHER" ? "Teacher" : "Staff", value: (person) => person.type },
 { id: "salary", header: "Monthly salary", cell: (person) => Number(person.monthlySalary) > 0 ? money(Number(person.monthlySalary)) : "Not configured", value: (person) => Number(person.monthlySalary ?? 0), className: "text-right tabular-nums" },
-{ id: "readiness", header: "Payroll readiness", cell: (person) => <span className={cn("rounded-full px-2.5 py-1 text-[10px] font-bold", Number(person.monthlySalary) > 0 ? "bg-success/10 text-success" : "bg-warning/10 text-foreground")}>{Number(person.monthlySalary) > 0 ? "READY" : "NEEDS SALARY"}</span>, value: (person) => Number(person.monthlySalary) > 0 ? "READY" : "NEEDS SALARY" },
+{ id: "readiness", header: "Payroll readiness", cell: (person) => <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", Number(person.monthlySalary) > 0 ? "bg-success/10 text-success" : "bg-warning/10 text-foreground")}>{Number(person.monthlySalary) > 0 ? "READY" : "NEEDS SALARY"}</span>, value: (person) => Number(person.monthlySalary) > 0 ? "READY" : "NEEDS SALARY" },
 { id: "actions", header: "Actions", cell: (person) => (
   <div className="flex flex-wrap gap-x-3 gap-y-2">
     {canWrite && <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => {  setSalaryTarget(person); setSalaryDraft(person.monthlySalary == null ? "" : String(person.monthlySalary)); }}>Edit salary</button>}
@@ -354,7 +354,7 @@ export function PayrollManagementWorkspace() {
       </div>
       {payrollQuery.isPending ? <LoadingState /> : payrollQuery.error ? <ErrorState message={payrollQuery.error.message} /> : visiblePayroll.length ? <div className="mt-4 overflow-x-auto"><DataTable rows={visiblePayroll} columns={[
 { id: "period", header: "Payroll period", cell: (run) => <><p className="font-semibold text-foreground">{monthName(run.month, run.year)}{(run.runNumber ?? 1) > 1 ? ` · Run ${run.runNumber}` : ""}</p><p className="mt-1 text-xs text-muted-foreground">SSNIT: {money(run.totalSSNIT)}</p></>, value: (run) => run.year * 100 + run.month },
-{ id: "status", header: "Status", cell: (run) => <span className={cn("inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold",statusTone(run.status))}>{run.status}</span>, value: (run) => run.status },
+{ id: "status", header: "Status", cell: (run) => <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-bold",statusTone(run.status))}>{run.status}</span>, value: (run) => run.status },
 { id: "employees", header: "Employees", cell: (run) => run._count?.payslips ?? run.payslips?.length ?? 0, value: (run) => run._count?.payslips ?? run.payslips?.length ?? 0, className: "text-right tabular-nums" },
 { id: "gross", header: "Gross", cell: (run) => money(run.totalGross), value: (run) => Number(run.totalGross), className: "text-right tabular-nums" },
 { id: "tax", header: "PAYE", cell: (run) => money(run.totalTax), value: (run) => Number(run.totalTax), className: "text-right tabular-nums" },
@@ -424,7 +424,7 @@ export function PayrollManagementWorkspace() {
     {selectedDetail && <Modal title={`Payslips · ${monthName(selectedDetail.month, selectedDetail.year)}`} description="Review salary values and recorded deductions before approving payroll." onClose={() => setSelectedRunId(null)}>
       <div className="payroll-slips-print overflow-x-auto">
         <div className="payroll-slips-screen"><div className="mb-3 grid gap-2 sm:grid-cols-3"><Summary label="Employees" value={String(selectedDetail.payslips.length)} /><Summary label="Gross" value={money(selectedDetail.totalGross)} /><Summary label="Net" value={money(selectedDetail.totalNet)} /></div><DataTable rows={selectedDetail.payslips} columns={[
-{ id: "employee", header: "Employee", cell: (slip) => <><p className="font-medium text-foreground">{personName(slip)}</p><p className="text-[10px] text-muted-foreground">{slip.staff?.staffId ?? slip.teacher?.teacherId ?? ""}</p></>, value: (slip) => personName(slip) },
+{ id: "employee", header: "Employee", cell: (slip) => <><p className="font-medium text-foreground">{personName(slip)}</p><p className="text-xs text-muted-foreground">{slip.staff?.staffId ?? slip.teacher?.teacherId ?? ""}</p></>, value: (slip) => personName(slip) },
 { id: "basic", header: "Basic", cell: (slip) => money(slip.basicSalary), value: (slip) => Number(slip.basicSalary), className: "text-right tabular-nums" },
 { id: "ssnit", header: "Employee SSNIT", cell: (slip) => money(slip.ssnitEmployee), value: (slip) => Number(slip.ssnitEmployee), className: "text-right tabular-nums" },
 { id: "tier2", header: "Tier 2 allocation", cell: (slip) => slip.tier2Contribution == null ? "—" : money(slip.tier2Contribution), value: (slip) => Number(slip.tier2Contribution ?? 0), className: "text-right tabular-nums" },
@@ -446,7 +446,7 @@ export function PayrollManagementWorkspace() {
               <TableCell className="text-right tabular-nums">{money(slip.ssnitEmployer)}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(slip.netSalary)}</TableCell><TableCell>{slip.paymentStatus}</TableCell>
             </TableRow>)}</TableBody>
           </Table>
-          <p className="text-[10px] text-muted-foreground">Confidential payroll information. Tier 2 is included in the combined pension contribution.</p>
+          <p className="text-xs text-muted-foreground">Confidential payroll information. Tier 2 is included in the combined pension contribution.</p>
         </div>
       </div>
       <div className="payroll-slips-actions mt-4 flex flex-wrap justify-end gap-2">

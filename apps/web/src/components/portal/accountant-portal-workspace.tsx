@@ -1357,7 +1357,7 @@ function PageControls({ shown, total, page, pageSize, canPrevious, canNext, onFi
   const from = (page - 1) * pageSize + 1;
   const arrow = "inline-flex size-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
   return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
       <span role="status">{shown === 0 ? "0 rows" : `${from}–${from + shown - 1} of ${total}`}</span>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">Rows per page
@@ -1412,7 +1412,7 @@ function StatusBadge({ value }: { value: string }) {
   const normalized = value.replaceAll("_", " ").toUpperCase();
   const positive = ["PAID", "COMPLETED", "APPROVED", "DISBURSED", "IN STOCK"].includes(normalized);
   const negative = ["OVERDUE", "FAILED", "CANCELLED", "REJECTED", "LOW STOCK"].includes(normalized);
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold", positive ? "bg-success/10 text-success" : negative ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>{normalized}</span>;
+  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", positive ? "bg-success/10 text-success" : negative ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>{normalized}</span>;
 }
 
 function AttentionItem({ title, value, detail, to }: { title: string; value: string; detail: string; to: string }) {

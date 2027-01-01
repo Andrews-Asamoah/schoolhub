@@ -137,7 +137,7 @@ function IdleDialog({ view, onStay, onLogout, onRetry }: { view: Exclude<View, {
             </svg>
             <span className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-4xl font-bold tabular-nums">{seconds}</span>
-              <span className="text-[11px] font-medium text-muted-foreground">seconds</span>
+              <span className="text-xs font-medium text-muted-foreground">seconds</span>
             </span>
           </div>
           <h2 id="idle-title" className="mt-5 text-lg font-bold">Are you still there?</h2>

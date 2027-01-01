@@ -10,13 +10,7 @@ import {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AccessibilityInfo, Appearance, useColorScheme } from "react-native";
-import {
-  blend,
-  brandPalette,
-  contrast,
-  ensureContrast,
-  neutrals,
-} from "./palette";
+import { brandPalette, neutrals } from "./palette";
 import { darkTokens, lightTokens, type ColorTokens } from "./tokens.generated";
 
 export type Scheme = "light" | "dark";
@@ -178,10 +172,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       tenant?.secondaryColor,
       scheme,
     );
-    // Every action, link and selected item takes the school colour.
+    // Controls use the platform green; the school colour stays on accents and heroes.
     const accent = brand.focus;
     const accentSecondary = brand.gradient[1];
-    const wash = blend(mobile.card, accent, scheme === "dark" ? 0.16 : 0.1);
     const colors: ColorTokens = {
       ...base,
       ...mobile,
@@ -189,14 +182,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       cardForeground: mobile.foreground,
       popover: mobile.elevated,
       popoverForeground: mobile.foreground,
-      primary: accent,
-      ring: accent,
-      primaryForeground:
-        contrast("#FFFFFF", accent) >= contrast("#0B1220", accent)
-          ? "#FFFFFF"
-          : "#0B1220",
-      accent: wash,
-      accentForeground: ensureContrast(accent, wash),
     };
     return {
       scheme,

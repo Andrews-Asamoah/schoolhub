@@ -38,6 +38,7 @@ describe("brandColorWarning", () => {
     expect(brandColorWarning("#12")).toBeNull();
   });
   it("keeps the default secondary readable too", () => {
-    expect(DEFAULT_SECONDARY_COLOR).toBe("#10B981");
+    expect(DEFAULT_SECONDARY_COLOR).toBe("#0B3D2A");
+    expect(brandColorWarning(DEFAULT_SECONDARY_COLOR)).toBeNull();
   });
 });

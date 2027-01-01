@@ -49,6 +49,9 @@ for (const file of walk(SRC)) {
   lines.forEach((line, index) => {
     if (line.includes("ui-allow:")) return;
     const code = line.replace(/^\s*(\/\/|\*|\/\*).*$/, ""); // ignore comment-only lines
+    if (/text-\[(?:[0-9]|1[01])px\]/.test(code)) {
+      failures.push(`${rel}:${index + 1}  text under 12px. Use text-xs or larger.`);
+    }
     if (NATIVE_DIALOG.test(code)) {
       failures.push(`${rel}:${index + 1}  native dialog. Use confirmAction() or toast.`);
     }

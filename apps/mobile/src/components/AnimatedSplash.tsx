@@ -5,23 +5,28 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  useColorScheme,
   View,
 } from "react-native";
-import { darkTokens, lightTokens } from "@/theme/tokens.generated";
 import { fonts } from "@/theme/theme";
 
-const book = require("../../assets/splash.png");
-const sun = require("../../assets/splash-sun.png");
+const top = require("../../assets/splash-top.png");
+const bottom = require("../../assets/splash-bottom.png");
+const dot = require("../../assets/splash-dot.png");
+const glow = require("../../assets/splash-glow.png");
 
-/** Matches `imageWidth` in app.json, so the native splash hands over in place. */
-const SIZE = 160;
+const SIZE = 150;
+const BAR = 190;
+const LETTERS = [..."SchuleHub"];
+/** The brand splash is cream in both colour schemes, matching app.json. */
+const PAPER = "#EBE9E4";
 
-/** Continues the native splash: the sun rises out of the book, then fades to the app. */
+/** The strokes sweep into the S, the dot glows, the name arrives and a line fills. */
 export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
-  const colors = useColorScheme() === "dark" ? darkTokens : lightTokens;
-  const [rise] = useState(() => new Animated.Value(0));
-  const [name] = useState(() => new Animated.Value(0));
+  const [sweep] = useState(() => new Animated.Value(0));
+  const [pop] = useState(() => new Animated.Value(0));
+  const [shine] = useState(() => new Animated.Value(0));
+  const [progress] = useState(() => new Animated.Value(0));
+  const [letters] = useState(() => LETTERS.map(() => new Animated.Value(0)));
   const [cover] = useState(() => new Animated.Value(1));
   const started = useRef(false);
 
@@ -30,29 +35,40 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
     started.current = true;
     const still = await AccessibilityInfo.isReduceMotionEnabled();
     await SplashScreen.hideAsync();
-    if (still) {
-      rise.setValue(1);
-      name.setValue(1);
-    }
-    const timing = (value: Animated.Value, toValue: number, duration: number) =>
+    const timing = (
+      value: Animated.Value,
+      toValue: number,
+      duration: number,
+      delay = 0,
+      easing = Easing.out(Easing.cubic),
+    ) =>
       Animated.timing(value, {
         toValue,
         duration,
-        easing: Easing.out(Easing.cubic),
+        delay,
+        easing,
         useNativeDriver: true,
       });
+    const fadeOut = timing(cover, 0, 250);
+    if (still) {
+      [sweep, pop, progress, ...letters].forEach((value) => value.setValue(1));
+      Animated.sequence([Animated.delay(500), fadeOut]).start(onFinish);
+      return;
+    }
     Animated.sequence([
       Animated.parallel([
-        timing(rise, 1, still ? 0 : 650),
-        Animated.sequence([
-          Animated.delay(still ? 0 : 300),
-          timing(name, 1, still ? 0 : 350),
-        ]),
+        timing(progress, 1, 2600, 150, Easing.inOut(Easing.quad)),
+        timing(sweep, 1, 1000, 100),
+        timing(pop, 1, 350, 750, Easing.out(Easing.back(2))),
+        Animated.sequence([timing(shine, 1, 450, 1200), timing(shine, 0, 650)]),
+        ...letters.map((value, index) =>
+          timing(value, 1, 260, 1250 + index * 75),
+        ),
       ]),
-      Animated.delay(250),
-      timing(cover, 0, 250),
+      Animated.delay(150),
+      fadeOut,
     ]).start(onFinish);
-  }, [cover, name, onFinish, rise]);
+  }, [cover, letters, onFinish, pop, progress, shine, sweep]);
 
   // Never leave the native splash up if the image load event does not arrive.
   const latestStart = useRef(start);
@@ -64,29 +80,47 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
     return () => clearTimeout(fallback);
   }, []);
 
+  const stroke = (turn: string) => ({
+    opacity: sweep.interpolate({
+      inputRange: [0, 0.3, 1],
+      outputRange: [0, 1, 1],
+    }),
+    transform: [
+      {
+        rotate: sweep.interpolate({
+          inputRange: [0, 1],
+          outputRange: [turn, "0deg"],
+        }),
+      },
+      {
+        scale: sweep.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1.5, 1],
+        }),
+      },
+    ],
+  });
+
   return (
     <Animated.View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.cover,
-        { backgroundColor: colors.background, opacity: cover },
-      ]}
+      style={[styles.cover, { opacity: cover }]}
     >
       <View style={styles.mark}>
         <Animated.Image
-          source={sun}
+          source={glow}
           fadeDuration={0}
           style={[
             styles.layer,
             {
-              opacity: rise,
+              opacity: shine,
               transform: [
                 {
-                  translateY: rise.interpolate({
+                  scale: shine.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [28, 0],
+                    outputRange: [0.8, 2.2],
                   }),
                 },
               ],
@@ -94,17 +128,62 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
           ]}
         />
         <Animated.Image
-          source={book}
+          source={top}
           fadeDuration={0}
           onLoadEnd={() => void start()}
-          style={styles.layer}
+          style={[styles.layer, stroke("-150deg")]}
+        />
+        <Animated.Image
+          source={bottom}
+          fadeDuration={0}
+          style={[styles.layer, stroke("-210deg")]}
+        />
+        <Animated.Image
+          source={dot}
+          fadeDuration={0}
+          style={[styles.layer, { opacity: pop, transform: [{ scale: pop }] }]}
         />
       </View>
-      <Animated.Text
-        style={[styles.name, { color: colors.foreground, opacity: name }]}
-      >
-        SchuleHub
-      </Animated.Text>
+      <View style={styles.name}>
+        {LETTERS.map((letter, index) => (
+          <Animated.Text
+            key={index}
+            style={[
+              styles.letter,
+              {
+                opacity: letters[index],
+                transform: [
+                  {
+                    translateY: letters[index]!.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [10, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            {letter}
+          </Animated.Text>
+        ))}
+      </View>
+      <View style={styles.track}>
+        <Animated.View
+          style={[
+            styles.fill,
+            {
+              transform: [
+                {
+                  translateX: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-BAR, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      </View>
     </Animated.View>
   );
 }
@@ -114,16 +193,19 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: PAPER,
   },
   mark: { width: SIZE, height: SIZE },
   layer: { position: "absolute", width: SIZE, height: SIZE },
-  // Placed below centre without moving the mark off the native splash position.
-  name: {
-    position: "absolute",
-    top: "50%",
-    marginTop: SIZE / 2 + 4,
-    fontFamily: fonts.extrabold,
-    fontSize: 28,
-    letterSpacing: -0.8,
+  name: { flexDirection: "row", marginTop: 4 },
+  letter: { color: "#14201B", fontFamily: fonts.extrabold, fontSize: 32 },
+  track: {
+    width: BAR,
+    height: 3,
+    marginTop: 18,
+    borderRadius: 2,
+    overflow: "hidden",
+    backgroundColor: "#D5D3CD",
   },
+  fill: { width: BAR, height: 3, backgroundColor: "#0B5E3B" },
 });

@@ -105,7 +105,7 @@ function VerifyReportPage() {
             )}
 
             {data.fingerprint && (
-              <p className="break-all text-[11px] leading-5 text-muted-foreground">Record fingerprint (SHA-256): {data.fingerprint}</p>
+              <p className="break-all text-xs leading-5 text-muted-foreground">Record fingerprint (SHA-256): {data.fingerprint}</p>
             )}
           </>
         )}

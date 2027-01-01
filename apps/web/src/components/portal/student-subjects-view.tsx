@@ -117,8 +117,8 @@ export function StudentSubjectsView() {
               <article key={subject.id} className="flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-primary/30 sm:p-5">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="max-w-full truncate rounded-lg bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{subject.code}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    <span className="max-w-full truncate rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">{subject.code}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
                       <Clock className="size-3.5" /> {subject.periodsPerWeek} period{subject.periodsPerWeek === 1 ? "" : "s"}/week
                     </span>
                   </div>

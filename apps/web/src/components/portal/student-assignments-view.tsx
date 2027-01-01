@@ -150,7 +150,7 @@ export function StudentAssignmentsView() {
           ["GRADED", "Graded", counts.graded],
         ] as const).map(([value, label, count]) => (
           <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-            {label}<span className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${filter === value ? "bg-primary-foreground/15" : "bg-muted"}`}>{count}</span>
+            {label}<span className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${filter === value ? "bg-primary-foreground/15" : "bg-muted"}`}>{count}</span>
           </button>
         ))}
       </div>
@@ -180,10 +180,10 @@ export function StudentAssignmentsView() {
               <article key={assignment.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">{assignment.subject.code} · {assignment.subject.name}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">{assignment.subject.code} · {assignment.subject.name}</p>
                     <h2 className="mt-1.5 break-words text-base font-bold text-foreground">{assignment.title}</h2>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${statusClass}`}>{status}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${statusClass}`}>{status}</span>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{assignment.instructions}</p>
                 <div className="mt-4 grid gap-2 rounded-xl bg-muted/30 p-3 text-xs sm:grid-cols-2">
@@ -198,7 +198,7 @@ export function StudentAssignmentsView() {
                 )}
                 {assignment.submission?.status === "SUBMITTED" && <p className="mt-3 text-xs text-muted-foreground">Submitted {dateTime(assignment.submission.submittedAt)} · Awaiting teacher review.</p>}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                  <p className="text-[11px] text-muted-foreground">Set by {assignment.teacher.name}</p>
+                  <p className="text-xs text-muted-foreground">Set by {assignment.teacher.name}</p>
                   {assignment.submission?.status === "GRADED" ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success"><CheckCircle2 className="size-4" />Graded</span>
                   ) : (
@@ -224,8 +224,8 @@ export function StudentAssignmentsView() {
         <form id="student-assignment-response" onSubmit={submit} className="space-y-4">
 
           <div className="rounded-xl border border-border bg-muted/30 p-3"><h3 className="text-xs font-semibold text-foreground">Instructions</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{activeAssignment?.instructions}</p></div>
-          <label className="grid gap-1.5 text-xs font-semibold text-foreground">Your response<textarea value={responseText} onChange={(event) => setResponseText(event.target.value)} required maxLength={20_000} rows={8} placeholder="Write your answer here…" className="min-h-44 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" /><span className="text-right text-[10px] font-normal text-muted-foreground">{responseText.length.toLocaleString()} / 20,000 characters · Text responses only</span></label>
-          <p className="text-[11px] leading-5 text-muted-foreground">Your saved response is visible to your subject teacher. After it has been graded, it can no longer be edited.</p>
+          <label className="grid gap-1.5 text-xs font-semibold text-foreground">Your response<textarea value={responseText} onChange={(event) => setResponseText(event.target.value)} required maxLength={20_000} rows={8} placeholder="Write your answer here…" className="min-h-44 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" /><span className="text-right text-xs font-normal text-muted-foreground">{responseText.length.toLocaleString()} / 20,000 characters · Text responses only</span></label>
+          <p className="text-xs leading-5 text-muted-foreground">Your saved response is visible to your subject teacher. After it has been graded, it can no longer be edited.</p>
           <InlineError error={submitMutation.error} />
         </form>
       </PortalModal>
@@ -234,5 +234,5 @@ export function StudentAssignmentsView() {
 }
 
 function Summary({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-xl border border-border bg-background px-3 py-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-foreground">{value}</p></div>;
+  return <div className="rounded-xl border border-border bg-background px-3 py-2"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-foreground">{value}</p></div>;
 }

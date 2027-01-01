@@ -144,7 +144,7 @@ export function SidebarGroup({ className, ...props }: HTMLAttributes<HTMLDivElem
 export function SidebarGroupLabel({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
   const { collapsed, isMobile } = useSidebar();
   if (collapsed && !isMobile) return null;
-  return <p className={cn("mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-muted-foreground", className)} {...props} />;
+  return <p className={cn("mb-2 px-2.5 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground", className)} {...props} />;
 }
 export function SidebarFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("shrink-0 border-t border-sidebar-border p-2", className)} {...props} />;
@@ -312,7 +312,7 @@ export function SidebarNavSection({
         <div ref={panel} id={subId + "-flyout"} style={position}
           className="fixed z-[80] max-h-[min(70vh,28rem)] w-56 overflow-y-auto overscroll-contain scrollbar-thin rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl"
         >
-          <p className="px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="px-2 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
           <nav aria-label={label} className="space-y-0.5" onClick={() => setOpenFlyout(null)}>{renderItems(true)}</nav>
         </div>, document.body)}
     </SidebarGroup>

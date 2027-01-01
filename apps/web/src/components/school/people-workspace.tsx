@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { toast } from "@/components/ui/toaster";
 import { PersonPhotoPicker, uploadPersonPhoto } from "./person-photo-picker";
 import { useForm } from "@tanstack/react-form";
@@ -1578,7 +1579,7 @@ function GuardianDetailsDialog({
   }));
 
   return (
-    <div
+    <DialogOverlay onEscape={onClose}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/50 p-4"
       role="presentation"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
@@ -1648,7 +1649,7 @@ function GuardianDetailsDialog({
           </button>
         </div>
       </section>
-    </div>
+    </DialogOverlay>
   );
 }
 

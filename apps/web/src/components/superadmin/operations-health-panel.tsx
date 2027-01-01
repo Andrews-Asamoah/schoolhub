@@ -221,7 +221,7 @@ export function OperationsHealthPanel() {
                     <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
-                    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold ${statusClasses(check.status)}`}>
+                    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-semibold ${statusClasses(check.status)}`}>
                       <StatusIcon status={check.status} />
                       {STATUS_COPY[check.status]}
                     </span>
@@ -240,7 +240,7 @@ export function OperationsHealthPanel() {
                   Build: <span className="font-mono text-foreground">{health.application.commitSha}</span>
                 </p>
               </div>
-              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusClasses(migrationStatus)}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClasses(migrationStatus)}`}>
                 <StatusIcon status={migrationStatus} />
                 {migrationStatusCopy[health.migrations.status]}
               </span>

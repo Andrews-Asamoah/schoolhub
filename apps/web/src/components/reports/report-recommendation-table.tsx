@@ -113,7 +113,7 @@ export function ReportRecommendationTable({
                   <span className="block text-xs text-muted-foreground">
                     {[row.admissionNumber ?? "No admission number", row.context].filter(Boolean).join(" · ")}
                   </span>
-                  {row.statusLabel && <span className="mt-1 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-bold">{row.statusLabel}</span>}
+                  {row.statusLabel && <span className="mt-1 inline-block rounded-md bg-muted px-1.5 py-0.5 text-xs font-bold">{row.statusLabel}</span>}
                 </span>
               </button>
             </TableCell>

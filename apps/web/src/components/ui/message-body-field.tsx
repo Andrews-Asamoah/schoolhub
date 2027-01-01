@@ -42,7 +42,7 @@ export function MessageBodyField({
     <div className="overflow-hidden rounded-xl border border-input bg-background transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
       <div className="flex items-center justify-between gap-3 border-b border-border/70 px-3.5 py-2.5">
         <label id={`${id}-label`} htmlFor={id} className="text-xs font-semibold text-foreground">{label}</label>
-        {helperText && <span className="text-[10px] font-medium text-muted-foreground">{helperText}</span>}
+        {helperText && <span className="text-xs font-medium text-muted-foreground">{helperText}</span>}
       </div>
       <DefaultEditor
         value={cleanValue}
@@ -65,7 +65,7 @@ export function MessageBodyField({
         </Toolbar>
       </DefaultEditor>
       <div className="flex justify-end border-t border-border/70 px-3.5 py-2">
-        <span className={`text-[10px] tabular-nums ${characterCount >= maxLength ? "text-destructive" : "text-muted-foreground"}`}>{characterCount.toLocaleString()} / {maxLength.toLocaleString()}</span>
+        <span className={`text-xs tabular-nums ${characterCount >= maxLength ? "text-destructive" : "text-muted-foreground"}`}>{characterCount.toLocaleString()} / {maxLength.toLocaleString()}</span>
       </div>
     </div>
   );

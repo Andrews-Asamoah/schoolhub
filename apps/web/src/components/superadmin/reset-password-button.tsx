@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useMutation } from "@tanstack/react-query";
 import { CircleAlert, KeyRound, LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -44,7 +45,7 @@ export function ResetPasswordButton({ schoolId, userId, name, onDone }: ResetPas
         <KeyRound className="size-3.5" /> Reset password
       </button>
       {open && createPortal(
-        <div className="superadmin-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4" role="presentation"
+        <DialogOverlay onEscape={() => { if (!mutation.isPending) setOpen(false); }} className="superadmin-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4" role="presentation"
           onMouseDown={(event) => { if (event.target === event.currentTarget && !mutation.isPending) setOpen(false); }}>
           <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="superadmin-confirm-dialog w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
@@ -63,7 +64,7 @@ export function ResetPasswordButton({ schoolId, userId, name, onDone }: ResetPas
               </button>
             </div>
           </div>
-        </div>,
+        </DialogOverlay>,
         document.body,
       )}
     </>

@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -80,7 +81,7 @@ function RequestDialog({ studentId, studentName, onClose }: { studentId: string;
   const ready = !!impact.data && !blocked && reason.trim().length >= 10;
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="deletion-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4">
+    <DialogOverlay onEscape={() => { if (!send.isPending) onClose(); }} role="dialog" aria-modal="true" aria-labelledby="deletion-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl">
         <h2 id="deletion-title" className="text-base font-bold text-foreground">Request permanent deletion of {studentName}</h2>
         <p className="mt-2 text-sm text-muted-foreground">The platform administrator reviews this request. Once approved, the record cannot be recovered.</p>
@@ -104,6 +105,6 @@ function RequestDialog({ studentId, studentName, onClose }: { studentId: string;
           <Button type="button" variant="destructive" disabled={!ready} loading={send.isPending} onClick={() => send.mutate()}>Send request</Button>
         </div>
       </div>
-    </div>
+    </DialogOverlay>
   );
 }

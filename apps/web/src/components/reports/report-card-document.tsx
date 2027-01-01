@@ -127,7 +127,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
   const heading = "p-3 font-semibold";
   const section = (index: number, kicker: string, title: string) => (
     <>
-      <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>{String(index).padStart(2, "0")} · {kicker}</p>
+      <p className="text-xs font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>{String(index).padStart(2, "0")} · {kicker}</p>
       <h2 className="mt-1 text-lg font-black">{title}</h2>
     </>
   );
@@ -150,7 +150,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
               ? <img src={school.logo} alt={`${school.name} logo`} className="size-14 shrink-0 rounded-xl border border-border bg-card object-contain p-1" />
               : <span className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-border bg-background" style={{ color: accent }}><GraduationCap className="size-7" /></span>}
             <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>{school.code}</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>{school.code}</p>
               <h1 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">{school.name}</h1>
               {school.motto && <p className="mt-1 text-xs italic text-muted-foreground">{school.motto}</p>}
               {school.address && <p className="mt-2 text-xs text-muted-foreground">{school.address}</p>}
@@ -158,7 +158,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
             </div>
           </div>
           <div className="sm:text-right">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>{REPORT_LABEL[type] ?? "Student academic report"}</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em]" style={{ color: accent }}>{REPORT_LABEL[type] ?? "Student academic report"}</p>
             <h2 className="mt-1 text-lg font-black sm:text-xl">{props.setName}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{props.academicYear} · {props.term}</p>
           </div>
@@ -175,7 +175,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
               {pupil.admissionNumber && <span className="rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs text-muted-foreground">Admission no. {pupil.admissionNumber}</span>}
             </div>
             {props.published && (
-              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5 font-semibold" style={{ color: accent }}><CheckCircle2 className="size-3.5" />Official published copy</span>
                 <span>Design: {props.designName}</span>
                 {props.published.publishedAt && <span>Published {new Date(props.published.publishedAt).toLocaleDateString()}</span>}
@@ -185,19 +185,19 @@ export function ReportCardDocument(props: ReportDocumentProps) {
           </div>
           <dl className="grid grid-cols-3 gap-3 text-center sm:min-w-80">
             <div className="rounded-2xl border border-border bg-background/80 p-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Position</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Position</dt>
               <dd className="mt-1 text-2xl font-black tabular-nums" style={{ color: hasOverall ? accent : undefined }}>
                 {hasOverall ? <Ordinal value={summary!.overallPosition!} /> : "—"}
               </dd>
             </div>
             <div className="rounded-2xl border border-border bg-background/80 p-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Class size</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Class size</dt>
               <dd className="mt-1 text-2xl font-black tabular-nums">{summary && summary.classSize > 0 ? summary.classSize : "—"}</dd>
             </div>
             <div className="rounded-2xl border border-border bg-background/80 p-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Attendance</dt>
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Attendance</dt>
               <dd className="mt-1 text-2xl font-black tabular-nums">{attendance?.rate != null ? `${attendance.rate}%` : "—"}</dd>
-              {attendance && <p className="mt-0.5 text-[10px] text-muted-foreground">{attendance.present} of {attendance.total} days</p>}
+              {attendance && <p className="mt-0.5 text-xs text-muted-foreground">{attendance.present} of {attendance.total} days</p>}
             </div>
           </dl>
         </div>
@@ -263,7 +263,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
 
         {props.gradeScale?.rows.length || (!props.sample && props.gradeScale == null) ? (
           <section aria-label="Grading scale used in this report">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>Grading scale used</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em]" style={{ color: accent }}>Grading scale used</p>
             {props.gradeScale?.rows.length ? <>
               <h2 className="mt-1 text-base font-black">{props.gradeScale.name}</h2>
               {props.gradeScale.method === "CLASS_RANK" && <p className="mt-1 text-xs text-muted-foreground">Grades are assigned by class position.</p>}
@@ -307,7 +307,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {([["Class teacher’s remarks", approval.teacher], ["Headteacher’s remarks", approval.head]] as const).map(([title, entry]) => (
                 <div key={title} className="flex flex-col rounded-2xl border border-border p-4" style={{ borderLeftWidth: 3, borderLeftColor: accent }}>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">{title}</p>
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">{title}</p>
                   <p className="mt-2 flex-1 text-sm leading-6">{entry.remark || "No remark recorded."}</p>
                   <div className="mt-4 border-t border-border/70 pt-3">
                     <div className="flex h-14 items-end">
@@ -329,7 +329,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {props.legacyRemarks!.map((remark, index) => (
                 <div key={remark.type + index} className="rounded-2xl border border-border p-4" style={{ borderLeftWidth: 3, borderLeftColor: accent }}>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">{remark.type.replaceAll("_", " ")}</p>
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">{remark.type.replaceAll("_", " ")}</p>
                   <p className="mt-2 text-sm leading-6">{remark.content}</p>
                   {remark.teacher && <p className="mt-3 text-xs font-semibold text-muted-foreground">{remark.teacher}</p>}
                 </div>
@@ -338,7 +338,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
           </section>
         )}
 
-        <footer className="flex flex-col gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <footer className="flex flex-col gap-2 border-t border-border pt-4 text-xs leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           {props.footer ?? <p>This report was made available securely through SchuleHub.</p>}
           <p>{props.designName} · {props.term}</p>
         </footer>

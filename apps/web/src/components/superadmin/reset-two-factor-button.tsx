@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useMutation } from "@tanstack/react-query";
 import { CircleAlert, LoaderCircle, ShieldOff, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -38,7 +39,7 @@ export function ResetTwoFactorButton({ schoolId, userId, name, onDone }: ResetTw
         <ShieldOff className="size-3.5" /> Reset 2FA
       </button>
       {open && createPortal(
-        <div className="superadmin-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4" role="presentation"
+        <DialogOverlay onEscape={() => { if (!mutation.isPending) setOpen(false); }} className="superadmin-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4" role="presentation"
           onMouseDown={(event) => { if (event.target === event.currentTarget && !mutation.isPending) setOpen(false); }}>
           <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="superadmin-confirm-dialog w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
@@ -57,7 +58,7 @@ export function ResetTwoFactorButton({ schoolId, userId, name, onDone }: ResetTw
               </button>
             </div>
           </div>
-        </div>,
+        </DialogOverlay>,
         document.body,
       )}
     </>

@@ -276,7 +276,7 @@ export function TeacherAssignmentsWorkspace() {
           </section>
 
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-            <div className="min-w-0"><p className="text-xs font-semibold text-foreground">{query.data?.academicYear.name} · {query.data?.term.name}</p><p className="mt-1 text-[11px] text-muted-foreground">Only records from the active school and academic term are shown.</p></div>
+            <div className="min-w-0"><p className="text-xs font-semibold text-foreground">{query.data?.academicYear.name} · {query.data?.term.name}</p><p className="mt-1 text-xs text-muted-foreground">Only records from the active school and academic term are shown.</p></div>
             <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"><LoaderCircle className={`size-3.5 ${query.isFetching ? "animate-spin" : "hidden"}`} />Refresh</button>
           </section>
 
@@ -288,11 +288,11 @@ export function TeacherAssignmentsWorkspace() {
                 <article key={assignment.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                   <header className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">{assignment.subject.code}</span><span className="text-[11px] text-muted-foreground">{assignment.class.name}</span></div>
+                      <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{assignment.subject.code}</span><span className="text-xs text-muted-foreground">{assignment.class.name}</span></div>
                       <h2 className="mt-2 break-words text-base font-bold text-foreground">{assignment.title}</h2>
                       <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{assignment.instructions}</p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end"><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold text-foreground">{assignment.status}</span><span className="text-xs font-semibold tabular-nums text-foreground">Max {assignment.maxScore} marks</span><span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"><CalendarClock className="size-3.5" />{assignment.dueAt ? dateTime(assignment.dueAt) : "No due date"}</span></div>
+                    <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end"><span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">{assignment.status}</span><span className="text-xs font-semibold tabular-nums text-foreground">Max {assignment.maxScore} marks</span><span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="size-3.5" />{assignment.dueAt ? dateTime(assignment.dueAt) : "No due date"}</span></div>
                   </header>
                   <div className="p-4 sm:p-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-foreground">Student submissions</h3><span className="text-xs text-muted-foreground">{assignment.submissions.length} received</span></div>
@@ -303,12 +303,12 @@ export function TeacherAssignmentsWorkspace() {
                           return (
                             <article key={submission.id} className="rounded-xl border border-border bg-background p-3 sm:p-4">
                               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                <div className="min-w-0"><p className="break-words text-sm font-semibold text-foreground">{studentName || submission.submittedBy.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{submission.student.admissionNumber || submission.student.studentId} · Submitted {dateTime(submission.submittedAt)}</p></div>
-                                <div className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${submission.status === "GRADED" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>{submission.status === "GRADED" ? "Graded" : "Awaiting grading"}</span>{submission.status === "GRADED" && <span className="text-xs font-bold tabular-nums text-foreground">{submission.score ?? "—"} / {assignment.maxScore}</span>}</div>
+                                <div className="min-w-0"><p className="break-words text-sm font-semibold text-foreground">{studentName || submission.submittedBy.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{submission.student.admissionNumber || submission.student.studentId} · Submitted {dateTime(submission.submittedAt)}</p></div>
+                                <div className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${submission.status === "GRADED" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>{submission.status === "GRADED" ? "Graded" : "Awaiting grading"}</span>{submission.status === "GRADED" && <span className="text-xs font-bold tabular-nums text-foreground">{submission.score ?? "—"} / {assignment.maxScore}</span>}</div>
                               </div>
                               <div className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-muted/30 p-3 text-sm leading-6 text-foreground">{submission.responseText}</div>
                               {submission.feedback && <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground"><span className="font-semibold text-foreground">Feedback: </span>{submission.feedback}</p>}
-                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] text-muted-foreground">{submission.gradedBy ? `Graded by ${submission.gradedBy.name}` : "Not graded yet"}</p><button type="button" onClick={() => openGrade(assignment, submission)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{submission.status === "GRADED" ? "Update grade" : "Grade response"}</button></div>
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{submission.gradedBy ? `Graded by ${submission.gradedBy.name}` : "Not graded yet"}</p><button type="button" onClick={() => openGrade(assignment, submission)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{submission.status === "GRADED" ? "Update grade" : "Grade response"}</button></div>
                             </article>
                           );
                         })}
@@ -339,12 +339,12 @@ export function TeacherAssignmentsWorkspace() {
           </label>
           {selectedClass && subjects.length === 0 && <p className="text-xs text-warning">No subjects are assigned to this class in your teaching overview.</p>}
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Assignment title<input value={title} onChange={(event) => setTitle(event.target.value)} required minLength={3} maxLength={160} placeholder="e.g. Algebra practice exercise" className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
-          <label className="grid gap-1.5 text-xs font-semibold text-foreground">Instructions<textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} required maxLength={10_000} rows={5} placeholder="Explain what students need to complete…" className="min-h-28 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" /><span className="text-right text-[10px] font-normal text-muted-foreground">{instructions.length.toLocaleString()} / 10,000 characters</span></label>
+          <label className="grid gap-1.5 text-xs font-semibold text-foreground">Instructions<textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} required maxLength={10_000} rows={5} placeholder="Explain what students need to complete…" className="min-h-28 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring" /><span className="text-right text-xs font-normal text-muted-foreground">{instructions.length.toLocaleString()} / 10,000 characters</span></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1.5 text-xs font-semibold text-foreground">Due date <span className="font-normal text-muted-foreground">(optional)</span><DatePicker value={dueDate} onChange={setDueDate} clearable placeholder="Choose due date" ariaLabel="Assignment due date" /></label>
             <label className="grid gap-1.5 text-xs font-semibold text-foreground">Maximum score<input value={maxScore} onChange={(event) => setMaxScore(event.target.value)} type="number" required min="0.01" max="100000" step="0.01" className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
           </div>
-          <p className="text-[11px] leading-5 text-muted-foreground">Students receive an in-app notification when the assignment is published. Responses are currently text-only because private file submissions have not been enabled.</p>
+          <p className="text-xs leading-5 text-muted-foreground">Students receive an in-app notification when the assignment is published. Responses are currently text-only because private file submissions have not been enabled.</p>
         </form>
       </PortalModal>
 
@@ -354,7 +354,7 @@ export function TeacherAssignmentsWorkspace() {
           <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/30 p-3 text-sm leading-6 text-foreground">{gradeTarget?.submission.responseText}</div>
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Score<input type="number" value={score} onChange={(event) => setScore(event.target.value)} required min="0" max={gradeTarget?.assignment.maxScore ?? 100000} step="0.01" className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
           <label className="grid gap-1.5 text-xs font-semibold text-foreground">Feedback <span className="font-normal text-muted-foreground">(optional)</span><textarea rows={4} maxLength={2000} value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder="Explain the result or suggest improvements…" className="min-h-24 resize-y rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" /></label>
-          <p className="text-[11px] leading-5 text-muted-foreground">Saving this grade notifies the student. A graded submission cannot be edited by the student.</p>
+          <p className="text-xs leading-5 text-muted-foreground">Saving this grade notifies the student. A graded submission cannot be edited by the student.</p>
         </form>
       </PortalModal>
     </div>

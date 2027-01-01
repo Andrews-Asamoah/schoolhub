@@ -22,7 +22,7 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          {eyebrow && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{eyebrow}</p>}
+          {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{eyebrow}</p>}
           <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-[1.75rem]">{title}</h1>
           {description && <p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p>}
         </div>

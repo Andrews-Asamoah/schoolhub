@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { StudentSearchPicker, type PickedStudent } from "./student-search-picker";
 import {
@@ -484,7 +485,7 @@ export function ClubsWorkspace() {
 
       {/* CREATE / EDIT MODAL */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 backdrop-blur-xs">
+        <DialogOverlay onEscape={closeForm} className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-border/60">
               <h3 className="text-base font-bold text-foreground">
@@ -588,12 +589,12 @@ export function ClubsWorkspace() {
               </div>
             </form>
           </div>
-        </div>
+        </DialogOverlay>
       )}
 
       {/* MANAGE MEMBERS MODAL */}
       {selectedClubForMembers && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 backdrop-blur-xs">
+        <DialogOverlay onEscape={() => setSelectedClubForMembers(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 backdrop-blur-xs">
           <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-border/60">
               <div>
@@ -722,7 +723,7 @@ export function ClubsWorkspace() {
               </button>
             </div>
           </div>
-        </div>
+        </DialogOverlay>
       )}
     </div>
   );

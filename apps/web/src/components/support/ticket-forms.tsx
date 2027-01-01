@@ -205,7 +205,7 @@ export function CreateTicketForm({
               <FormSelect id={field.name} name={field.name} value={field.state.value ?? "NONE"} onBlur={field.handleBlur} onChange={(event) => field.handleChange(event.target.value === "NONE" ? null : event.target.value as "READ_ONLY" | "MANAGE")} className="support-select">
                 <option value="NONE">No portal access</option><option value="READ_ONLY">Read only</option><option value="MANAGE">Manage records</option>
               </FormSelect>
-              <p className="mt-1 text-[11px] text-muted-foreground">Use ticket replies first. Portal access is temporary, limited to this school, and audited.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Use ticket replies first. Portal access is temporary, limited to this school, and audited.</p>
             </FormField>
           )}
         </form.Field>}

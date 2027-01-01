@@ -69,7 +69,7 @@ export function SuperAdminSidebar({ activePage, userName, userEmail, variant = "
           </span>
           <span className="sidebar-expanded min-w-0 flex-1">
             <span className="superadmin-brand-title block truncate text-[14px] font-bold tracking-tight">SchuleHub</span>
-            <span className="block text-[10px] font-bold tracking-[0.12em] text-muted-foreground">{staff ? "PLATFORM TEAM" : "PLATFORM ADMIN"}</span>
+            <span className="block text-xs font-bold tracking-[0.12em] text-muted-foreground">{staff ? "PLATFORM TEAM" : "PLATFORM ADMIN"}</span>
           </span>
         </Link>
       </SidebarHeader>

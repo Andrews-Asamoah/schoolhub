@@ -20,7 +20,7 @@ export function FilterChips<T extends string>({ label, value, options, onChange 
               selected ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}>
             {option.label}
-            {option.count !== undefined && <span className={cn("rounded-full px-1.5 text-[10px] tabular-nums", selected ? "bg-primary-foreground/20" : "bg-muted")}>{option.count}</span>}
+            {option.count !== undefined && <span className={cn("rounded-full px-1.5 text-xs tabular-nums", selected ? "bg-primary-foreground/20" : "bg-muted")}>{option.count}</span>}
           </button>
         );
       })}

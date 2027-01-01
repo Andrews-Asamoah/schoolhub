@@ -36,7 +36,7 @@ export const hueGradientEnd: Record<Hue, string> = {
 };
 /**
  * Neutral surfaces. Light mode is a crisp cool-white canvas with pure-white
- * cards; dark mode uses neutral slate/navy surfaces with restrained indigo accents.
+ * cards; dark mode uses neutral slate/navy surfaces with restrained green accents.
  * Mobile-only overrides of the generated web tokens.
  */
 export const neutrals = {
@@ -48,14 +48,14 @@ export const neutrals = {
     mutedForeground: "#525A6A",
     border: "#E5E7EB",
     input: "#CBD0D8",
-    primary: "#4F46E5",
+    primary: "#0B5E3B",
     primaryForeground: "#FFFFFF",
-    accent: "#EAE8FF",
-    accentForeground: "#2E2A8F",
+    accent: "#E2F2E9",
+    accentForeground: "#0B3D2A",
     secondary: "#EEF0F3",
     secondaryForeground: "#1F2937",
     muted: "#EEF0F3",
-    ring: "#7C6CF5",
+    ring: "#11804F",
   },
   // Charcoal with a faint cool cast. Depth comes from lighter surfaces rather
   // than shadows; text is off-white and accents are softened to avoid glare.
@@ -67,14 +67,14 @@ export const neutrals = {
     mutedForeground: "#9CA1AA",
     border: "#2C2E34",
     input: "#4A4E57",
-    primary: "#A6B4F2",
-    primaryForeground: "#12141C",
-    accent: "#272A35",
-    accentForeground: "#E3E6F2",
+    primary: "#5CD39A",
+    primaryForeground: "#06170F",
+    accent: "#1E2D26",
+    accentForeground: "#DFF1E8",
     secondary: "#25272C",
     secondaryForeground: "#DBDDE2",
     muted: "#222428",
-    ring: "#A6B4F2",
+    ring: "#5CD39A",
   },
 } as const;
 function rgb(hex: string) {
@@ -202,8 +202,8 @@ export function brandPalette(
   secondary?: string | null,
   scheme: PaletteScheme = "light",
 ) {
-  const brand = safeHex(primary, "#073480");
-  const partner = safeHex(secondary, "#164C9E");
+  const brand = safeHex(primary, "#0B5E3B");
+  const partner = safeHex(secondary, "#0B3D2A");
   if (scheme === "dark") {
     // A saturated block glares on a dark canvas and a navy one disappears into
     // it, so dark mode keeps the school's hue and moves its lightness.

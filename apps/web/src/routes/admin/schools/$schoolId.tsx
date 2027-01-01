@@ -634,10 +634,10 @@ function SchoolDetailPage() {
                           <p className="text-sm font-semibold text-foreground">{member.user.name}</p>
                           <p className="text-xs text-muted-foreground">{member.user.email}</p>
                           <div className="mt-2 flex flex-wrap gap-1.5">
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${isActive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${isActive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
                               {member.user.banned ? "Account banned" : member.banned ? "Banned for this school" : member.role}
                             </span>
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${member.user.twoFactorEnabled ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${member.user.twoFactorEnabled ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
                               {member.user.twoFactorEnabled ? "2FA on" : "2FA off"}
                             </span>
                           </div>
@@ -816,7 +816,7 @@ function SchoolDetailPage() {
                       <ShieldAlert className="size-5" />
                     )}
                   </span>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
                     Confirm admin access change
                   </p>
                   <h2

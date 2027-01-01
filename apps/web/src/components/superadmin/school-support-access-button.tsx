@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { FormSelect } from "@/components/forms/form-controls";
 import { useState } from "react";
 import { Headset, LoaderCircle } from "lucide-react";
@@ -59,7 +60,7 @@ export function SchoolSupportAccessButton({ ticket, platformStaff = false }: Pro
     <button type="button" onClick={() => setOpen(true)} className="superadmin-button-secondary inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold">
       <Headset className="size-3.5" /> Open authorized school portal
     </button>
-    {open && <div className="fixed inset-0 z-100 flex items-center justify-center bg-overlay p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>
+    {open && <DialogOverlay onEscape={() => { if (!pending) setOpen(false); }} className="fixed inset-0 z-100 flex items-center justify-center bg-overlay p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="support-access-title" className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl">
         <h2 id="support-access-title" className="text-lg font-semibold">Assist {ticket.school.name}</h2>
         <p className="mt-2 text-sm text-muted-foreground">This ticket authorizes a one-hour platform support session. Your platform account remains visible and all access is audited.</p>
@@ -77,6 +78,6 @@ export function SchoolSupportAccessButton({ ticket, platformStaff = false }: Pro
           <button type="button" disabled={pending || reason.trim().length < 10} onClick={() => void start()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{pending && <LoaderCircle className="size-4 animate-spin" />}Start support session</button>
         </div>
       </section>
-    </div>}
+    </DialogOverlay>}
   </>;
 }

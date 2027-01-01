@@ -55,7 +55,7 @@ export function SuperAdminLayout({
               {!staff && <PlatformNotificationsMenu />}
               <ThemeToggle className="superadmin-button-secondary" />
               <span className="hidden h-6 w-px bg-border sm:block" />
-              <Badge variant="default" className="rounded-full px-2.5 py-1 text-[11px] sm:text-xs">
+              <Badge variant="default" className="rounded-full px-2.5 py-1 text-xs sm:text-xs">
                 <span className="size-1.5 rounded-full bg-primary" />
                 <span className="hidden sm:inline">{staff ? "Platform team" : "Super Admin"}</span>
                 <ShieldCheck className="size-3.5 sm:hidden" />

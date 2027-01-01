@@ -128,7 +128,7 @@ export function StudentAttendanceView() {
             <Calendar className="size-4 text-primary" />
             Recent Roll Call Log
           </h3>
-          <span className="text-[11px] text-muted-foreground/70">Current term · latest records</span>
+          <span className="text-xs text-muted-foreground/70">Current term · latest records</span>
         </div>
 
         {isLoading ? (
@@ -189,7 +189,7 @@ export function StudentAttendanceView() {
                       </p>
                       <span
                         className={cn(
-                          "rounded-md px-1.5 py-0.2 text-[9px] font-bold uppercase",
+                          "rounded-md px-1.5 py-0.2 text-xs font-bold uppercase",
                           isPresent && "bg-success/15 text-success",
                           isLate && "bg-warning/15 text-warning",
                           isExcused && "bg-primary/15 text-primary",
@@ -200,7 +200,7 @@ export function StudentAttendanceView() {
                       </span>
                     </div>
                     {rec.remarks && (
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{rec.remarks}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{rec.remarks}</p>
                     )}
                   </div>
                 </div>

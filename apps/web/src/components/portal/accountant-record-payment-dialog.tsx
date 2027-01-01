@@ -3,9 +3,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useMemo, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
-import { Check, ChevronsUpDown, LoaderCircle, School, X } from "lucide-react";
+import { Check, ChevronsUpDown, LoaderCircle, School } from "lucide-react";
 import { formatPersonName, type RecordPaymentInput } from "@schoolhub/shared";
 import { cn } from "@/lib/utils";
+import { PortalModal } from "@/components/portal/portal-modal";
 
 import { formatGhs as money } from "@/lib/format";
 interface PaymentStudent {
@@ -277,39 +278,13 @@ export function AccountantRecordPaymentDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/70 p-3 sm:p-6"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) onClose();
-      }}
+    <PortalModal
+      isOpen
+      onClose={() => { if (!isSubmitting) onClose(); }}
+      title="Record a payment"
+      description="Select the student, bill and fee components this receipt should cover."
+      maxWidth="3xl"
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="record-payment-title"
-        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground shadow-2xl sm:p-6"
-      >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="record-payment-title" className="text-lg font-semibold">
-              Record a payment
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Select the student, bill and fee components this receipt should cover.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close dialog"
-            className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
         <form onSubmit={submit} className="space-y-5">
           {(errorMessage || validationError) && (
             <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -530,7 +505,6 @@ export function AccountantRecordPaymentDialog({
             </button>
           </div>
         </form>
-      </section>
-    </div>
+    </PortalModal>
   );
 }

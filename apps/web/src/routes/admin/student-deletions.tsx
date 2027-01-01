@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -100,7 +101,7 @@ function RequestCard({ request }: { request: PlatformDeletionRequest }) {
           </p>
           <p className="text-xs text-muted-foreground">{request.school.name} · requested by {request.requestedByName} on {formatRequestDate(request.createdAt)}</p>
         </div>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
           {request.status === "APPROVED" ? "Deleted" : request.status === "REJECTED" ? "Declined" : request.status === "CANCELLED" ? "Cancelled" : "Waiting"}
         </span>
       </div>
@@ -134,7 +135,7 @@ function RequestCard({ request }: { request: PlatformDeletionRequest }) {
         onConfirm={() => approve.mutate()} onCancel={() => setConfirming(false)} />
 
       {rejecting && (
-        <div role="dialog" aria-modal="true" aria-labelledby={`reject-${request.id}`} className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4">
+        <DialogOverlay onEscape={() => { if (!reject.isPending) setRejecting(false); }} role="dialog" aria-modal="true" aria-labelledby={`reject-${request.id}`} className="fixed inset-0 z-[100] flex items-center justify-center bg-overlay p-4">
           <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl">
             <h2 id={`reject-${request.id}`} className="text-base font-bold text-foreground">Decline this request</h2>
             <p className="mt-1 text-sm text-muted-foreground">The school will see your note.</p>
@@ -146,7 +147,7 @@ function RequestCard({ request }: { request: PlatformDeletionRequest }) {
               <Button type="button" loading={reject.isPending} disabled={note.trim().length < 3} onClick={() => reject.mutate()}>Decline request</Button>
             </div>
           </div>
-        </div>
+        </DialogOverlay>
       )}
     </li>
   );

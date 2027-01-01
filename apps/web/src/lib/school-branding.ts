@@ -1,6 +1,6 @@
 /** Brand colours as the API stores them: a full "#RRGGBB" value. */
-export const DEFAULT_PRIMARY_COLOR = "#3B82F6";
-export const DEFAULT_SECONDARY_COLOR = "#10B981";
+export const DEFAULT_PRIMARY_COLOR = "#0B5E3B";
+export const DEFAULT_SECONDARY_COLOR = "#0B3D2A";
 
 /** Accepts "#3b82f6", "3B82F6" or the short "#38f" and returns "#3B82F6", or null when it is not a colour. */
 export function normalizeHexColor(input: string): string | null {

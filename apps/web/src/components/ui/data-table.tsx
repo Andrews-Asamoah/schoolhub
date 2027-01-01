@@ -277,7 +277,7 @@ export function DataTable<T extends RowData>({
           </div>}
           <div className="ml-auto flex items-center gap-2">
             {canExport && selectedCount > 0 && (
-              <span className="text-[11px] text-muted-foreground" role="status">{selectedCount} selected</span>
+              <span className="text-xs text-muted-foreground" role="status">{selectedCount} selected</span>
             )}
             <DropdownMenu label="Columns" icon={<SlidersHorizontal className="size-3.5" />}>
               {table
@@ -372,7 +372,7 @@ export function DataTable<T extends RowData>({
       </div>
 
       {!compact && paginate && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <span role="status" aria-live="polite" aria-atomic="true">
             {filteredCount === 0 ? "0 rows" : `${from}–${to} of ${filteredCount}`}
             {filteredCount !== rows.length && ` (filtered from ${rows.length})`}
@@ -452,7 +452,7 @@ export function TableExportMenu({ build, note, officialPdf, onPrint, triggerClas
           {onPrint ? "Print / Save PDF" : "Print"}
         </DropdownMenuItem>
         <DropdownMenuItem icon={<FileSpreadsheet className="size-3.5" />} onClick={() => void download(() => exportXlsx(build()))}>Export Excel</DropdownMenuItem>
-        {note && <p className="border-t border-border px-2 pb-1 pt-2 text-[10px] text-muted-foreground">{note}</p>}
+        {note && <p className="border-t border-border px-2 pb-1 pt-2 text-xs text-muted-foreground">{note}</p>}
       </DropdownMenu>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>

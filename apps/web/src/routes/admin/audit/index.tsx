@@ -203,7 +203,7 @@ function AuditLogPage() {
                     {expanded && (
                       <div className="space-y-4 border-t border-border bg-muted/30 px-5 py-4 pl-[4.25rem]">
                         <Changes entry={entry} />
-                        <dl className="grid gap-x-6 gap-y-1 text-[11px] text-muted-foreground sm:grid-cols-2">
+                        <dl className="grid gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
                           <div><dt className="inline font-semibold">When: </dt><dd className="inline">{formatDateTime(entry.createdAt)}</dd></div>
                           <div><dt className="inline font-semibold">Actor: </dt><dd className="inline">{entry.user.email} ({entry.user.role})</dd></div>
                           <div><dt className="inline font-semibold">IP address: </dt><dd className="inline">{entry.ipAddress ?? "unknown"}</dd></div>

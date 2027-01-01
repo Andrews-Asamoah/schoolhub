@@ -20,7 +20,7 @@ export function SchoolDocumentHeader({ school, title, detail }: { school?: Schoo
         ? <img src={school.logo} alt={`${school.name} logo`} className="size-14 shrink-0 rounded-lg border border-border bg-background object-contain p-1" />
         : <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary"><GraduationCap className="size-7" /></span>}
       <div className="min-w-0 flex-1">
-        {school?.code && <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">{school.code}</p>}
+        {school?.code && <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{school.code}</p>}
         <p className="text-base font-bold text-foreground">{school?.name ?? "School"}</p>
         {contacts && <p className="mt-0.5 text-xs text-muted-foreground">{contacts}</p>}
         {school?.motto && <p className="mt-0.5 text-xs italic text-muted-foreground">{school.motto}</p>}

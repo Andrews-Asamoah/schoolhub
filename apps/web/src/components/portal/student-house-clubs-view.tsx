@@ -135,11 +135,11 @@ export function StudentHouseClubsView({ view }: { view: "HOUSE" | "CLUBS" }) {
                       <div>
                         <div className="flex items-start justify-between gap-3">
                           <h4 className="text-sm font-bold text-foreground">{club.name}</h4>
-                          <span className="shrink-0 rounded-md bg-primary px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-primary-foreground">{role || "Member"}</span>
+                          <span className="shrink-0 rounded-md bg-primary px-2 py-0.5 text-xs font-black uppercase tracking-wider text-primary-foreground">{role || "Member"}</span>
                         </div>
                         {club.description && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{club.description}</p>}
                       </div>
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
                         {patron && <span>Patron: {patron}</span>}
                         {typeof club._count?.members === "number" && <span className="font-semibold text-foreground/80">{club._count.members} members</span>}
                       </div>
@@ -173,14 +173,14 @@ export function StudentHouseClubsView({ view }: { view: "HOUSE" | "CLUBS" }) {
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="font-bold text-foreground">{club.name}</h4>
-                          <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold",
+                          <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold",
                             club.isActive ? "bg-muted text-muted-foreground" : "bg-warning/10 text-warning")}>
                             {club.isActive ? "Available" : "Inactive"}
                           </span>
                         </div>
                         {club.description && <p className="mt-1.5 line-clamp-3 leading-relaxed text-muted-foreground">{club.description}</p>}
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
                         {patron && <span>Patron: {patron}</span>}
                         {typeof club._count?.members === "number" && <span className="font-bold text-foreground/80">{club._count.members} students</span>}
                       </div>
@@ -209,7 +209,7 @@ export function StudentHouseClubsView({ view }: { view: "HOUSE" | "CLUBS" }) {
             <div className="rounded-xl border border-dashed border-input px-4 py-6 text-sm text-muted-foreground">No house has been assigned to your student profile.</div>
           ) : (
             <div className="rounded-2xl border border-primary/20 bg-primary/10 p-4">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Your Assigned House</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">Your Assigned House</p>
               <h4 className="mt-1 text-lg font-black text-foreground">
                 {myHouse?.name ?? profileQuery.data.house.name}
               </h4>
@@ -236,11 +236,11 @@ export function StudentHouseClubsView({ view }: { view: "HOUSE" | "CLUBS" }) {
                         <span aria-label="House colour" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: house.color || "var(--muted-foreground)" }} />
                         <h4 className="text-sm font-bold text-foreground">{house.name}</h4>
                       </div>
-                      {mine && <span className="rounded-md bg-primary px-2 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">Your house</span>}
+                      {mine && <span className="rounded-md bg-primary px-2 py-0.5 text-xs font-bold uppercase text-primary-foreground">Your house</span>}
                     </div>
                     {house.description && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{house.description}</p>}
                     {house.motto && <p className="mt-2 text-xs italic text-muted-foreground">{house.motto}</p>}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
                       {patron && <span>House teacher: {patron}</span>}
                       {typeof house._count?.students === "number" && <span className="font-semibold text-foreground/80">{house._count.students} students</span>}
                     </div>

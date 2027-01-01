@@ -43,7 +43,7 @@ export function FormField({
           {message}
         </p>
       ) : hint ? (
-        <p id={`${htmlFor}-hint`} className="text-[11px] text-muted-foreground">
+        <p id={`${htmlFor}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </p>
       ) : null}

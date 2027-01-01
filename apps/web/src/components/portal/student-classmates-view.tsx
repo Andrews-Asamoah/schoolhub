@@ -203,7 +203,7 @@ export function StudentClassmatesView() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="truncate text-sm font-semibold text-foreground">{classmate.name}</h3>
                         {classmate.isSelf && (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">You</span>
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">You</span>
                         )}
                       </div>
                       {(classmate.admissionNumber || classmate.studentId) && (

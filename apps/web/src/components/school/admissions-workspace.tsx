@@ -1,3 +1,4 @@
+import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
@@ -772,7 +773,7 @@ function DecisionDialog({
   const score = app.examScore === null ? null : Number(app.examScore);
   const belowPass = decision === "ACCEPTED" && (score === null || score < Number(app.cycle.passMark));
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+    <DialogOverlay onEscape={onClose} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
         <h3 className="text-sm font-bold text-foreground">
           {label(decision)}: {formatPersonName(app)}
@@ -802,7 +803,7 @@ function DecisionDialog({
           </button>
         </div>
       </div>
-    </div>
+    </DialogOverlay>
   );
 }
 
@@ -886,7 +887,7 @@ function ReceiveFeeDialog({
     onSuccess: (result) => onDone(result.receipt),
   });
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+    <DialogOverlay onEscape={onClose} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
         <h3 className="text-sm font-bold text-foreground">Receive admission fee: {formatPersonName(app)}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{app.applicationNumber} · {app.class.name}</p>
@@ -911,7 +912,7 @@ function ReceiveFeeDialog({
           </button>
         </div>
       </div>
-    </div>
+    </DialogOverlay>
   );
 }
 
@@ -927,7 +928,7 @@ function ExemptFeeDialog({ app, onClose, onDone }: { app: Application; onClose: 
     onSuccess: onDone,
   });
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+    <DialogOverlay onEscape={onClose} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
         <h3 className="text-sm font-bold text-foreground">Exempt from admission fee: {formatPersonName(app)}</h3>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -945,7 +946,7 @@ function ExemptFeeDialog({ app, onClose, onDone }: { app: Application; onClose: 
           </button>
         </div>
       </div>
-    </div>
+    </DialogOverlay>
   );
 }
 

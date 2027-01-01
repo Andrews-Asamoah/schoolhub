@@ -418,7 +418,7 @@ function LoginPage() {
             <span className="block text-lg font-bold tracking-tight">
               {school?.name ?? "SchuleHub"}
             </span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-brand-foreground/80">
+            <span className="block text-xs font-semibold uppercase tracking-[0.22em] text-brand-foreground/80">
               {motto ?? "School management"}
             </span>
           </span>
@@ -464,7 +464,7 @@ function LoginPage() {
                 />
               ))}
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-brand-foreground/10 pt-4 text-[11px] text-brand-foreground/80">
+            <div className="mt-4 flex items-center justify-between border-t border-brand-foreground/10 pt-4 text-xs text-brand-foreground/80">
               <span>People</span>
               <span>Academics</span>
               <span>Operations</span>
@@ -473,7 +473,7 @@ function LoginPage() {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between text-[11px] text-brand-foreground/80">
+        <div className="relative z-10 flex items-center justify-between text-xs text-brand-foreground/80">
           <span>Thoughtfully made for school communities</span>
           <span>© {new Date().getFullYear()} SchuleHub</span>
         </div>
@@ -506,7 +506,7 @@ function LoginPage() {
               <span className="block text-base font-bold tracking-tight text-foreground">
                 {school?.name ?? "SchuleHub"}
               </span>
-              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
+              <span className="block text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
                 {motto ?? "School management"}
               </span>
             </span>
@@ -684,7 +684,7 @@ function LoginPage() {
             </>
           )}
 
-          <div className="mt-7 flex items-center justify-center gap-2 text-[11px] text-muted-foreground/70">
+          <div className="mt-7 flex items-center justify-center gap-2 text-xs text-muted-foreground/70">
             <LockKeyhole className="size-3.5" />
             <span>Your school workspace is protected and secure.</span>
           </div>

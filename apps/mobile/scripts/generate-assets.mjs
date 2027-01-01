@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -45,23 +45,28 @@ await sharp({
 })
   .png()
   .toFile(asset("adaptive-background.png"));
-// Splash layers share one transparent square canvas, so they stack exactly.
-// The native splash shows the tile; AnimatedSplash then raises the gold dot.
-const square = await tile(512, 512, transparent);
-for (const [name, isSun] of [
-  ["splash.png", false],
-  ["splash-sun.png", true],
-]) {
-  const { data, info } = await sharp(square)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 4) {
-    // The gold dot is the only warm (red over blue) part of the mark.
-    if (data[i] > data[i + 2] !== isSun) data[i + 3] = 0;
-  }
-  await sharp(data, { raw: info }).png().toFile(asset(name));
-}
+// AnimatedSplash assembles the mark from separate layers on one square canvas.
+// The native splash underneath stays blank so the strokes can sweep in.
+const markSvg = await readFile(artwork, "utf8");
+const [, outline] = markSvg.match(/ d="([^"]+)"/);
+const [dot] = markSvg.match(/<circle[^>]*\/>/);
+const [top, bottom] = outline.split("Z").filter(Boolean);
+const layer = (name, body) =>
+  sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">${body}</svg>`,
+    ),
+  )
+    .png()
+    .toFile(asset(name));
+await layer("splash-top.png", `<path fill="#0B5E3B" d="${top}Z"/>`);
+await layer("splash-bottom.png", `<path fill="#0B5E3B" d="${bottom}Z"/>`);
+await layer("splash-dot.png", dot);
+await layer(
+  "splash-glow.png",
+  `<defs><radialGradient id="g"><stop offset="0" stop-color="#F4B400" stop-opacity="0.55"/><stop offset="1" stop-color="#F4B400" stop-opacity="0"/></radialGradient></defs><circle cx="256" cy="256" r="256" fill="url(#g)"/>`,
+);
+await layer("splash.png", "");
 const favicon = await tile(64, 64, transparent);
 await writeFile(asset("favicon.png"), favicon);
 

@@ -264,7 +264,7 @@ export function SpreadsheetImportDialog<Row extends ImportPreviewRow, Result ext
                       <TableCell className={cell}>{row.rowNumber}</TableCell>
                       <TableCell className={cell}>{row.name}</TableCell>
                       <TableCell className={cell}>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", BADGE[row.status] ?? BADGE.duplicate)}>{row.status}</span>
+                        <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold capitalize", BADGE[row.status] ?? BADGE.duplicate)}>{row.status}</span>
                       </TableCell>
                       <TableCell className={cell}>{row.errors.join(" ") || readyDetail(row as Row)}</TableCell>
                     </TableRow>

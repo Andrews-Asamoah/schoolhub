@@ -155,7 +155,7 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
                 className={cn("rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   status === option.value ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "border-border hover:border-primary/40")}>
                 <span className="block text-sm font-semibold text-foreground">{option.label}</span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{option.hint}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{option.hint}</span>
               </button>
             ))}
           </div>
@@ -178,7 +178,7 @@ export function SubscriptionDialog({ school, onClose }: { school: SubscriptionTa
               </button>
             )}
           </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Access continues for {SUBSCRIPTION_GRACE_DAYS} grace days after this date, then the school is locked.
           </p>
         </div>

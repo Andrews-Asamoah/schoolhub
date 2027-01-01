@@ -291,7 +291,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
           <div className="support-inbox-header flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div>
               <h2 className="support-text-primary text-sm font-semibold">Request inbox</h2>
-              <p className="support-text-muted mt-0.5 text-[11px]">{ticketsQuery.data?.meta.total ?? 0} matching conversations</p>
+              <p className="support-text-muted mt-0.5 text-xs">{ticketsQuery.data?.meta.total ?? 0} matching conversations</p>
             </div>
             <button
               type="button"
@@ -347,28 +347,28 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
                   <div className="flex items-start justify-between gap-2">
                     <span className="support-text-primary line-clamp-2 text-sm font-semibold">{item.subject}</span>
                     {item._count.replies > 0 && (
-                      <span className="support-text-muted inline-flex shrink-0 items-center gap-1 text-[10px] font-medium">
+                      <span className="support-text-muted inline-flex shrink-0 items-center gap-1 text-xs font-medium">
                         <MessageCircle className="size-3" /> {item._count.replies}
                       </span>
                     )}
                   </div>
                   {mode === "platform" && item.school && (
-                    <span className="support-text-muted mt-1.5 flex items-center gap-1 truncate text-[11px]">
+                    <span className="support-text-muted mt-1.5 flex items-center gap-1 truncate text-xs">
                       <Building2 className="size-3" /> {item.school.name}
                     </span>
                   )}
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <StatusBadge status={item.status} />
-                    <span className={`text-[10px] font-semibold ${priorityStyles[item.priority]}`}>{priorityLabels[item.priority]}</span>
+                    <span className={`text-xs font-semibold ${priorityStyles[item.priority]}`}>{priorityLabels[item.priority]}</span>
                   </div>
-                  <p className="support-text-muted mt-2 truncate text-[10px]">{formatDate(item.updatedAt)}</p>
+                  <p className="support-text-muted mt-2 truncate text-xs">{formatDate(item.updatedAt)}</p>
                 </button>
               ))}
             </div>
           )}
           {ticketsQuery.data?.meta && ticketsQuery.data.meta.totalPages > 1 && (
             <nav aria-label="Support ticket pages" className="flex items-center justify-between gap-2 border-t border-border/60 p-3">
-              <span className="support-text-muted text-[11px]">Page {page} of {ticketsQuery.data.meta.totalPages}</span>
+              <span className="support-text-muted text-xs">Page {page} of {ticketsQuery.data.meta.totalPages}</span>
               <div className="flex gap-2">
                 <button type="button" disabled={page <= 1 || ticketsQuery.isFetching} onClick={() => setPage((current) => current - 1)} className="support-refresh-button rounded-lg border border-border px-2.5 py-1.5 text-xs disabled:opacity-50">Previous</button>
                 <button type="button" disabled={page >= ticketsQuery.data.meta.totalPages || ticketsQuery.isFetching} onClick={() => setPage((current) => current + 1)} className="support-refresh-button rounded-lg border border-border px-2.5 py-1.5 text-xs disabled:opacity-50">Next</button>
@@ -396,7 +396,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     {mode === "platform" && ticket.school && (
-                      <p className="support-text-accent mb-1 flex items-center gap-1.5 text-[11px] font-medium">
+                      <p className="support-text-accent mb-1 flex items-center gap-1.5 text-xs font-medium">
                         <Building2 className="size-3.5" /> {ticket.school.name} · {ticket.school.code}
                       </p>
                     )}
@@ -447,7 +447,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
                       {ticket.submittedBy.name.slice(0, 1).toUpperCase()}
                     </span>
                     Initial request
-                    <span className={`ml-auto text-[10px] ${priorityStyles[ticket.priority]}`}>{priorityLabels[ticket.priority]} priority</span>
+                    <span className={`ml-auto text-xs ${priorityStyles[ticket.priority]}`}>{priorityLabels[ticket.priority]} priority</span>
                   </div>
                   <p className="support-text-body whitespace-pre-wrap text-sm leading-6">{ticket.description}</p>
                 </article>
@@ -465,11 +465,11 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
                             : "support-message-school mr-auto border-border bg-card"
                       }`}
                     >
-                      <div className="support-text-secondary mb-1.5 flex items-center gap-2 text-[11px] font-semibold">
+                      <div className="support-text-secondary mb-1.5 flex items-center gap-2 text-xs font-semibold">
                         {isActivity ? <ShieldCheck className="support-text-muted size-3.5" /> : <span>{item.author.name}</span>}
                         {isActivity && <span>Ticket activity · {item.author.name}</span>}
-                        {!isActivity && isPlatformReply && <span className="support-text-accent rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] uppercase tracking-wide">Support</span>}
-                        <time className="support-text-muted ml-auto flex items-center gap-1 text-[10px] font-normal">
+                        {!isActivity && isPlatformReply && <span className="support-text-accent rounded-full bg-primary/15 px-1.5 py-0.5 text-xs uppercase tracking-wide">Support</span>}
+                        <time className="support-text-muted ml-auto flex items-center gap-1 text-xs font-normal">
                           <Clock3 className="size-3" /> {formatDate(item.createdAt)}
                         </time>
                       </div>
@@ -478,7 +478,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
                   );
                 })}
                 {ticket.status === "CLOSED" && (
-                  <p className="support-closed-notice support-text-muted mx-auto flex max-w-max items-center gap-1.5 rounded-full bg-muted-foreground/20 px-3 py-1.5 text-[11px]">
+                  <p className="support-closed-notice support-text-muted mx-auto flex max-w-max items-center gap-1.5 rounded-full bg-muted-foreground/20 px-3 py-1.5 text-xs">
                     <Check className="size-3.5" /> This conversation is closed
                   </p>
                 )}
@@ -507,7 +507,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
       </section>
 
       {ticketsQuery.isFetching && !ticketsQuery.isPending && (
-        <p className="support-text-muted flex items-center justify-end gap-1.5 text-[10px]" aria-live="polite">
+        <p className="support-text-muted flex items-center justify-end gap-1.5 text-xs" aria-live="polite">
           <RefreshCw className="size-3 animate-spin" /> Checking for updates
         </p>
       )}
@@ -536,7 +536,7 @@ function SummaryCard({
       </span>
       <div>
         <p className="support-text-primary text-lg font-bold">{value}</p>
-        <p className="support-text-muted text-[11px]">{label}</p>
+        <p className="support-text-muted text-xs">{label}</p>
       </div>
     </div>
   );
@@ -544,7 +544,7 @@ function SummaryCard({
 
 function StatusBadge({ status }: { status: TicketStatus }) {
   return (
-    <span className={`inline-flex max-w-max items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[status]}`}>
+    <span className={`inline-flex max-w-max items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold ${statusStyles[status]}`}>
       {status === "RESOLVED" || status === "CLOSED" ? <Check className="size-3" /> : <CircleDashed className="size-3" />}
       {statusLabels[status]}
     </span>

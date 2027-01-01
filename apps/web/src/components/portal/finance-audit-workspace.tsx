@@ -143,10 +143,10 @@ export function FinanceAuditWorkspace() {
                       <p className="font-medium text-foreground">{item.title}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {item.actor.name} · {formatWhen(item.createdAt)}
-                        {item.actedAsSuperAdmin && <span className="ml-2 rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-bold text-foreground">PLATFORM ADMIN</span>}
+                        {item.actedAsSuperAdmin && <span className="ml-2 rounded-full bg-warning/10 px-2 py-0.5 text-xs font-bold text-foreground">PLATFORM ADMIN</span>}
                       </p>
                     </div>
-                    <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                       {CATEGORY_LABELS[item.category] ?? "Other"}
                     </span>
                   </summary>
