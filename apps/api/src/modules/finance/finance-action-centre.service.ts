@@ -6,7 +6,7 @@ import { PayrollSettingsService } from "./payroll-settings.service.js";
 export type ActionSeverity = "critical" | "warning" | "info";
 export type ActionItem = {
   id: string; severity: ActionSeverity; title: string; detail: string;
-  /** SchoolHub page id to open (the same ids as the sidebar routes). */
+  /** SchuleHub page id to open (the same ids as the sidebar routes). */
   page: string; count?: number; amount?: string;
 };
 const ORDER: Record<ActionSeverity, number> = { critical: 0, warning: 1, info: 2 };

@@ -22,7 +22,7 @@ async function main() {
   // never from source control. See .env.example.
   const SUPER_ADMIN_EMAIL = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
   const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD;
-  const SUPER_ADMIN_NAME = process.env.SUPER_ADMIN_NAME?.trim() || "SchoolHub Admin";
+  const SUPER_ADMIN_NAME = process.env.SUPER_ADMIN_NAME?.trim() || "SchuleHub Admin";
 
   if (!SUPER_ADMIN_EMAIL || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(SUPER_ADMIN_EMAIL)) {
     throw new Error("Set SUPER_ADMIN_EMAIL to a valid email address before seeding.");

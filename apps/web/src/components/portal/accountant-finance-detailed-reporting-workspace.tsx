@@ -802,7 +802,7 @@ export function AccountantFinanceDetailedReportingWorkspace({ classes }: Props) 
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
-              SchoolHub | Finance report
+              SchuleHub | Finance report
             </p>
 
             <h3 className="mt-1 text-xl font-bold text-foreground">
@@ -891,7 +891,7 @@ export function AccountantFinanceDetailedReportingWorkspace({ classes }: Props) 
         )}
 
         <p className="mt-5 border-t border-border pt-3 text-xs leading-5 text-muted-foreground">
-          Report generated from saved SchoolHub records. Completed collections
+          Report generated from saved SchuleHub records. Completed collections
           include completed receipts only. Outstanding balances are current
           bill balances and may cover dates outside this report period.
         </p>

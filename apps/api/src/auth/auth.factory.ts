@@ -42,7 +42,7 @@ interface SchoolSupportAuthDb {
 }
 
 /**
- * Plugin endpoints SchoolHub does not use. Switched off so they cannot be
+ * Plugin endpoints SchuleHub does not use. Switched off so they cannot be
  * probed: get-totp-uri would re-reveal the authenticator secret, and the OTP
  * (email/SMS code) flow is not configured.
  */
@@ -53,7 +53,7 @@ const DISABLED_TWO_FACTOR_PATHS = new Set([
 ]);
 
 /** Organization APIs used by the school switcher. All other plugin routes
- * bypass SchoolHub's tenant policies and are intentionally unavailable. */
+ * bypass SchuleHub's tenant policies and are intentionally unavailable. */
 const ALLOWED_ORGANIZATION_PATHS = new Set([
   "/organization/list",
   "/organization/set-active",
@@ -538,7 +538,7 @@ export function createAuth(prisma: PrismaLike) {
       }), // each school = one organization; only switcher reads are exposed above
       bearer(), // token auth for mobile and desktop
       twoFactor({
-        issuer: process.env.TWO_FACTOR_ISSUER ?? "SchoolHub",
+        issuer: process.env.TWO_FACTOR_ISSUER ?? "SchuleHub",
         totpOptions: { digits: 6, period: 30 },
         backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
         // Five wrong codes in a row locks the account's second factor for 15

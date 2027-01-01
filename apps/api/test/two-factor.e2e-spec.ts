@@ -187,7 +187,7 @@ describe.skipIf(!DB)("two-factor authentication (real database)", () => {
 
       const enable = await post(a, "/auth/two-factor/enable", { password: PASSWORD });
       expect(enable.status).toBe(200);
-      expect(enable.body.totpURI).toMatch(/^otpauth:\/\/totp\/SchoolHub:/);
+      expect(enable.body.totpURI).toMatch(/^otpauth:\/\/totp\/SchuleHub:/);
       expect(enable.body.backupCodes).toHaveLength(10);
       secret = secretFromUri(enable.body.totpURI);
       backupCodes = enable.body.backupCodes;

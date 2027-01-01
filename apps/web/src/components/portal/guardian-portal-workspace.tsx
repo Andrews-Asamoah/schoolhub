@@ -109,7 +109,7 @@ export function GuardianPortalWorkspace({ defaultTab = "overview", showSectionNa
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-background/70 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-primary">
-                <Sparkles className="size-3.5" /> SchoolHub · Family centre
+                <Sparkles className="size-3.5" /> SchuleHub · Family centre
               </span>
               <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{greeting}</h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">

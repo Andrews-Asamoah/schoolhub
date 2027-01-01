@@ -22,7 +22,7 @@ export function FinanceReadOnlyNotice() {
       <Lock className="mt-0.5 size-4 shrink-0" />
       <span>
         You can view these financial records. Only the school accountant can record or change them. Ask your
-        accountant, or the SchoolHub support team, if something needs correcting.
+        accountant, or the SchuleHub support team, if something needs correcting.
       </span>
     </div>
   );

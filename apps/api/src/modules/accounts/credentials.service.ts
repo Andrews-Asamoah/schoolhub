@@ -119,7 +119,7 @@ export class CredentialsService {
     const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) {
       throw new ConflictException(
-        `The email ${email} already belongs to a SchoolHub account. Use a different email, or reset that person's existing login.`,
+        `The email ${email} already belongs to a SchuleHub account. Use a different email, or reset that person's existing login.`,
       );
     }
 
@@ -186,7 +186,7 @@ export class CredentialsService {
     });
     if (!member || member.organizationId !== input.organizationId) {
       throw new ConflictException(
-        `The email ${email} already belongs to a SchoolHub account outside this school, so it cannot be reused here. Use a different email.`,
+        `The email ${email} already belongs to a SchuleHub account outside this school, so it cannot be reused here. Use a different email.`,
       );
     }
     if (member.role !== input.role && !member.roles.includes(input.role)) {

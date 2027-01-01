@@ -132,7 +132,7 @@ function SchoolSmsAccountWorkspace({
           <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
             Use this school's Hubtel Programmable SMS account and approved
             sender name. Hubtel charges that account's SMS credit. Top up credit
-            in Hubtel; SchoolHub's daily limit is a separate sending cap.
+            in Hubtel; SchuleHub's daily limit is a separate sending cap.
           </p>
         </div>
         <a

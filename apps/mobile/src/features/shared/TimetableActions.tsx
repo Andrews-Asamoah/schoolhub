@@ -32,7 +32,7 @@ export const timetableDays = [
 const days = timetableDays.map((day) => day.toUpperCase());
 
 export function lessonTiming(entries: Lesson[], date: Date) {
-  // SchoolHub's timetable uses Ghana wall time, where UTC applies year-round.
+  // SchuleHub's timetable uses Ghana wall time, where UTC applies year-round.
   const weekday = (date.getUTCDay() + 6) % 7;
   const time = date.toISOString().slice(11, 16);
   const lessons = entries.filter((entry) => entry.type === "LESSON");

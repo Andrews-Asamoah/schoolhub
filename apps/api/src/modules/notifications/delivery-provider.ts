@@ -53,13 +53,13 @@ export function deliveryPayload(
     return {
       from,
       to,
-      subject: 'New SchoolHub notification',
+      subject: 'New SchuleHub notification',
       text: `A new school notification is available. Sign in securely to view it: ${new URL('/notifications', origin).href}`,
     };
   return {
     from,
     to,
-    text: 'SchoolHub: A school update is available. Sign in to view it.',
+    text: 'SchuleHub: A school update is available. Sign in to view it.',
   };
 }
 export class DeliveryProvider {

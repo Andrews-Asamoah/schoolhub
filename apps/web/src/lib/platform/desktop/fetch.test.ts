@@ -37,9 +37,9 @@ describe("desktop native transport", () => {
     setup();
     await expect(
       desktopFetch("https://evil.example/api/students"),
-    ).rejects.toThrow("SchoolHub API");
+    ).rejects.toThrow("SchuleHub API");
     await expect(desktopFetch("/admin/schools")).rejects.toThrow(
-      "SchoolHub API",
+      "SchuleHub API",
     );
     expect(native).not.toHaveBeenCalled();
   });

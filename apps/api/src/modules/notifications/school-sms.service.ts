@@ -27,7 +27,7 @@ import {
   type SmsTestResult,
 } from './delivery-provider.js';
 /** One short segment, so a test costs the same as a real alert. */
-const TEST_SMS_TEXT = 'SchoolHub: test message. Your school SMS account is working.';
+const TEST_SMS_TEXT = 'SchuleHub: test message. Your school SMS account is working.';
 /** A test spends the school's own Hubtel credit, so it is capped per school. */
 const TEST_LIMIT_PER_HOUR = 5;
 const FAILURE_MESSAGES: Record<SmsTestFailure, (status?: number) => string> = {

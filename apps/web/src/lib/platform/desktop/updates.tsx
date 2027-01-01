@@ -39,9 +39,9 @@ export default function DesktopUpdateNotice() {
     setBusy(true);
     try {
       const confirmed = await confirmAction({
-        title: `Install SchoolHub ${available.version}?`,
+        title: `Install SchuleHub ${available.version}?`,
         description: [
-          "Save your work first. SchoolHub will close while the update is installed.",
+          "Save your work first. SchuleHub will close while the update is installed.",
           available.notes?.slice(0, 650),
         ].filter(Boolean).join("\n\n"),
         confirmLabel: "Download and install",
@@ -57,10 +57,10 @@ export default function DesktopUpdateNotice() {
   }
 
   return (
-    <aside aria-label="SchoolHub update" className="fixed right-4 top-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-lg">
+    <aside aria-label="SchuleHub update" className="fixed right-4 top-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-lg">
       <Download className="size-4 shrink-0 text-primary" aria-hidden />
       <span role="status" className="text-sm font-medium">
-        {busy ? "Updating SchoolHub…" : `SchoolHub ${update.version} is available`}
+        {busy ? "Updating SchuleHub…" : `SchuleHub ${update.version} is available`}
       </span>
       <Button size="sm" disabled={busy} onClick={() => void install(update)}>Update</Button>
       <Button size="icon" variant="ghost" disabled={busy} aria-label="Dismiss update" onClick={() => dismiss(update.version)}>
@@ -79,7 +79,7 @@ export function DesktopUpdateCheck() {
     } else if (result.data) {
       window.dispatchEvent(new Event(SHOW_UPDATE_EVENT));
     } else {
-      toast.success("No SchoolHub updates are available.");
+      toast.success("No SchuleHub updates are available.");
     }
   }
 

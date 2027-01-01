@@ -27,7 +27,7 @@ export function schoolConnectionProblem(
 ) {
   const url = apiAddress(origin);
   if (!url)
-    return "Set EXPO_PUBLIC_API_URL to the SchoolHub API origin without /api, then restart Expo.";
+    return "Set EXPO_PUBLIC_API_URL to the SchuleHub API origin without /api, then restart Expo.";
   if (physicalAndroid && url.hostname === "10.0.2.2") {
     return "This app is using the Android emulator address (10.0.2.2). Set EXPO_PUBLIC_API_URL to your laptop’s Wi-Fi IPv4 address and API port, then restart Expo.";
   }
@@ -42,7 +42,7 @@ export function schoolLookupFailure(
   if (failure instanceof ApiError && failure.status === 404) {
     return development
       ? "The server replied, but the school lookup route was not found. Check the API address and restart the API on the latest dev branch."
-      : "School lookup is unavailable on this server. Contact SchoolHub support.";
+      : "School lookup is unavailable on this server. Contact SchuleHub support.";
   }
   const timeout = failure instanceof SchoolLookupTimeout;
   const url = development ? apiAddress(origin) : null;

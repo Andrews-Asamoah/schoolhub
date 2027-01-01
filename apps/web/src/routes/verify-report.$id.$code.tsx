@@ -28,7 +28,7 @@ const BANNER = {
   VALID: { icon: ShieldCheck, tone: "border-success/30 bg-success/10 text-success", title: "This report is genuine", body: "It was issued by the school and its content has not been changed since. Compare what is shown here with your copy." },
   SUPERSEDED: { icon: ShieldAlert, tone: "border-warning/30 bg-warning/10 text-warning", title: "This report is no longer current", body: "The school has withdrawn or replaced it. Do not rely on this copy. Ask the school for the current report." },
   FAILED_INTEGRITY: { icon: ShieldX, tone: "border-destructive/30 bg-destructive/10 text-destructive", title: "This report could not be confirmed", body: "The stored record failed its integrity check. Do not rely on this copy and contact the school." },
-  NOT_FOUND: { icon: ShieldX, tone: "border-destructive/30 bg-destructive/10 text-destructive", title: "No matching report found", body: "The link or code does not match any report issued by a school on SchoolHub. Check that you scanned the whole QR code or typed the code exactly as printed, or contact the school." },
+  NOT_FOUND: { icon: ShieldX, tone: "border-destructive/30 bg-destructive/10 text-destructive", title: "No matching report found", body: "The link or code does not match any report issued by a school on SchuleHub. Check that you scanned the whole QR code or typed the code exactly as printed, or contact the school." },
 } as const;
 
 function VerifyReportPage() {
@@ -46,7 +46,7 @@ function VerifyReportPage() {
     <main className="min-h-screen bg-background px-4 py-8">
       <div className="absolute right-4 top-4"><ThemeToggle /></div>
       <div className="mx-auto w-full max-w-2xl space-y-5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-primary"><GraduationCap className="size-6" />SchoolHub · Report verification</div>
+        <div className="flex items-center gap-2 text-sm font-semibold text-primary"><GraduationCap className="size-6" />SchuleHub · Report verification</div>
 
         {check.isLoading && <p className="text-sm text-muted-foreground">Checking this report…</p>}
         {check.isError && (

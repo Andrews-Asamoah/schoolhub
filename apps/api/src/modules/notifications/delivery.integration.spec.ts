@@ -69,7 +69,7 @@ describe.skipIf(!enabled)(
       vi.stubEnv('WEB_ORIGIN', 'https://portal.example.test');
       vi.stubEnv('RESEND_FROM_EMAIL', 'alerts@example.test');
       vi.stubEnv('SCHOOL_SMS_ENCRYPTION_KEY', Buffer.alloc(32,7).toString('base64'));
-      vi.stubEnv('HUBTEL_SENDER_ID', 'SchoolHub');
+      vi.stubEnv('HUBTEL_SENDER_ID', 'SchuleHub');
       vi.stubEnv('RESEND_WEBHOOK_SECRET', secret);
       db = (await import('../../prisma/prisma.client.js')).prisma;
       await db.user.create({
@@ -107,7 +107,7 @@ describe.skipIf(!enabled)(
         transport as never,
         new SchoolSmsService(prisma),
       );
-      await new SchoolSmsService(prisma).save(schoolId,{id:userId,ipAddress:null,userAgent:null},{senderId:'SchoolHub',clientId:'test-id',clientSecret:'test-secret',apiBaseUrl:'https://sms.hubtel.com/v1/messages'});
+      await new SchoolSmsService(prisma).save(schoolId,{id:userId,ipAddress:null,userAgent:null},{senderId:'SchuleHub',clientId:'test-id',clientSecret:'test-secret',apiBaseUrl:'https://sms.hubtel.com/v1/messages'});
       const module = await Test.createTestingModule({
         imports: [
           ThrottlerModule.forRoot([

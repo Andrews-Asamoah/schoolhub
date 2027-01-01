@@ -16,7 +16,7 @@ test("logging never emits names, credentials, emails, errors or arbitrary codes"
   log("private-fixture@example.invalid" as never);
   expect(spy).toHaveBeenCalledTimes(1);
   expect(spy).toHaveBeenCalledWith(
-    "[SchoolHub]",
+    "[SchuleHub]",
     "app.unhandled_error",
     "[redacted]",
   );

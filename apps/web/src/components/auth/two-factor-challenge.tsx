@@ -81,7 +81,7 @@ export function TwoFactorChallenge({ onVerified, onCancel, allowTrustDevice = fa
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
         {useBackup
           ? "Enter one of the backup codes you saved when you set up two-factor authentication. Each code works once."
-          : "Open your authenticator app and enter the 6-digit code for SchoolHub."}
+          : "Open your authenticator app and enter the 6-digit code for SchuleHub."}
       </p>
 
       <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">

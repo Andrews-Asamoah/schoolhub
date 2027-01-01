@@ -570,7 +570,7 @@ export default function ProfileScreen() {
           <ConfirmDialog
             visible={confirmSignOut}
             title="Sign out?"
-            message="You will need to sign in again to use schoolHub on this device."
+            message="You will need to sign in again to use SchuleHub on this device."
             confirmLabel="Sign out"
             destructive
             onClose={() => setConfirmSignOut(false)}

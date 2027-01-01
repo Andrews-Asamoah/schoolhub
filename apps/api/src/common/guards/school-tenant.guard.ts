@@ -25,8 +25,8 @@ const ACCESS_AUDIT_WINDOW_MS = 15 * 60 * 1000;
 const recentPlatformSupportAccess = new Map<string, number>();
 
 const INACTIVE_MESSAGES: Record<string, string> = {
-  SUSPENDED: "This school's subscription is suspended. Please contact SchoolHub support.",
-  CANCELLED: "This school's subscription has been cancelled. Please contact SchoolHub support.",
+  SUSPENDED: "This school's subscription is suspended. Please contact SchuleHub support.",
+  CANCELLED: "This school's subscription has been cancelled. Please contact SchuleHub support.",
   EXPIRED: "This school's subscription has expired. Please renew to continue.",
 };
 
@@ -299,7 +299,7 @@ export class SchoolTenantGuard implements CanActivate {
         throw new ForbiddenException({
           message:
             INACTIVE_MESSAGES[access.reason] ??
-            "This school's subscription is not active. Please contact SchoolHub support.",
+            "This school's subscription is not active. Please contact SchuleHub support.",
           error: SUBSCRIPTION_INACTIVE,
           reason: access.reason,
         });

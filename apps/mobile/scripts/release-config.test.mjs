@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import configure from "../app.config.js";
 
-const input = { config: { name: "SchoolHub" } };
+const input = { config: { name: "SchuleHub" } };
 
 test("preview and production builds require a bare HTTPS API origin", (t) => {
   const oldGoogleServices = process.env.GOOGLE_SERVICES_JSON;

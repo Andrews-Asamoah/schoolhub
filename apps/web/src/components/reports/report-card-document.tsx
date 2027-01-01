@@ -339,7 +339,7 @@ export function ReportCardDocument(props: ReportDocumentProps) {
         )}
 
         <footer className="flex flex-col gap-2 border-t border-border pt-4 text-[11px] leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          {props.footer ?? <p>This report was made available securely through SchoolHub.</p>}
+          {props.footer ?? <p>This report was made available securely through SchuleHub.</p>}
           <p>{props.designName} · {props.term}</p>
         </footer>
       </div>

@@ -5,7 +5,7 @@ function validateReleaseApi(profile, value) {
     origin = new URL(value);
   } catch {
     throw new Error(
-      `Set EXPO_PUBLIC_API_URL to the SchoolHub HTTPS API origin for the ${profile} build.`,
+      `Set EXPO_PUBLIC_API_URL to the SchuleHub HTTPS API origin for the ${profile} build.`,
     );
   }
   if (
@@ -28,7 +28,7 @@ function readPortalOrigin(value) {
   // Native HTTPS associations require a DNS host on the default HTTPS port.
   if (!/^https:\/\/(?:[a-z0-9][a-z0-9-]*\.)+[a-z][a-z0-9-]*\/?$/i.test(value)) {
     throw new Error(
-      "Set EXPO_PUBLIC_PORTAL_ORIGIN to the bare HTTPS SchoolHub web origin.",
+      "Set EXPO_PUBLIC_PORTAL_ORIGIN to the bare HTTPS SchuleHub web origin.",
     );
   }
   return new URL(value);

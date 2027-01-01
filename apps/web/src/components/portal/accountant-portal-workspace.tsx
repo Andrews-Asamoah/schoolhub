@@ -1075,10 +1075,10 @@ export function AccountantPortalWorkspace({
           <section className="finance-document-print rounded-xl border border-border p-5">
             <div className="invoice-print-header mb-5 flex items-center gap-3 border-b border-border pb-4">
               {schoolQuery.data?.logo ? <img src={schoolQuery.data.logo} alt="" className="size-14 rounded-lg object-contain" /> : <div aria-hidden="true" className="flex size-14 items-center justify-center rounded-lg bg-muted text-lg font-bold text-foreground">{(schoolQuery.data?.name ?? "SH").slice(0, 2).toUpperCase()}</div>}
-              <div className="min-w-0 flex-1"><p className="font-bold text-foreground">{schoolQuery.data?.name ?? "SchoolHub"}</p><p className="mt-1 text-xs text-muted-foreground">{[schoolQuery.data?.address, schoolQuery.data?.phone, schoolQuery.data?.email].filter(Boolean).join(" · ") || "School finance office"}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-bold text-foreground">{schoolQuery.data?.name ?? "SchuleHub"}</p><p className="mt-1 text-xs text-muted-foreground">{[schoolQuery.data?.address, schoolQuery.data?.phone, schoolQuery.data?.email].filter(Boolean).join(" · ") || "School finance office"}</p></div>
             </div>
             <div className="invoice-print-summary flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-              <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">SchoolHub · Student invoice</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedInvoiceForPrint.billNumber}</h2><p className="mt-1 text-sm text-muted-foreground">Issued {dateLabel(selectedInvoiceForPrint.issuedAt)}</p></div>
+              <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">SchuleHub · Student invoice</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedInvoiceForPrint.billNumber}</h2><p className="mt-1 text-sm text-muted-foreground">Issued {dateLabel(selectedInvoiceForPrint.issuedAt)}</p></div>
               <div className="text-right"><p className="text-xs text-muted-foreground">Current invoice charge</p><p className="mt-1 text-xl font-bold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.totalAmount)}</p><p className="mt-1 text-xs text-muted-foreground">Total due at issue incl. previous balances</p><p className="font-bold tabular-nums text-foreground">{currency(selectedInvoiceForPrint.totalDueAtIssue ?? selectedInvoiceForPrint.totalAmount)}</p><StatusBadge value={selectedInvoiceForPrint.status} /></div>
             </div>
             <div className="invoice-print-meta grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
@@ -1103,10 +1103,10 @@ export function AccountantPortalWorkspace({
           <section className="finance-document-print rounded-xl border border-border p-5">
             <div className="mb-5 flex items-center gap-3 border-b border-border pb-4">
               {schoolQuery.data?.logo ? <img src={schoolQuery.data.logo} alt="" className="size-14 rounded-lg object-contain" /> : <div aria-hidden="true" className="flex size-14 items-center justify-center rounded-lg bg-muted text-lg font-bold text-foreground">{(schoolQuery.data?.name ?? "SH").slice(0, 2).toUpperCase()}</div>}
-              <div className="min-w-0 flex-1"><p className="font-bold text-foreground">{schoolQuery.data?.name ?? "SchoolHub"}</p><p className="mt-1 text-xs text-muted-foreground">{[schoolQuery.data?.address, schoolQuery.data?.phone, schoolQuery.data?.email].filter(Boolean).join(" · ") || "School finance office"}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-bold text-foreground">{schoolQuery.data?.name ?? "SchuleHub"}</p><p className="mt-1 text-xs text-muted-foreground">{[schoolQuery.data?.address, schoolQuery.data?.phone, schoolQuery.data?.email].filter(Boolean).join(" · ") || "School finance office"}</p></div>
             </div>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-              <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">SchoolHub · Official receipt record</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedReceipt.paymentNumber}</h2><p className="mt-1 text-sm text-muted-foreground">{dateLabel(selectedReceipt.paymentDate)}</p></div>
+              <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">SchuleHub · Official receipt record</p><h2 className="mt-1 text-xl font-bold text-foreground">{selectedReceipt.paymentNumber}</h2><p className="mt-1 text-sm text-muted-foreground">{dateLabel(selectedReceipt.paymentDate)}</p></div>
               <div className="text-right"><p className="text-xs text-muted-foreground">Amount received</p><p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{currency(selectedReceipt.amount)}</p><StatusBadge value={selectedReceipt.status} /></div>
             </div>
             <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
@@ -1118,7 +1118,7 @@ export function AccountantPortalWorkspace({
               <div><p className="text-xs uppercase tracking-wide text-muted-foreground">Recorded by</p><p className="mt-1 font-semibold text-foreground">{selectedReceipt.recordedBy?.name || selectedReceipt.recordedBy?.email || "School accounts"}</p></div>
             </div>
             {selectedReceipt.status !== "COMPLETED" && <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">This transaction is marked {selectedReceipt.status.replaceAll("_", " ")}. It should not be treated as a completed receipt until its status is confirmed.</p>}
-            <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This document reflects the saved SchoolHub payment record. It does not independently verify a bank or mobile-money transaction.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Received by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
+            <div className="border-t border-border pt-4"><p className="text-xs text-muted-foreground">This document reflects the saved SchuleHub payment record. It does not independently verify a bank or mobile-money transaction.</p><div className="mt-8 grid grid-cols-2 gap-8 text-xs text-muted-foreground"><div className="border-t border-border pt-2">Received by</div><div className="border-t border-border pt-2">Authorised by</div></div></div>
             <p className="mt-4 text-sm font-medium capitalize">{amountInWords(selectedReceipt.amount)}</p>
           </section>
           <div className="payment-receipt-actions mt-4 flex flex-wrap justify-end gap-2">

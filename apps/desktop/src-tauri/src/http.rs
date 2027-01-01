@@ -71,7 +71,7 @@ fn client(origin: &Url) -> Result<Client, String> {
     };
     builder
         .build()
-        .map_err(|_| "Could not initialize the SchoolHub connection.".into())
+        .map_err(|_| "Could not initialize the SchuleHub connection.".into())
 }
 
 fn endpoint(origin: &Url, path: &str) -> Result<Url, String> {
@@ -169,7 +169,7 @@ impl DesktopHttp {
         allow_loopback_http: bool,
         store: Arc<dyn CredentialStore>,
     ) -> Result<Self, String> {
-        let origin = Url::parse(origin).map_err(|_| "Configure a valid SchoolHub API origin.")?;
+        let origin = Url::parse(origin).map_err(|_| "Configure a valid SchuleHub API origin.")?;
         if !origin.username().is_empty()
             || origin.password().is_some()
             || origin.query().is_some()
@@ -200,11 +200,11 @@ impl DesktopHttp {
     fn connection_error(&self) -> String {
         let origin = self.origin.origin().ascii_serialization();
         let hint = if is_loopback(&self.origin) {
-            "Start the SchoolHub API on this computer and try again."
+            "Start the SchuleHub API on this computer and try again."
         } else {
             "Check that this API address is reachable and try again."
         };
-        format!("Could not reach SchoolHub at {origin}. {hint}")
+        format!("Could not reach SchuleHub at {origin}. {hint}")
     }
 
     pub fn with_installation_root(mut self, root: std::path::PathBuf) -> Self {

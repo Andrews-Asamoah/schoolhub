@@ -616,7 +616,7 @@ export class PeopleService {
     });
     if (taken) {
       throw new ConflictException(
-        `The email ${email} already belongs to another SchoolHub account.`,
+        `The email ${email} already belongs to another SchuleHub account.`,
       );
     }
     await tx.user.update({

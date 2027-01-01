@@ -9,13 +9,16 @@ const expoRequire = createRequire(require.resolve("expo/package.json"));
 const sharp = expoRequire("sharp");
 const folder = new URL("../assets/", import.meta.url);
 const asset = (name) => fileURLToPath(new URL(name, folder));
-const artwork = asset("schoolhub-mark.png");
-const paper = "#FFF9ED";
+// Vector sources: green mark (light surfaces), white mark (green surfaces), app tile.
+const artwork = asset("brand/schulehub-mark.svg");
+const reverse = asset("brand/schulehub-reverse.svg");
+const tileArt = asset("brand/schulehub-tile.svg");
+const paper = "#0B5E3B";
 const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
 
 // Add margins after resizing so the artwork stays within Android's mask area.
-async function tile(size, symbolWidth, background) {
-  const mark = await sharp(artwork)
+async function tile(size, symbolWidth, background, source = tileArt) {
+  const mark = await sharp(source, { density: 300 })
     .resize({ width: symbolWidth })
     .png()
     .toBuffer();
@@ -27,9 +30,14 @@ async function tile(size, symbolWidth, background) {
     .toBuffer();
 }
 
-const icon = await tile(1024, 632, paper);
+await sharp(artwork, { density: 300 })
+  .trim()
+  .resize({ width: 512 })
+  .png()
+  .toFile(asset("schoolhub-mark.png"));
+const icon = await tile(1024, 700, paper, reverse);
 await sharp(icon).removeAlpha().toFile(asset("icon.png"));
-await sharp(await tile(1024, 600, transparent)).toFile(
+await sharp(await tile(1024, 600, transparent, reverse)).toFile(
   asset("adaptive-foreground.png"),
 );
 await sharp({
@@ -38,7 +46,7 @@ await sharp({
   .png()
   .toFile(asset("adaptive-background.png"));
 // Splash layers share one transparent square canvas, so they stack exactly.
-// The native splash shows the book; AnimatedSplash then raises the sun.
+// The native splash shows the tile; AnimatedSplash then raises the gold dot.
 const square = await tile(512, 512, transparent);
 for (const [name, isSun] of [
   ["splash.png", false],
@@ -49,24 +57,24 @@ for (const [name, isSun] of [
     .raw()
     .toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
-    // The sun is the only warm (red over blue) part of the mark.
+    // The gold dot is the only warm (red over blue) part of the mark.
     if (data[i] > data[i + 2] !== isSun) data[i + 3] = 0;
   }
   await sharp(data, { raw: info }).png().toFile(asset(name));
 }
-const favicon = await tile(64, 58, transparent);
+const favicon = await tile(64, 64, transparent);
 await writeFile(asset("favicon.png"), favicon);
 
 const webPublic = new URL("../../web/public/", import.meta.url);
 await writeFile(new URL("schoolhub-favicon.png", webPublic), favicon);
-await sharp(await tile(256, 228, transparent))
+await sharp(await tile(256, 256, transparent))
   .webp({ quality: 92 })
   .toFile(fileURLToPath(new URL("schoolhub.webp", webPublic)));
 
 const desktopIcons = new URL("../../desktop/src-tauri/icons/", import.meta.url);
 const sizes = [256, 128, 64, 48, 32, 24, 16];
 const frames = await Promise.all(
-  sizes.map((size) => tile(size, Math.round(size * 0.9), transparent)),
+  sizes.map((size) => tile(size, size, transparent)),
 );
 await writeFile(new URL("icon.png", desktopIcons), frames[0]);
 

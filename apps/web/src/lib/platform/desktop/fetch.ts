@@ -24,7 +24,7 @@ export const desktopFetch: typeof fetch = async (input, init) => {
     url.origin !== DESKTOP_REQUEST_ORIGIN ||
     !url.pathname.startsWith("/api/")
   ) {
-    throw new TypeError("Desktop requests must use the SchoolHub API.");
+    throw new TypeError("Desktop requests must use the SchuleHub API.");
   }
   if (request.signal.aborted)
     throw new DOMException("Request cancelled.", "AbortError");
@@ -41,7 +41,7 @@ export const desktopFetch: typeof fetch = async (input, init) => {
     },
   }).catch((error: unknown) => {
     // Only surface the native transport's safe origin and connection hint.
-    if (typeof error === "string" && error.startsWith("Could not reach SchoolHub at ")) {
+    if (typeof error === "string" && error.startsWith("Could not reach SchuleHub at ")) {
       throw new DesktopConnectionError(error);
     }
     throw error;

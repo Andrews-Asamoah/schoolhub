@@ -61,7 +61,7 @@ export function RegisterSyncProvider({ children }: { children: ReactNode }) {
       setPending(result.remaining);
       if (result.rejected.length) {
         const dates = [...new Set(result.rejected.map(({ date }) => date))];
-        const message = `SchoolHub could not accept attendance for ${dates.join(", ")}. Review those dates in the register.`;
+        const message = `SchuleHub could not accept attendance for ${dates.join(", ")}. Review those dates in the register.`;
         setNotice(message);
         show({ message, tone: "error" });
       }
@@ -73,7 +73,7 @@ export function RegisterSyncProvider({ children }: { children: ReactNode }) {
     } catch {
       if (current())
         setNotice(
-          "SchoolHub could not read the offline register queue. Try syncing again.",
+          "SchuleHub could not read the offline register queue. Try syncing again.",
         );
       return null;
     }

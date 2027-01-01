@@ -103,7 +103,7 @@ export function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
       <Animated.Text
         style={[styles.name, { color: colors.foreground, opacity: name }]}
       >
-        schoolHub
+        SchuleHub
       </Animated.Text>
     </Animated.View>
   );

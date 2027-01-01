@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "schoolHub",
+    "name": "SchuleHub",
     "slug": "schoolhub",
     "scheme": "schoolhub",
     "version": "0.1.0",
@@ -18,7 +18,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundImage": "./assets/adaptive-background.png",
-        "backgroundColor": "#FFF9ED"
+        "backgroundColor": "#0B5E3B"
       }
     },
     "plugins": [
@@ -30,8 +30,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow schoolHub to access your photos so you can choose a profile picture.",
-          "cameraPermission": "Allow schoolHub to use the camera so you can take a profile picture.",
+          "photosPermission": "Allow SchuleHub to access your photos so you can choose a profile picture.",
+          "cameraPermission": "Allow SchuleHub to use the camera so you can take a profile picture.",
           "microphonePermission": false
         }
       ],

@@ -70,7 +70,7 @@ export default function PasswordRecoveryLinkScreen() {
             <>
               {status === "signedOut" ? null : (
                 <Text>
-                  Sign out of your current schoolHub session to use the password
+                  Sign out of your current SchuleHub session to use the password
                   reset link.
                 </Text>
               )}
@@ -100,7 +100,7 @@ export default function PasswordRecoveryLinkScreen() {
           )}
           <Button
             label={
-              status === "signedOut" ? "Back to sign in" : "Back to schoolHub"
+              status === "signedOut" ? "Back to sign in" : "Back to SchuleHub"
             }
             variant="secondary"
             onPress={exit}

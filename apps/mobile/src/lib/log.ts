@@ -8,7 +8,7 @@ type LogCode = (typeof codes)[number];
 export function log(code: LogCode, context?: unknown) {
   if (!(codes as readonly string[]).includes(code)) return;
   console.warn(
-    "[SchoolHub]",
+    "[SchuleHub]",
     code,
     ...(context === undefined ? [] : ["[redacted]"]),
   );

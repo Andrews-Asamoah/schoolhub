@@ -9,7 +9,7 @@ export function PlatformLogo() {
   return (
     <View style={styles.plate}>
       <Image source={mark} contentFit="contain" style={styles.mark} />
-      <Text style={styles.wordmark}>schoolHub</Text>
+      <Text style={styles.wordmark}>SchuleHub</Text>
     </View>
   );
 }
@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
   },
   mark: { width: 32, height: 32 },
   wordmark: {
-    color: "#131C4A",
+    color: "#0B5E3B",
     fontFamily: fonts.bold,
     fontSize: 23,
     letterSpacing: -0.8,

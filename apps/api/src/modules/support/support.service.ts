@@ -228,7 +228,7 @@ export class SupportService {
           {
             schoolId, userId: submittedById, type: "SUPPORT_UPDATE",
             title: "Support request received",
-            message: "SchoolHub received your request. Follow replies and progress in your Support page.",
+            message: "SchuleHub received your request. Follow replies and progress in your Support page.",
             link: "/support",
           },
           ...platformAdmins.map(({ id }) => ({
@@ -379,8 +379,8 @@ export class SupportService {
     if (["RESOLVED", "CLOSED"].includes(source.status)) {
       throw new BadRequestException("Only an active school support case can be escalated.");
     }
-    if (source.replies.some(({ message }) => message.startsWith("Escalated to SchoolHub ticket "))) {
-      throw new BadRequestException("This school support case has already been escalated to SchoolHub.");
+    if (source.replies.some(({ message }) => /^Escalated to (SchuleHub|SchoolHub) ticket /.test(message))) {
+      throw new BadRequestException("This school support case has already been escalated to SchuleHub.");
     }
     return this.prisma.client.$transaction(async (tx) => {
       const platformAdmins = await tx.user.findMany({ where: { role: "superAdmin", banned: false }, select: { id: true } });
@@ -393,9 +393,9 @@ export class SupportService {
         select: { id: true, subject: true, status: true, priority: true, category: true, createdAt: true, updatedAt: true,
           submittedBy: { select: { id: true, name: true, email: true } }, _count: { select: { replies: true } } },
       });
-      await tx.ticketReply.create({ data: { ticketId: source.id, authorId: actor.id, message: `Escalated to SchoolHub ticket ${ticket.id}.` } });
+      await tx.ticketReply.create({ data: { ticketId: source.id, authorId: actor.id, message: `Escalated to SchuleHub ticket ${ticket.id}.` } });
       await tx.notification.createMany({ data: [
-        { schoolId: school.id, userId: source.submittedBy.id, type: "SUPPORT_UPDATE", title: "Your issue was escalated to SchoolHub", message: "Your school administration escalated this issue. Follow the SchoolHub response in your Support page.", link: "/support" },
+        { schoolId: school.id, userId: source.submittedBy.id, type: "SUPPORT_UPDATE", title: "Your issue was escalated to SchuleHub", message: "Your school administration escalated this issue. Follow the SchuleHub response in your Support page.", link: "/support" },
         ...platformAdmins.map(({ id }) => ({ schoolId: school.id, userId: id, type: "SUPPORT_UPDATE" as const,
           title: `Escalated request from ${school.name}`, message: `${ticket.subject} · escalated by school administration`, link: "/admin/support" })),
       ] });
@@ -488,7 +488,7 @@ export class SupportService {
     const ticket = await this.getPlatformTicket(ticketId);
     await this.createReply(ticketId, authorId, input.message);
     if (ticket.submittedBy.id !== authorId && ticket.school) {
-      await this.notifyTicketUser(ticket.school.id, ticket.submittedBy.id, "SchoolHub replied to your support request", "A SchoolHub support specialist replied. Open Support to review the conversation.");
+      await this.notifyTicketUser(ticket.school.id, ticket.submittedBy.id, "SchuleHub replied to your support request", "A SchuleHub support specialist replied. Open Support to review the conversation.");
     }
     return this.getPlatformTicket(ticketId);
   }
@@ -526,7 +526,7 @@ export class SupportService {
     await this.updateTicket(ticketId, actorId, input);
     const updated = await this.getPlatformTicket(ticketId);
     if (updated.school) {
-      await this.notifyTicketUser(updated.school.id, updated.submittedBy.id, "Your support request was updated", `SchoolHub marked your request ${this.label(input.status)}.`);
+      await this.notifyTicketUser(updated.school.id, updated.submittedBy.id, "Your support request was updated", `SchuleHub marked your request ${this.label(input.status)}.`);
     }
     return updated;
   }

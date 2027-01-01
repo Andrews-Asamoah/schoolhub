@@ -310,7 +310,7 @@ function LoginPage() {
         const schoolSub = getClientSubdomain();
         if (!schoolSub) {
           setError(
-            "Open your school’s schoolHub address to sign in with a username, or use your email.",
+            "Open your school’s SchuleHub address to sign in with a username, or use your email.",
           );
           setLoading(false);
           return;
@@ -416,7 +416,7 @@ function LoginPage() {
           </span>
           <span>
             <span className="block text-lg font-bold tracking-tight">
-              {school?.name ?? "schoolHub"}
+              {school?.name ?? "SchuleHub"}
             </span>
             <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-brand-foreground/80">
               {motto ?? "School management"}
@@ -475,7 +475,7 @@ function LoginPage() {
 
         <div className="relative z-10 flex items-center justify-between text-[11px] text-brand-foreground/80">
           <span>Thoughtfully made for school communities</span>
-          <span>© {new Date().getFullYear()} schoolHub</span>
+          <span>© {new Date().getFullYear()} SchuleHub</span>
         </div>
         <div
           aria-hidden="true"
@@ -504,7 +504,7 @@ function LoginPage() {
             </span>
             <span>
               <span className="block text-base font-bold tracking-tight text-foreground">
-                {school?.name ?? "schoolHub"}
+                {school?.name ?? "SchuleHub"}
               </span>
               <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">
                 {motto ?? "School management"}
@@ -533,7 +533,7 @@ function LoginPage() {
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Enter your account details to continue to{" "}
-                  {school?.name ?? "schoolHub"}.
+                  {school?.name ?? "SchuleHub"}.
                 </p>
               </div>
 

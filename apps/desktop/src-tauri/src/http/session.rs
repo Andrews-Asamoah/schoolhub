@@ -79,7 +79,7 @@ impl DesktopHttp {
             .header("x-schoolhub-client-version", env!("CARGO_PKG_VERSION"))
             .header("x-school-subdomain", &school).bearer_auth(&bearer)
             .json(&serde_json::json!({ "installationId": installation_id, "name": name, "platform": platform }))
-            .send().await.map_err(|_| "Connect to SchoolHub to register this installation.")?;
+            .send().await.map_err(|_| "Connect to SchuleHub to register this installation.")?;
         let output = read_limited(response).await?;
         if output.status == 401 {
             session.client = client(&self.origin)?;
@@ -120,7 +120,7 @@ impl DesktopHttp {
             .bearer_auth(token)
             .send()
             .await
-            .map_err(|_| "Connect to SchoolHub to check the saved sign-in.")?;
+            .map_err(|_| "Connect to SchuleHub to check the saved sign-in.")?;
         read_limited(response).await
     }
     pub async fn remember_session(&self) -> Result<(), String> {

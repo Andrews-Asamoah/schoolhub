@@ -44,12 +44,12 @@ export default function RestoreUnavailableScreen() {
   }
 
   return (
-    <Screen title="Reconnect to schoolHub">
+    <Screen title="Reconnect to SchuleHub">
       <Text>
-        Connect to the internet so schoolHub can verify your saved session.
+        Connect to the internet so SchuleHub can verify your saved session.
       </Text>
       {failed ? (
-        <Text accessibilityRole="alert">schoolHub is still unreachable.</Text>
+        <Text accessibilityRole="alert">SchuleHub is still unreachable.</Text>
       ) : null}
       <Button label="Try again" loading={busy} onPress={() => void retry()} />
       <Button

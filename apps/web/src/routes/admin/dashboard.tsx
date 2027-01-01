@@ -183,7 +183,7 @@ function AdminDashboard() {
           <div className="max-w-2xl">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-foreground/15 bg-brand-foreground/10 px-3 py-1.5 text-[11px] font-semibold text-brand-foreground/80 backdrop-blur">
               <Sparkles className="size-3.5 text-brand-foreground/80" />
-              SchoolHub platform control
+              SchuleHub platform control
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Platform overview

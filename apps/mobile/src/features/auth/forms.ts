@@ -121,13 +121,13 @@ export function authFailureMessage(
       return "That code did not match. Check it and try again.";
   }
   if (context === "twoFactor" && [400, 401, 403].includes(status ?? 0))
-    return "SchoolHub could not verify that code. Try again or restart sign-in.";
+    return "SchuleHub could not verify that code. Try again or restart sign-in.";
   if (context === "password" && status === 400)
     return "We couldn't update your password. Check your current password and try again.";
   if (context === "recoveryComplete" && status === 400)
     return "That reset link is invalid or expired. Request a new one.";
   if (status !== undefined && status >= 500)
-    return "SchoolHub is temporarily unavailable. Please try again shortly.";
+    return "SchuleHub is temporarily unavailable. Please try again shortly.";
   if (context === "recovery")
     return "We couldn't submit that request. Please try again shortly.";
   return "We couldn't connect. Check your connection and try again.";

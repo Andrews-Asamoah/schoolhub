@@ -158,7 +158,7 @@ export async function exportXlsx(table: ExportTable) {
   const mod = await import("exceljs");
   const ExcelJS = mod.default ?? (mod as unknown as typeof mod.default);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = table.reportInfo?.generatedBy ?? "SchoolHub";
+  workbook.creator = table.reportInfo?.generatedBy ?? "SchuleHub";
   workbook.created = new Date();
   const sheet = workbook.addWorksheet(table.title.slice(0, 31).replace(/[\\/?*[\]:]/g, " ") || "Report", { views: [{ state: "frozen", ySplit: 1 }] });
   sheet.addRow(table.headers.map((value) => String(value)));
@@ -240,7 +240,7 @@ export async function exportPdf(table: ExportTable) {
 const escapeHtml = (value: unknown) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export async function printTable(table: ExportTable) {
   const popup = platform.target === "desktop" ? null : window.open("", "_blank");
-  if (platform.target !== "desktop" && !popup) throw new Error("The print window was blocked. Allow pop-ups for SchoolHub and try again.");
+  if (platform.target !== "desktop" && !popup) throw new Error("The print window was blocked. Allow pop-ups for SchuleHub and try again.");
   if (popup) {
     popup.document.open();
     popup.document.write("<!doctype html><title>Preparing print view</title><p style='font:14px Arial,sans-serif;padding:24px'>Preparing your print view…</p>");
@@ -258,7 +258,7 @@ export async function printTable(table: ExportTable) {
     .filter(([, value]) => value !== undefined && value !== null && value !== "")
     .map(([key, value]) => `<div><small>${escapeHtml(key)}</small>${escapeHtml(value)}</div>`).join("");
   const confidential = table.confidential || /payroll|salary|payslip/i.test(table.title);
-  const content = `<header><h1>${escapeHtml(info?.school ?? "SchoolHub")}</h1><p>${escapeHtml(contacts)}</p></header>`
+  const content = `<header><h1>${escapeHtml(info?.school ?? "SchuleHub")}</h1><p>${escapeHtml(contacts)}</p></header>`
     + `<h2>${escapeHtml(table.title)}${confidential ? " <em>Confidential</em>" : ""}</h2><div class="meta">${meta}</div>`
     + `<table><thead>${row(table.headers, "th")}</thead><tbody>`
     + table.rows.map((cells) => row(cells.map((cell, index) => displayCell(cell, types[index] ?? "text")))).join("")

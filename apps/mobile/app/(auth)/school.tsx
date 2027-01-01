@@ -125,7 +125,7 @@ export default function SchoolAccessScreen() {
       });
     } catch {
       await setSubdomain(null).catch(() => undefined);
-      setError("schoolHub couldn’t save your selection. Please try again.");
+      setError("SchuleHub couldn’t save your selection. Please try again.");
     } finally {
       selectionPending.current = false;
       setChoosing(false);

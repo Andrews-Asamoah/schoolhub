@@ -196,7 +196,7 @@ export class SupportController {
     input: CreateSupportTicketInput,
   ) {
     const canEscalate = SCHOOL_ESCALATION_ROLES.includes(role as typeof SCHOOL_ESCALATION_ROLES[number]);
-    if (!canEscalate) throw new BadRequestException("Contact your school administrator for support. They can escalate issues to SchoolHub.");
+    if (!canEscalate) throw new BadRequestException("Contact your school administrator for support. They can escalate issues to SchuleHub.");
     const canRequestSchoolAccess = SCHOOL_ADMIN_ROLES.includes(role as typeof SCHOOL_ADMIN_ROLES[number]);
     if (!canRequestSchoolAccess && input.requestedAccessLevel) {
       throw new BadRequestException("Only school administrators can request school-portal access.");

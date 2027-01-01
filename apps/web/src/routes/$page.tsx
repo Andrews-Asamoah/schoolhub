@@ -544,7 +544,7 @@ function PlannedWorkspace({ title }: { title: string }) {
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
               The reference SMS includes this workflow. The data model and
-              endpoints need to be connected before SchoolHub can show live
+              endpoints need to be connected before SchuleHub can show live
               records here. No sample records are presented as real school data.
             </p>
           </div>

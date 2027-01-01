@@ -404,7 +404,7 @@ export class FinanceExportsService {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
       if (confidential) doc.text("CONFIDENTIAL", 36, pageHeight - 18);
-      doc.text("SchoolHub · " + kind + " · Page " + page + " of " + pageCount, pageWidth - 36, pageHeight - 18, { align: "right" });
+      doc.text("SchuleHub · " + kind + " · Page " + page + " of " + pageCount, pageWidth - 36, pageHeight - 18, { align: "right" });
     }
   }
 
@@ -518,7 +518,7 @@ export class FinanceExportsService {
     ];
     autoTable(doc, { startY: 154, body: fields, theme: "plain", styles: { fontSize: 9, cellPadding: 6 }, columnStyles: { 0: { fontStyle: "bold", cellWidth: 130 } }, margin: { left: 36, right: 36, bottom: 48 } });
     doc.setFontSize(8);
-    doc.text("This document reflects the stored SchoolHub payment record; it does not independently verify an external bank or mobile-money transaction.", 36, ((doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 220) + 24, { maxWidth: 520 });
+    doc.text("This document reflects the stored SchuleHub payment record; it does not independently verify an external bank or mobile-money transaction.", 36, ((doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 220) + 24, { maxWidth: 520 });
     const watermark = payment.reversedAt || payment.status === "REFUNDED" ? "REVERSED" : payment.status === "CANCELLED" ? "VOID" : undefined;
     this.finishPdf(doc, "Receipt", false, watermark);
     const buffer = this.pdfBuffer(doc);

@@ -51,7 +51,7 @@ export function downloadCsvTemplate(template: ImportTemplate) {
 export async function downloadExcelTemplate(template: ImportTemplate) {
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "SchoolHub";
+  workbook.creator = "SchuleHub";
   workbook.created = new Date();
 
   const guide = workbook.addWorksheet("Instructions");

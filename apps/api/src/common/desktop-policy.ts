@@ -16,12 +16,12 @@ export function isDesktopRequest(request: DesktopRequest): boolean {
 }
 export function desktopVersionError(version: unknown, minimum = process.env.DESKTOP_MIN_VERSION ?? "0.1.0"): string | null {
   if (!VERSION.test(minimum)) throw new Error("DESKTOP_MIN_VERSION must be a stable major.minor.patch version.");
-  if (typeof version !== "string" || !VERSION.test(version)) return `Update SchoolHub Desktop to version ${minimum} or later.`;
+  if (typeof version !== "string" || !VERSION.test(version)) return `Update SchuleHub Desktop to version ${minimum} or later.`;
   const actual = version.split(".").map(Number);
   const required = minimum.split(".").map(Number);
   for (let index = 0; index < 3; index++) {
     if (actual[index]! > required[index]!) return null;
-    if (actual[index]! < required[index]!) return `Update SchoolHub Desktop to version ${minimum} or later.`;
+    if (actual[index]! < required[index]!) return `Update SchuleHub Desktop to version ${minimum} or later.`;
   }
   return null;
 }

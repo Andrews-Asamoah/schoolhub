@@ -211,7 +211,7 @@ export class MobilePushService
       return;
     const result = await this.expo('send', {
       to: device.token,
-      title: 'SchoolHub',
+      title: 'SchuleHub',
       body: 'You have a new school update.',
       channelId: 'schoolhub-updates',
       ttl: Math.floor(maxPushAge / 1000),

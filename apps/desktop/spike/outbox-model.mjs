@@ -1,5 +1,5 @@
 // Executable protocol experiment using synthetic records and plain SQLite.
-// This is neither the production encrypted store nor the SchoolHub API.
+// This is neither the production encrypted store nor the SchuleHub API.
 import { DatabaseSync } from 'node:sqlite';
 
 export function connect(path) {

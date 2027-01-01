@@ -81,7 +81,7 @@ export async function createBeceTemplate(
   if(candidates.length===0||candidates.length>BECE_IMPORT_MAX_ROWS){
     throw new BadRequestException("Template supports 1–600 candidates in one subject. Split larger classes.");
   }
-  const workbook=new ExcelJS.Workbook();workbook.creator="SchoolHub";workbook.created=new Date();
+  const workbook=new ExcelJS.Workbook();workbook.creator="SchuleHub";workbook.created=new Date();
   const sheet=workbook.addWorksheet("BECE Results",{views:[{state:"frozen",ySplit:1}]});
   sheet.addRow([...BECE_IMPORT_COLUMNS]);
   sheet.getRow(1).font={bold:true};

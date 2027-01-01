@@ -239,7 +239,7 @@ export function TicketWorkspace({ mode, renderTicketAction }: TicketWorkspacePro
               ? "Respond to school requests, keep each case moving, and close the loop with an auditable timeline."
               : mode === "school-local"
                 ? "Contact your school administration and follow replies and progress here."
-                : "Raise an issue with the SchoolHub team and follow every reply and status update in one place."}
+                : "Raise an issue with the SchuleHub team and follow every reply and status update in one place."}
           </p>
         </div>
         <div className="flex items-center gap-3">

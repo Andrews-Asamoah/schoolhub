@@ -19,7 +19,7 @@ const source = new S3Client({ region: "auto", endpoint: env.R2_ENDPOINT ?? `http
   credentials: { accessKeyId: env.R2_ACCESS_KEY_ID ?? "", secretAccessKey: env.R2_SECRET_ACCESS_KEY ?? "" } });
 const counts = { eligible: 0, migrated: 0, blocked: 0, removed: 0 };
 const actorId = process.env.MIGRATION_ACTOR_ID;
-const actor = { id: actorId ?? "", ipAddress: null, userAgent: "SchoolHub private-storage migration CLI" };
+const actor = { id: actorId ?? "", ipAddress: null, userAgent: "SchuleHub private-storage migration CLI" };
 
 async function migrate(kind: "document" | "signature", id: string, schoolId: string, oldUrl: string, personKind?: string, personId?: string) {
   const runId = `private-migration:${kind}:${id}`;

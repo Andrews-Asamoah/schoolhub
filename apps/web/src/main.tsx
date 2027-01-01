@@ -70,7 +70,7 @@ createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <Suspense fallback={<div role="status">Loading SchoolHub…</div>}>
+        <Suspense fallback={<div role="status">Loading SchuleHub…</div>}>
           {DesktopSchoolGate ? (
             <DesktopSchoolGate>{application}</DesktopSchoolGate>
           ) : (

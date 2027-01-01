@@ -206,7 +206,7 @@ function ProfileForm({ data }: { data: ProfileResponse }) {
       <SyncDevicesPanel />
 
       <section className={card} aria-labelledby="about-schoolhub-heading">
-        <h2 id="about-schoolhub-heading" className="text-sm font-semibold text-foreground">About SchoolHub</h2>
+        <h2 id="about-schoolhub-heading" className="text-sm font-semibold text-foreground">About SchuleHub</h2>
         <p className="mb-3 mt-1 text-xs text-muted-foreground">Version {version}</p>
         {DesktopUpdateCheck && <Suspense fallback={null}><DesktopUpdateCheck /></Suspense>}
       </section>

@@ -21,11 +21,11 @@ export const Route = createFileRoute("/subscription-inactive")({
 const COPY: Record<string, { title: string; body: string }> = {
   SUSPENDED: {
     title: "This school’s account is suspended",
-    body: "Access has been paused by the SchoolHub team. Your data is safe and nothing has been deleted.",
+    body: "Access has been paused by the SchuleHub team. Your data is safe and nothing has been deleted.",
   },
   CANCELLED: {
     title: "This school’s subscription was cancelled",
-    body: "Your data is kept safe. Contact SchoolHub to reactivate the school.",
+    body: "Your data is kept safe. Contact SchuleHub to reactivate the school.",
   },
   EXPIRED: {
     title: "This school’s subscription has expired",
@@ -69,11 +69,11 @@ function SubscriptionInactivePage() {
 
           {ticket.isSuccess ? (
             <p role="status" className="mt-6 flex items-start gap-2 rounded-xl border border-success/25 bg-success/10 px-4 py-3 text-sm text-success">
-              <Check className="mt-0.5 size-4 shrink-0" /> Thanks. Your request has reached the SchoolHub team and they will reply by email.
+              <Check className="mt-0.5 size-4 shrink-0" /> Thanks. Your request has reached the SchuleHub team and they will reply by email.
             </p>
           ) : (
             <form onSubmit={submit} className="mt-6 space-y-3">
-              <h2 className="text-sm font-bold text-foreground">Contact SchoolHub</h2>
+              <h2 className="text-sm font-bold text-foreground">Contact SchuleHub</h2>
               <p className="text-xs text-muted-foreground">Only school owners and administrators can send this request.</p>
               <label className="block">
                 <span className="sr-only">Subject</span>

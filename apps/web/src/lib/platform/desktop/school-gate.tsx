@@ -107,7 +107,7 @@ export default function DesktopSchoolGate({
           <p className="text-sm text-muted-foreground">{accessIssue.message}</p>
           <p className="text-sm text-muted-foreground">
             {accessIssue.kind === "update"
-              ? "Install the available update or ask your administrator for the latest SchoolHub Desktop installer."
+              ? "Install the available update or ask your administrator for the latest SchuleHub Desktop installer."
               : "Your administrator can check the school's subscription and desktop access."}
           </p>
           <button
@@ -146,7 +146,7 @@ export default function DesktopSchoolGate({
     return (
       <SchoolEntryLoading
         title={selection ? `Opening ${selection.name}` : "Finding your school"}
-        detail={selection ? "Getting the sign-in page ready." : "Checking your school code with SchoolHub."}
+        detail={selection ? "Getting the sign-in page ready." : "Checking your school code with SchuleHub."}
       />
     );
   }

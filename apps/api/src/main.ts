@@ -45,7 +45,7 @@ async function bootstrap() {
   // Swagger OpenAPI Documentation (never exposed in production by default)
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle("SchoolHub API")
+      .setTitle("SchuleHub API")
       .setDescription(
         "Unified Multi-Tenant Backend for School Management (Web, Mobile & Desktop)",
       )

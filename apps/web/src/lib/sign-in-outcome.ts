@@ -39,7 +39,7 @@ export function signedInDestination(
   if (intended) {
     return {
       kind: "problem",
-      message: `You signed in, but your account's role is saved as “${user?.role}” instead of “${intended}”, so SchoolHub can't tell where to send you. Ask a platform administrator, or whoever looks after the database, to correct the role.`,
+      message: `You signed in, but your account's role is saved as “${user?.role}” instead of “${intended}”, so SchuleHub can't tell where to send you. Ask a platform administrator, or whoever looks after the database, to correct the role.`,
     };
   }
   if (user?.mustChangePassword) return { kind: "route", to: "/change-password" };
@@ -100,7 +100,7 @@ export async function confirmSession(
   try {
     sessionUser = (await getSession()).data?.user;
   } catch {
-    return { ok: false, message: "You signed in, but SchoolHub couldn’t confirm your session. Check your connection and try again." };
+    return { ok: false, message: "You signed in, but SchuleHub couldn’t confirm your session. Check your connection and try again." };
   }
   if (!sessionUser) {
     return {

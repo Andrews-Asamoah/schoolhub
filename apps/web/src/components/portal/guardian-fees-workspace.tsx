@@ -99,7 +99,7 @@ export function GuardianFeesWorkspace() {
     try {
       const { default: ExcelJS } = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
-      workbook.creator = "SchoolHub";
+      workbook.creator = "SchuleHub";
       workbook.created = new Date();
       const info = workbook.addWorksheet("Report info");
       info.addRows([

@@ -264,7 +264,7 @@ function AccountSecurityPage() {
           <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-foreground/10 ring-1 ring-brand-foreground/20"><UserCircle className="size-8" /></span>
           <div className="min-w-0">
             <h2 className="truncate text-xl font-bold">{user?.name ?? (staff ? "Platform team" : "Super Admin")}</h2>
-            <p className="mt-1 text-sm text-brand-accent">{staff ? "SchoolHub platform team" : "SchoolHub platform administrator"}</p>
+            <p className="mt-1 text-sm text-brand-accent">{staff ? "SchuleHub platform team" : "SchuleHub platform administrator"}</p>
           </div>
         </div>
         <dl className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">

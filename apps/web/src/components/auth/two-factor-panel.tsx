@@ -40,7 +40,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
   }
 
   function download() {
-    const blob = new Blob([`SchoolHub backup codes\nEach code works once. Keep this file somewhere safe and private.\n\n${text}\n`], { type: "text/plain" });
+    const blob = new Blob([`SchuleHub backup codes\nEach code works once. Keep this file somewhere safe and private.\n\n${text}\n`], { type: "text/plain" });
     downloadBlob(blob, "schoolhub-backup-codes.txt");
   }
 

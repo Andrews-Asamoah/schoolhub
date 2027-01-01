@@ -22,7 +22,7 @@ export function RecoveryShell({
       <section className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-2 text-sm font-semibold text-primary">
           <GraduationCap className="size-6" />
-          SchoolHub
+          SchuleHub
         </div>
         <div>
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>

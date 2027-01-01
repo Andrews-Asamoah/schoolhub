@@ -48,7 +48,7 @@ export function SchoolSidebar({
   return (
     <Sidebar className="school-sidebar-shell">
       <SidebarHeader>
-        <Link to="/dashboard" aria-label="schoolHub overview"
+        <Link to="/dashboard" aria-label="SchuleHub overview"
           className="flex min-w-0 w-full items-center gap-2.5 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
             {schoolLogo ? <img src={schoolLogo} alt="" className="size-full object-cover" /> : <img src="/schoolhub.webp" alt="" className="size-full object-contain" />}
@@ -102,7 +102,7 @@ export function SchoolSidebar({
         <div className="sidebar-expanded mb-2 rounded-lg bg-sidebar-accent/50 p-2.5">
           <div className="mb-1 flex items-center gap-2 text-sidebar-accent-foreground">
             <Sparkles className="size-3.5" />
-            <span className="text-xs font-semibold">SchoolHub workspace</span>
+            <span className="text-xs font-semibold">SchuleHub workspace</span>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">Your school's daily operations, together in one place.</p>
         </div>

@@ -374,7 +374,7 @@ export class StudentsService {
     const schoolId = school.id;
 
     // Resolve the school's own domain before preparing guardian credentials.
-    // Public email providers fall back to the school's SchoolHub subdomain.
+    // Public email providers fall back to the school's SchuleHub subdomain.
     const schoolEmailInfo = await this.prisma.client.school.findUnique({
       where: { id: schoolId },
       select: { email: true },

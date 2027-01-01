@@ -165,6 +165,6 @@ test("root error fallback offers retry without exposing the raw error", async ()
   expect(screen.queryByText("private-error-fixture")).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
   expect(retry).toHaveBeenCalledTimes(1);
-  expect(warn).toHaveBeenCalledWith("[SchoolHub]", "app.unhandled_error");
+  expect(warn).toHaveBeenCalledWith("[SchuleHub]", "app.unhandled_error");
   warn.mockRestore();
 });

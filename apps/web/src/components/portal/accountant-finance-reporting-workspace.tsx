@@ -235,7 +235,7 @@ export function AccountantFinanceReportingWorkspace() {
     if (!summary) return;
     const { default: ExcelJS } = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = "SchoolHub";
+    workbook.creator = "SchuleHub";
     workbook.created = new Date();
     const info = workbook.addWorksheet("Report info");
     info.addRows([
@@ -456,7 +456,7 @@ export function AccountantFinanceReportingWorkspace() {
 { id: "receipts", header: "Receipts", cell: (row) => row.receiptCount, value: (row) => row.receiptCount, className: "text-right tabular-nums" }
 ] satisfies DataTableColumn<(typeof summary.byMethod)[number]>[]} getRowId={(row) => row.method} emptyTitle="No completed receipts" emptyDescription="No completed receipts in this scope." embedded searchable={false} exportTitle="Collections by method" /></div></div>
       </section>
-      <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">Generated from saved SchoolHub data. Billed and collected totals use the selected academic context; outstanding and overdue include earlier unpaid bills carried forward into receivables. Data source: current bills and receipt allocations pending the dedicated receivables-ledger phase.</p>
+      <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">Generated from saved SchuleHub data. Billed and collected totals use the selected academic context; outstanding and overdue include earlier unpaid bills carried forward into receivables. Data source: current bills and receipt allocations pending the dedicated receivables-ledger phase.</p>
       <style>{`@media print { body * { visibility: hidden !important; } .finance-report-print, .finance-report-print * { visibility: visible !important; } .finance-report-print { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; background: white !important; color: black !important; padding: 6mm !important; } @page { size: A4 landscape; margin: 8mm; } }`}</style>
     </div>}
   </section>;

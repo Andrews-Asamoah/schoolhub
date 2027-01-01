@@ -1,4 +1,4 @@
-# SchoolHub API. Build from the repository root:
+# SchuleHub API. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t schoolhub-api --build-arg BUILD_SHA=$(git rev-parse --short HEAD) .
 FROM node:22-slim
 

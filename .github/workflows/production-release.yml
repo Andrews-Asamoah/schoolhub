@@ -142,4 +142,4 @@ jobs:
           update.notes = readFileSync("release-notes.md", "utf8").trim();
           writeFileSync(file, JSON.stringify(update, null, 2) + "\n");
           JS
-          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --notes-file release-notes.md --title "SchoolHub $GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --notes-file release-notes.md --title "SchuleHub $GITHUB_REF_NAME"

@@ -75,8 +75,8 @@ export class PasswordRecoveryService {
         const payload = {
           from: process.env.RESEND_FROM_EMAIL!,
           to: address,
-          subject: 'Reset your SchoolHub password',
-          text: `Reset your SchoolHub password using the link below. This single-use link expires 15 minutes after the request. Only the most recent link works. Your authenticator and backup codes are still required if two-factor authentication is enabled. If you did not request this, ignore this email.\n\n${link.href}`,
+          subject: 'Reset your SchuleHub password',
+          text: `Reset your SchuleHub password using the link below. This single-use link expires 15 minutes after the request. Only the most recent link works. Your authenticator and backup codes are still required if two-factor authentication is enabled. If you did not request this, ignore this email.\n\n${link.href}`,
         };
         // Invalidate earlier links and erase unsent bearer material atomically.
         await tx.passwordRecoveryRequest.updateMany({

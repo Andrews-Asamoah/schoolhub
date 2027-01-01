@@ -100,7 +100,7 @@ describe("login identifiers and roles", () => {
   it("uses the school's own email domain for guardian logins", () => {
     expect(guardianEmailDomain("info@hdm.edu.gh", "hdm")).toBe("hdm.edu.gh");
   });
-  it("falls back to the school's SchoolHub domain for public email providers", () => {
+  it("falls back to the school's SchuleHub domain for public email providers", () => {
     expect(guardianEmailDomain("info@gmail.com", "heavens-dew")).toBe(
       "heavens-dew.schoolhub.gh",
     );

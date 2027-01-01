@@ -41,7 +41,7 @@ update("apps/desktop/package.json", packageVersion);
 update("apps/desktop/src-tauri/tauri.conf.json", packageVersion);
 
 function rustVersion(text, prefix) {
-  if (!prefix.test(text)) throw new Error("Could not locate the SchoolHub desktop crate version.");
+  if (!prefix.test(text)) throw new Error("Could not locate the SchuleHub desktop crate version.");
   return text.replace(prefix, (_, header) => `${header}${version}"`);
 }
 
@@ -53,4 +53,4 @@ update("apps/desktop/src-tauri/Cargo.lock", (text) =>
 if (mismatched.length) {
   throw new Error(`Run pnpm version:sync. Out of sync: ${mismatched.join(", ")}`);
 }
-console.log(`SchoolHub ${version} is synchronized across web, mobile, and desktop.`);
+console.log(`SchuleHub ${version} is synchronized across web, mobile, and desktop.`);

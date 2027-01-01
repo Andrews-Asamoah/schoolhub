@@ -35,7 +35,7 @@ const buildTemplate = (lists: TimetableImportLists): ImportTemplate => ({
   instructions: [
     ["One row per slot", "Each row fills one period for one class on one day. A class can have only one row per day and period."],
     ["Required", "class, day and period. A lesson also needs a subject; a break or activity needs a label."],
-    ["Class", "The class name exactly as it appears in SchoolHub, for example JHS 1A."],
+    ["Class", "The class name exactly as it appears in SchuleHub, for example JHS 1A."],
     ["Day", "MONDAY to SUNDAY. Short forms such as Mon or Tues also work."],
     ["Period", "A period name from the class's department (for example Period 1), or its start time as text (for example 08:00). Set periods up under Periods first."],
     ["Type", "LESSON, BREAK or ACTIVITY. Leave blank for a lesson."],

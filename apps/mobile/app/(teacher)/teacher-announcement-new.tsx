@@ -140,7 +140,7 @@ export default function NewClassAnnouncement() {
           />
           {publish.isError ? (
             <InlineAlert tone="error">
-              schoolHub could not confirm publication. Check Announcements
+              SchuleHub could not confirm publication. Check Announcements
               before trying again.
             </InlineAlert>
           ) : null}

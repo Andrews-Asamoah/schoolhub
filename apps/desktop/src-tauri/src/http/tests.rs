@@ -614,7 +614,7 @@ async fn failed_loopback_sign_in_identifies_the_api_to_start() {
     assert!(matches!(
         result,
         Err(message) if message == format!(
-            "Could not reach SchoolHub at {origin}. Start the SchoolHub API on this computer and try again."
+            "Could not reach SchuleHub at {origin}. Start the SchuleHub API on this computer and try again."
         )
     ));
 }

@@ -18,7 +18,7 @@ const config = {
 const schoolSms = {
   clientId: 'test-id',
   clientSecret: 'test-secret',
-  senderId: 'SchoolHub',
+  senderId: 'SchuleHub',
   apiBaseUrl: 'https://smsc.hubtel.com/v1/messages' as const,
 };
 const email = deliveryPayload(
@@ -30,7 +30,7 @@ const email = deliveryPayload(
 const sms = deliveryPayload(
   'SMS',
   '+233241234567',
-  'SchoolHub',
+  'SchuleHub',
   'https://portal.example.test',
 );
 describe('notification provider contracts', () => {
@@ -141,7 +141,7 @@ describe('notification provider contracts', () => {
       'https://smsc.hubtel.com/v1/messages/send',
     );
     expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
-      from: 'SchoolHub',
+      from: 'SchuleHub',
       to: '+233241234567',
       content: sms.text,
     });
@@ -235,7 +235,7 @@ describe('notification provider contracts', () => {
       expect(init.method).toBe('POST');
       expect(init.redirect).toBe('error');
       expect(init.headers.Authorization).toBe('Basic ' + Buffer.from('test-id:test-secret').toString('base64'));
-      expect(JSON.parse(init.body)).toEqual({ from: 'SchoolHub', to: '+233241234567', content: 'hello' });
+      expect(JSON.parse(init.body)).toEqual({ from: 'SchuleHub', to: '+233241234567', content: 'hello' });
     });
     it('does not need the platform delivery switch or platform credentials', async () => {
       const request = vi.fn().mockResolvedValue(ok());

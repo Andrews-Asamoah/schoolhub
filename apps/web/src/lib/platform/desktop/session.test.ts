@@ -62,7 +62,7 @@ describe("native device registration boundary", () => {
   it("leaves account, installation ID and credentials to native code", async () => {
     native.mockResolvedValue(response(201, { id: "device" }));
     await expect(registerDesktopDevice()).resolves.toBe("device");
-    expect(native).toHaveBeenCalledWith("desktop_register_device", { name: "SchoolHub Desktop" });
+    expect(native).toHaveBeenCalledWith("desktop_register_device", { name: "SchuleHub Desktop" });
   });
   it("does not report revoked installations as registered", async () => {
     native.mockResolvedValue(response(403, { error: "SYNC_DEVICE_REVOKED", message: "Installation revoked." }));

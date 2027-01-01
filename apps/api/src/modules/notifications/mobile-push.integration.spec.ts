@@ -145,7 +145,7 @@ describe.skipIf(!isTestDatabase)('mobile push outbox (PostgreSQL)', () => {
     const payload = JSON.parse(expo.mock.calls[0]![1].body);
     expect(payload).toEqual({
       to: installation.token,
-      title: 'SchoolHub',
+      title: 'SchuleHub',
       body: 'You have a new school update.',
       channelId: 'schoolhub-updates',
       ttl: 86400,
