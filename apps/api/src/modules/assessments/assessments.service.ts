@@ -1,3 +1,4 @@
+import { REPORTABLE_SCORE_STATUSES } from "./assessment-entry.js";
 import {
   BadRequestException,
   ForbiddenException,
@@ -81,9 +82,21 @@ export class AssessmentsService {
       throw new NotFoundException("Student report not found.");
     }
 
-    const scores = await this.prisma.client.assessmentScore.findMany({
+    // A pupil sees results only once the school has published a report for the term, and then only
+    // signed-off marks. Staff see work in progress.
+    const released = role === "student" ? await this.publishedTemplateIds(schoolId, studentId, termId) : null;
+
+    const scores = released && released.length === 0 ? [] : await this.prisma.client.assessmentScore.findMany({
       // Mock exams have their own results and reports; they never appear on the termly report card.
-      where: { studentId, termId, template: { category: "TERMLY" } },
+      where: {
+        studentId, termId,
+        template: { category: "TERMLY" },
+        ...(released ? {
+          status: { in: [...REPORTABLE_SCORE_STATUSES] },
+          // A batch made before reports were assessment-based names no assessment.
+          ...(released.includes(null) ? {} : { templateId: { in: released.filter((id): id is string => id !== null) } }),
+        } : {}),
+      },
       include: {
         subject: { include: { strands: { select: { id: true, name: true, isActive: true, contributionPercent: true } } } },
         template: { include: { components: { include: { subjectStrand: { select: { name: true, contributionPercent: true } } } } } },
@@ -91,10 +104,11 @@ export class AssessmentsService {
       },
     });
 
-    const remarks = await this.prisma.client.remark.findMany({
+    // Only the teacher's name: the teacher and profile records hold salary and home details.
+    const remarks = released && released.length === 0 ? [] : await this.prisma.client.remark.findMany({
       where: { studentId, termId },
       include: {
-        teacher: { include: { profile: true } },
+        teacher: { select: { profile: { select: { firstName: true, otherNames: true, lastName: true } } } },
       },
     });
 
@@ -122,6 +136,20 @@ export class AssessmentsService {
       })),
       remarks,
     };
+  }
+
+  /** The assessments behind this pupil's published reports for the term; null means an older, unnamed batch. */
+  private async publishedTemplateIds(schoolId: string, studentId: string, termId: string): Promise<(string | null)[]> {
+    const set = { schoolId, termId, status: "PUBLISHED" as const };
+    const select = { set: { select: { assessmentTemplateId: true } } };
+    const [cards, versions] = await Promise.all([
+      this.prisma.client.reportCard.findMany({ where: { studentId, publishedAt: { not: null }, set }, select }),
+      this.prisma.client.reportCardVersion.findMany({
+        where: { schoolId, studentId, stage: "PUBLISHED", publishedAt: { not: null }, set: { termId } },
+        select,
+      }),
+    ]);
+    return [...new Set([...cards, ...versions].map((row) => row.set.assessmentTemplateId))];
   }
 
   async getMyReportCard(schoolId: string, userId: string, termId?: string) {
