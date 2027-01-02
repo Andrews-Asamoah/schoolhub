@@ -275,6 +275,7 @@ export function StudentDirectoryWorkspace() {
     {
       id: "admission",
       header: "Admission no.",
+      phoneHidden: true,
       cell: (student) => student.admissionNumber ?? "—",
     },
     {
@@ -285,6 +286,7 @@ export function StudentDirectoryWorkspace() {
     {
       id: "guardian",
       header: "Primary guardian",
+      phoneHidden: true,
       cell: (student) => {
         const guardian = student.guardians?.[0]?.guardian;
         return guardian

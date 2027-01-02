@@ -434,6 +434,7 @@ export function PeopleWorkspace({ kind }: { kind: PeopleKind }) {
           {
             id: "department",
             header: "Department",
+            phoneHidden: true,
             cell: (row: Row) => row.department || "—",
           },
         ]

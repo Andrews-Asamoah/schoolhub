@@ -408,7 +408,7 @@ export function AssessmentEntryWorkspace({
           {sheet.students.length === 0 ? (
             <p className="p-5 text-xs text-muted-foreground">No pupils are enrolled in this class this term.</p>
           ) : (
-            <div className="mobile-cards overflow-x-auto">
+            <div className="phone-table freeze-first overflow-x-auto">
               <Table scroll={false} className="w-full text-left text-xs">
                 <TableHeader className="bg-muted/50">
                   <TableRow>

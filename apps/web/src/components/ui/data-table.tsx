@@ -85,6 +85,8 @@ export interface DataTableColumn<T> {
   exportable?: boolean;
   /** Allow sorting by this column. Defaults to true except for action columns. */
   sortable?: boolean;
+  /** Leave this column out of the compact phone list; the record's own view still shows it. */
+  phoneHidden?: boolean;
   /** Cell alignment. Right-aligned columns also use tabular figures so money and marks line up. */
   align?: "left" | "center" | "right";
 }
@@ -117,6 +119,8 @@ export interface DataTableProps<T extends RowData> {
   compact?: boolean;
   /** Show the search box. Turn off when the page already has its own search. */
   searchable?: boolean;
+  /** Phones: a scrolling table with the name column frozen, or a compact list for finding one record. */
+  phoneLayout?: "table" | "list";
   /** Drop the outer card border so the table can sit inside an existing card. */
   embedded?: boolean;
   /** Client-side paging. Turn off when the page already pages on the server. */
@@ -143,6 +147,7 @@ export function DataTable<T extends RowData>({
   compact = false,
   searchable = true,
   embedded = false,
+  phoneLayout = "table",
   paginate = true,
   isLoading = false,
   error,
@@ -168,7 +173,7 @@ export function DataTable<T extends RowData>({
       enableSorting: column.sortable ?? !isActionColumn(column),
       enableGlobalFilter: !isActionColumn(column) || column.value !== undefined,
       sortFn: (a, b, id) => compareValues(a.getValue(id), b.getValue(id)),
-      meta: { className: cn(ALIGN_CLASS[column.align ?? "left"], column.className), exportable: column.exportable ?? !isActionColumn(column) },
+      meta: { className: cn(ALIGN_CLASS[column.align ?? "left"], column.className), exportable: column.exportable ?? !isActionColumn(column), action: isActionColumn(column), phoneHidden: column.phoneHidden },
     }));
     if (!canExport) return data;
     return [
@@ -238,6 +243,8 @@ export function DataTable<T extends RowData>({
   const filteredCount = table.getPrePaginatedRowModel().rows.length;
   const selectedCount = table.getSelectedRowModel().rows.length;
   const showToolbar = !compact;
+  // The first named column identifies the row: it stays frozen, or titles the list entry.
+  const keyColumn = table.getVisibleLeafColumns().find((column) => column.id !== "__select" && !(column.columnDef.meta as { action?: boolean } | undefined)?.action)?.id;
 
   function buildExport(): ExportTable {
     const visible = table.getVisibleLeafColumns().filter((column) => (column.columnDef.meta as { exportable?: boolean } | undefined)?.exportable);
@@ -311,8 +318,8 @@ export function DataTable<T extends RowData>({
         </div>
       )}
 
-      {/* Phones show rows as cards with no header row, so sorting and selection move here. */}
-      {!compact && table.getRowModel().rows.length > 0 && (
+      {/* The phone list has no header row, so sorting and selection move here. */}
+      {phoneLayout === "list" && !compact && table.getRowModel().rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs sm:hidden">
           {canExport && (
             <label className="flex items-center gap-2">
@@ -339,7 +346,7 @@ export function DataTable<T extends RowData>({
         </div>
       )}
 
-      <div className="mobile-cards">
+      <div className={phoneLayout === "list" ? "phone-list" : "phone-table"}>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
@@ -351,6 +358,7 @@ export function DataTable<T extends RowData>({
                   <TableHead
                     key={header.id}
                     scope="col"
+                    data-key={header.column.id === keyColumn || undefined}
                     aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                     className={meta?.className}
                   >
@@ -377,10 +385,11 @@ export function DataTable<T extends RowData>({
             table.getRowModel().rows.map((row) => (
               <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}>
                 {row.getVisibleCells().map((cell) => {
-                  const meta = cell.column.columnDef.meta as { className?: string } | undefined;
+                  const meta = cell.column.columnDef.meta as { className?: string; action?: boolean; phoneHidden?: boolean } | undefined;
                   return (
-                    <TableCell key={cell.id} className={meta?.className} data-select={cell.column.id === "__select" || undefined}
-                      data-label={typeof cell.column.columnDef.header === "string" && !isActionColumn({ header: cell.column.columnDef.header }) ? cell.column.columnDef.header : undefined}>
+                    <TableCell key={cell.id} className={meta?.className}
+                      data-col={cell.column.id} data-key={cell.column.id === keyColumn || undefined}
+                      data-action={meta?.action || undefined} data-phone-hidden={meta?.phoneHidden || undefined}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   );

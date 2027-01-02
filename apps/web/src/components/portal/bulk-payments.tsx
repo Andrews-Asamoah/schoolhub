@@ -104,12 +104,12 @@ export function BulkPayments() {
             : `${result.results.length} payments, GHS ${result.results.reduce((sum, r) => sum + r.total, 0).toFixed(2)}. ${result.valid ? "Ready to record." : "Fix the errors and upload again. Nothing was saved."}`}
         </p>
         <div className="max-h-80 overflow-auto">
-          <div className="mobile-cards"><Table dense>
+          <div className="phone-table freeze-first"><Table dense>
             <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>Bill</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>{result.results.map(line => (
               <TableRow key={line.row}>
-                <TableCell data-label="Student">{line.student}</TableCell><TableCell data-label="Bill">{line.billNumber}</TableCell><TableCell data-label="Amount" className="text-right tabular-nums">{line.total.toFixed(2)}</TableCell>
-                <TableCell data-label="Status" className={line.error ? "text-destructive" : undefined}>{line.error || (line.saved ? "Recorded" : "OK")}</TableCell>
+                <TableCell>{line.student}</TableCell><TableCell>{line.billNumber}</TableCell><TableCell className="text-right tabular-nums">{line.total.toFixed(2)}</TableCell>
+                <TableCell className={line.error ? "text-destructive" : undefined}>{line.error || (line.saved ? "Recorded" : "OK")}</TableCell>
               </TableRow>
             ))}</TableBody>
           </Table></div>

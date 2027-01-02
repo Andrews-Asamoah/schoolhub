@@ -66,6 +66,7 @@ export function WorkspaceDataTable<T extends RowData>({
       emptyDescription={emptyDescription}
       exportTitle={exportTitle ?? emptyTitle}
       canExport={canExport}
+      phoneLayout="list"
     />
   );
 }

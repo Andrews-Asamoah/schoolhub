@@ -422,7 +422,7 @@ export function PayrollManagementWorkspace() {
     {showSettings && <Modal title="Payroll settings" description="PAYE tax schedules and pension contribution schemes used to calculate payroll." onClose={() => setShowSettings(false)}><PayrollSettingsPanel /></Modal>}
     {selectedRunId && !selectedDetail && <Modal title="Payslips" description="Loading this payroll run…" onClose={() => setSelectedRunId(null)}>{detailQuery.error ? <ErrorState message={detailQuery.error.message} /> : <LoadingState />}</Modal>}
     {selectedDetail && <Modal title={`Payslips · ${monthName(selectedDetail.month, selectedDetail.year)}`} description="Review salary values and recorded deductions before approving payroll." onClose={() => setSelectedRunId(null)}>
-      <div className="payroll-slips-print mobile-cards overflow-x-auto">
+      <div className="payroll-slips-print phone-table freeze-first overflow-x-auto">
         <div className="payroll-slips-screen"><div className="mb-3 grid gap-2 sm:grid-cols-3"><Summary label="Employees" value={String(selectedDetail.payslips.length)} /><Summary label="Gross" value={money(selectedDetail.totalGross)} /><Summary label="Net" value={money(selectedDetail.totalNet)} /></div><DataTable rows={selectedDetail.payslips} columns={[
 { id: "employee", header: "Employee", cell: (slip) => <><p className="font-medium text-foreground">{personName(slip)}</p><p className="text-xs text-muted-foreground">{slip.staff?.staffId ?? slip.teacher?.teacherId ?? ""}</p></>, value: (slip) => personName(slip) },
 { id: "basic", header: "Basic", cell: (slip) => money(slip.basicSalary), value: (slip) => Number(slip.basicSalary), className: "text-right tabular-nums" },
@@ -440,10 +440,10 @@ export function PayrollManagementWorkspace() {
           <Table scroll={false} className="w-full text-xs">
             <TableHeader><TableRow><TableHead>Employee</TableHead><TableHead>ID</TableHead><TableHead className="text-right">Basic</TableHead><TableHead className="text-right">Employee SSNIT</TableHead><TableHead className="text-right">Tier 2</TableHead><TableHead className="text-right">PAYE</TableHead><TableHead className="text-right">Employer SSNIT</TableHead><TableHead className="text-right">Net</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>{selectedDetail.payslips.map((slip) => <TableRow key={slip.id}>
-              <TableCell data-label="Employee">{personName(slip)}</TableCell><TableCell data-label="ID">{slip.staff?.staffId ?? slip.teacher?.teacherId ?? "—"}</TableCell>
-              <TableCell data-label="Basic" className="text-right tabular-nums">{money(slip.basicSalary)}</TableCell><TableCell data-label="Employee SSNIT" className="text-right tabular-nums">{money(slip.ssnitEmployee)}</TableCell>
-              <TableCell data-label="Tier 2" className="text-right tabular-nums">{slip.tier2Contribution == null ? "—" : money(slip.tier2Contribution)}</TableCell><TableCell data-label="PAYE" className="text-right tabular-nums">{money(slip.incomeTax)}</TableCell>
-              <TableCell data-label="Employer SSNIT" className="text-right tabular-nums">{money(slip.ssnitEmployer)}</TableCell><TableCell data-label="Net" className="text-right font-semibold tabular-nums">{money(slip.netSalary)}</TableCell><TableCell data-label="Status">{slip.paymentStatus}</TableCell>
+              <TableCell>{personName(slip)}</TableCell><TableCell>{slip.staff?.staffId ?? slip.teacher?.teacherId ?? "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{money(slip.basicSalary)}</TableCell><TableCell className="text-right tabular-nums">{money(slip.ssnitEmployee)}</TableCell>
+              <TableCell className="text-right tabular-nums">{slip.tier2Contribution == null ? "—" : money(slip.tier2Contribution)}</TableCell><TableCell className="text-right tabular-nums">{money(slip.incomeTax)}</TableCell>
+              <TableCell className="text-right tabular-nums">{money(slip.ssnitEmployer)}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(slip.netSalary)}</TableCell><TableCell>{slip.paymentStatus}</TableCell>
             </TableRow>)}</TableBody>
           </Table>
           <p className="text-xs text-muted-foreground">Confidential payroll information. Tier 2 is included in the combined pension contribution.</p>
