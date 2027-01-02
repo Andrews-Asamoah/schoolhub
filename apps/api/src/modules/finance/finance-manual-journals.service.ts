@@ -278,9 +278,20 @@ export class FinanceManualJournalsService {
       }
       if (date < original.postingDate) throw new BadRequestException("A reversal cannot predate the original journal.");
       const existing = await tx.financeManualJournal.findFirst({
-        where: { schoolId, reversalOfId: journalId }, select: { id: true },
+        where: { schoolId, reversalOfId: journalId }, select: { id: true, status: true },
       });
-      if (existing) throw new ConflictException("A reversal draft already exists for this journal.");
+      if (existing && existing.status !== "REJECTED") {
+        throw new ConflictException("A reversal draft already exists for this journal.");
+      }
+      if (existing) {
+        // A rejected attempt must not block a corrected one. It stays on record; the audit
+        // log keeps which journal it tried to reverse.
+        await tx.financeManualJournal.update({ where: { id: existing.id }, data: { reversalOfId: null } });
+        await tx.auditLog.create({ data: {
+          schoolId, userId: actorId, action: "UPDATE", entityType: "FINANCE_MANUAL_JOURNAL", entityId: existing.id,
+          oldValues: { reversalOfId: journalId }, newValues: { reversalOfId: null },
+        } });
+      }
       return this.insertDraft(tx, schoolId, actorId, {
         postingDate: input.postingDate, description: "Reversal: " + original.description,
         idempotencyKey: input.idempotencyKey, reversalOfId: original.id, reason: input.reason.trim(),

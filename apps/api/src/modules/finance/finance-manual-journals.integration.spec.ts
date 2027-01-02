@@ -185,4 +185,32 @@ describe.skipIf(!enabled)("P2 manual journal lifecycle (PostgreSQL)", { timeout:
     const report = await new FinanceLedgerIntegrityService({ client: db } as never).check(schoolId);
     expect([report.I1.status, report.I2.status, report.I3.status]).toEqual(["PASS", "PASS", "PASS"]);
   });
+
+  it("allows a new reversal after one is rejected, keeping the rejected one on record", async () => {
+    await db.financeApprovalSetting.update({
+      where: { schoolId_control: { schoolId, control: "MANUAL_JOURNAL" } }, data: { required: true, approverRoles: ["owner"] },
+    });
+    // The audit log needs a real user.
+    const preparer = run + "-preparer";
+    await db.user.create({ data: { id: preparer, name: preparer, email: preparer + "@example.test" } });
+    const journal = await service.create(schoolId, "accountant", {
+      postingDate: today(), description: "Journal whose first reversal is rejected", idempotencyKey: run + "-retry-original",
+      lines: [{ accountId: cashId, side: "DEBIT", amount: "5.00" }, { accountId: revenueId, side: "CREDIT", amount: "5.00" }],
+    });
+    await service.submit(schoolId, "accountant", journal.id);
+    await service.decide(schoolId, "owner", journal.id, "owner", false, "APPROVED", "Approved after review");
+    await service.post(schoolId, "accountant", journal.id);
+    const ask = (key: string) => service.requestReversal(schoolId, preparer, journal.id, {
+      postingDate: today(), reason: "Posted against the wrong account", idempotencyKey: run + key,
+    });
+    const first = await ask("-retry-first");
+    await service.submit(schoolId, preparer, first.id);
+    await service.decide(schoolId, "owner", first.id, "owner", false, "REJECTED", "Wrong date on this one");
+    const second = await ask("-retry-second");
+    expect(second.reversalOfId).toBe(journal.id);
+    expect(await service.get(schoolId, first.id)).toMatchObject({ status: "REJECTED", reversalOfId: null });
+    await expect(ask("-retry-third")).rejects.toThrow(/already exists/);
+    expect(await db.auditLog.count({ where: { entityId: first.id, userId: preparer } })).toBe(1);
+    await db.user.delete({ where: { id: preparer } });
+  });
 });
