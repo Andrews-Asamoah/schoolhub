@@ -120,6 +120,10 @@ try{
    const setting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Payroll runs', exact: true }) });
    assert(await setting.getByRole('checkbox', { name: 'Another accountant' }).isChecked());
    await setting.getByRole('checkbox', { name: 'Require a second person to approve' }).uncheck();
+   // Waiving payroll approval requires a reason and a second proof of identity.
+   assert(await setting.getByRole('button', { name: 'Save', exact: true }).isDisabled());
+   await setting.getByLabel('Reason (at least 10 characters)').fill('Only one accountant is available');
+   await setting.getByLabel(/^(Authenticator code|Your password)$/).fill('123456');
    await setting.getByRole('button', { name: 'Save', exact: true }).click();
    await page.getByRole('status').filter({ hasText: /^Saved\.$/ }).waitFor();
    assert.equal(payrollPolicy.required, false);

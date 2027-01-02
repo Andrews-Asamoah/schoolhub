@@ -115,13 +115,17 @@ async function installMocks(page, { failFirstSummary = false, noAcademicYears = 
     const path = new URL(request.url()).pathname;
     if (path.includes("/auth/get-session")) return route.fulfill({ json: session });
     if (path.includes("/auth/organization/list")) return route.fulfill({ json: [organization] });
+    if (path.endsWith("/auth/organization/get-organization")) return route.fulfill({ json: organization });
     if (path.includes("/auth/organization/get-full-organization")) {
       return route.fulfill({ json: { ...organization, members: [], invitations: [] } });
     }
     if (path.endsWith("/schools/public/test-school") || path.endsWith("/schools/current")) {
       return route.fulfill({ json: school });
     }
-    if (path.endsWith("/schools/academic-context")) return route.fulfill({ json: null });
+    if (path.endsWith("/schools/academic-context")) {
+      // The server resolves the school's current year and term here.
+      return route.fulfill({ json: noAcademicYears ? null : { academicYear: academicYears[0], term: academicYears[0].terms[0] } });
+    }
     if (path.endsWith("/schools/roles")) {
       return route.fulfill({ json: { primaryRole: "accountant", roles: ["accountant"] } });
     }
