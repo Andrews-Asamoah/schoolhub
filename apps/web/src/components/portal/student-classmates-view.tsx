@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { GraduationCap, Search, Users, UsersRound, House, RefreshCw, UserRound } from "lucide-react";
 import { useState } from "react";
@@ -97,15 +98,15 @@ export function StudentClassmatesView() {
               Check your connection and try again. Only school records returned by the server are shown.
             </p>
           </div>
-          <button
+          <Button
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+            variant="outline"
           >
             <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
             Try again
-          </button>
+          </Button>
         </section>
       ) : (
         <>

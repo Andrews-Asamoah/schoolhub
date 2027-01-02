@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
@@ -139,7 +140,7 @@ function AttendanceRolloutPolicy() {
                 ? `Scheduled/active from ${policy.data.attendancePolicyActiveFrom}`
                 : "Inactive — legacy calculation"}
             </p>
-            <button
+            <Button
               type="button"
               onClick={() => save.mutate()}
               disabled={
@@ -149,10 +150,10 @@ function AttendanceRolloutPolicy() {
                 (enabled ? date : null) ===
                   (policy.data?.attendancePolicyActiveFrom ?? null)
               }
-              className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40"
+              size="sm"
             >
               {save.isPending ? "Saving…" : "Save policy"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -454,7 +455,7 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
               </p>
             )}
             <div className="flex justify-end">
-              <button
+              <Button
                 type="button"
                 onClick={save}
                 disabled={
@@ -468,11 +469,11 @@ export function AcademicCalendarPolicyWorkspace({ years }: { years: Year[] }) {
                   new Set(overrides.map((x) => x.date)).size !==
                     overrides.length
                 }
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                
               >
                 <Save className="size-4" />
                 {mutation.isPending ? "Saving…" : "Save instructional calendar"}
-              </button>
+              </Button>
             </div>
             <p className="text-xs text-muted-foreground">
               Approved reports lock this term against direct calendar changes.

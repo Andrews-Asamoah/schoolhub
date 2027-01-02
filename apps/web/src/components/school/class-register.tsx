@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { batchAttendanceSchema } from "@schoolhub/shared";
@@ -175,13 +176,13 @@ export function ClassRegister({ classId, className, canMark }: { classId: string
               <p className="text-sm text-muted-foreground">
                 {counts.unmarked} pupil{counts.unmarked === 1 ? "" : "s"} still unmarked
               </p>
-              <button
+              <Button
                 type="button"
                 onClick={markAllPresent}
-                className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                variant="outline"
               >
                 Mark unmarked as present
-              </button>
+              </Button>
             </div>
           )}
 
@@ -231,15 +232,15 @@ export function ClassRegister({ classId, className, canMark }: { classId: string
 
           {canMark && (
             <div className="flex flex-col gap-3 border-t border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:p-5">
-              <button
+              <Button
                 type="button"
                 disabled={!dirty || !parsed.success || save.isPending}
                 onClick={() => parsed.success && save.mutate(parsed.data)}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                
               >
                 {save.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                 Save register
-              </button>
+              </Button>
               {dirty && <span className="text-sm text-muted-foreground">You have unsaved changes.</span>}
             </div>
           )}

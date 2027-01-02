@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -137,13 +138,13 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
           </Select>
         </label>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={() => remind.mutate()} disabled={!activeTemplateId || remind.isPending}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold hover:bg-muted disabled:opacity-50">
+          <Button type="button" onClick={() => remind.mutate()} disabled={!activeTemplateId || remind.isPending}
+            variant="outline" size="sm">
             {remind.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <BellRing className="size-3.5" />} Remind teachers
-          </button>
-          <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold hover:bg-muted">
+          </Button>
+          <Button type="button" onClick={() => window.print()} variant="outline" size="sm">
             <Printer className="size-3.5" /> Print
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -279,9 +280,9 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
               <TableCell className="print:hidden">
                 <div className="flex justify-end gap-1.5">
                   {sheet.status === "SUBMITTED" ? (
-                    <button type="button" onClick={() => onReopen(sheet)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 font-semibold hover:bg-muted"><Unlock className="size-3.5" /> {sheet.subjectStrandId ? "Reopen area" : "Reopen"}</button>
+                    <Button type="button" onClick={() => onReopen(sheet)} variant="outline" size="sm"><Unlock className="size-3.5" /> {sheet.subjectStrandId ? "Reopen area" : "Reopen"}</Button>
                   ) : sheet.total > 0 && (
-                    <button type="button" onClick={() => onExtend(sheet)} className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 font-semibold hover:bg-muted">Extend</button>
+                    <Button type="button" onClick={() => onExtend(sheet)} variant="outline" size="sm">Extend</Button>
                   )}
                 </div>
               </TableCell>
@@ -405,8 +406,8 @@ function Corrections({ canDecide, onDecided }: { canDecide: boolean; onDecided: 
             <footer className="flex items-center justify-end gap-2 border-t border-border/60 p-3 print:hidden">
               {canDecide ? (
                 <>
-                  <button type="button" onClick={() => setRejecting(row)} className="h-9 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted">Reject</button>
-                  <button type="button" onClick={() => setApproving(row)} className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Approve</button>
+                  <Button type="button" onClick={() => setRejecting(row)} variant="outline" size="sm">Reject</Button>
+                  <Button type="button" onClick={() => setApproving(row)} size="sm">Approve</Button>
                 </>
               ) : <p className="text-xs text-muted-foreground">Only the owner, an administrator or the headteacher can decide this request.</p>}
             </footer>

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/forms/form-controls";
 import {
   Table,
@@ -293,13 +294,13 @@ export function MockAnalysisWorkspace() {
         <p className="mt-1 text-xs text-muted-foreground">
           {(options.error as Error).message}
         </p>
-        <button
+        <Button
           type="button"
           onClick={() => void options.refetch()}
-          className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+          variant="outline" size="sm" className="mt-3"
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -410,13 +411,13 @@ export function MockAnalysisWorkspace() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4"
         >
           <p className="text-sm text-destructive">{analysis.error.message}</p>
-          <button
+          <Button
             type="button"
             onClick={() => void analysis.refetch()}
-            className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"
+            variant="outline" size="sm"
           >
             Retry analysis
-          </button>
+          </Button>
         </div>
       )}
       {data && !data.mocks.length && (

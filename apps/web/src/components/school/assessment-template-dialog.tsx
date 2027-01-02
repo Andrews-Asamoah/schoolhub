@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -281,15 +282,15 @@ export function AssessmentTemplateDialog({
               ) : (
                 <div className={label}>
                   <span>Grading scale</span>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => void createScale()}
                     disabled={creatingScale}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-dashed border-primary/30 px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                    variant="outline" size="sm"
                   >
                     {creatingScale ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
                     Create the standard A to F scale
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -500,13 +501,13 @@ export function AssessmentTemplateDialog({
           )}
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} disabled={save.isPending} className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
+            <Button type="button" onClick={onClose} disabled={save.isPending} variant="outline" size="sm">
               Cancel
-            </button>
-            <button type="submit" disabled={save.isPending} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            </Button>
+            <Button type="submit" disabled={save.isPending} size="sm">
               {save.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
               {template ? "Save changes" : "Create assessment"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

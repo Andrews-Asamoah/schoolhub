@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { sessionPreferences } from "@/lib/browser-storage";
 import { VIEWED_PERIOD_EVENT } from "@/lib/viewed-period";
 import { confirmLeavingDrafts } from "@/hooks/use-mark-draft";
@@ -268,7 +269,7 @@ export function AcademicContextSwitcher() {
         {/* Action Button */}
         {isAccountant ? (
           <div className="flex items-center gap-1 pl-1">
-            <button
+            <Button
               type="button"
               disabled={!selectedTerm}
               onClick={() => {
@@ -291,10 +292,10 @@ export function AcademicContextSwitcher() {
                 window.dispatchEvent(new Event(VIEWED_PERIOD_EVENT));
                 void queryClient.invalidateQueries();
               }}
-              className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-all hover:bg-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              size="sm"
             >
               View
-            </button>
+            </Button>
             {hasPersonalOverride && (
               <button
                 type="button"
@@ -315,14 +316,14 @@ export function AcademicContextSwitcher() {
             )}
           </div>
         ) : (
-          <button
+          <Button
             type="button"
             disabled={mutation.isPending || !academicYearId || !termId || isCurrentSelection}
             onClick={() => { void confirmLeavingDrafts().then((ok) => { if (ok) mutation.mutate(); }); }}
-            className="ml-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-all hover:bg-primary active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            size="sm" className="ml-1"
           >
             {mutation.isPending ? "Switching…" : "Apply"}
-          </button>
+          </Button>
         )}
       </div>
 

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, CircleAlert, Copy, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -318,14 +319,14 @@ export function TimetableWorkspace() {
                           />
                         ))}
                         {cell.length === 0 && editableHere && (
-                          <button
+                          <Button
                             type="button"
                             aria-label={`Add lesson on ${DAY_LABEL[day]} during ${period.name}`}
                             onClick={() => setEditor({ day, period })}
-                            className="flex h-full min-h-[58px] w-full items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground/50 transition hover:border-primary/30 hover:text-primary"
+                            variant="outline" className="w-full"
                           >
                             <Plus className="size-4" />
-                          </button>
+                          </Button>
                         )}
                       </TableCell>
                     );

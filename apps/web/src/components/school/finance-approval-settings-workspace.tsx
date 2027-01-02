@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -127,10 +128,10 @@ function SettingCard({ setting }: { setting: ApprovalSetting }) {
       )}
       <InlineError error={save.error} />
       <div className="flex items-center gap-3">
-        <button type="button" disabled={save.isPending || unchanged || invalid} onClick={() => save.mutate()}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50">
+        <Button type="button" disabled={save.isPending || unchanged || invalid} onClick={() => save.mutate()}
+          >
           {save.isPending && <LoaderCircle className="size-4 animate-spin" />}Save
-        </button>
+        </Button>
 
       </div>
     </li>

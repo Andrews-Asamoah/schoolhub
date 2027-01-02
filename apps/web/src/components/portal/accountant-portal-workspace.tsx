@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useViewedPeriod } from "@/lib/viewed-period";
 import { ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
@@ -834,12 +835,12 @@ export function AccountantPortalWorkspace({
               <button className={buttonPrimary} onClick={() => {  setSelectedBillId(""); setShowPaymentForm(true); }}>
                 <Plus className="size-4" /> Record payment
               </button>
-              <button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-background/30 bg-background/10 px-4 py-2 text-sm font-semibold text-background transition hover:bg-background/20" onClick={() => {  setSelectedFeeStructureId(""); setSelectedClassIds([]); setShowBillForm(true); }}>
+              <Button variant="outline" onClick={() => {  setSelectedFeeStructureId(""); setSelectedClassIds([]); setShowBillForm(true); }}>
                 <Receipt className="size-4" /> Generate bills
-              </button>
-              <button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-background/30 bg-background/10 px-4 py-2 text-sm font-semibold text-background transition hover:bg-background/20" onClick={() => {  setShowExpenseForm(true); }}>
+              </Button>
+              <Button variant="outline" onClick={() => {  setShowExpenseForm(true); }}>
                 <Plus className="size-4" /> Add expense
-              </button>
+              </Button>
             </div>) : <p className="max-w-xs text-sm text-background/80">View only. Only the school accountant can record or change financial data.</p>}
           </div>
         </section>

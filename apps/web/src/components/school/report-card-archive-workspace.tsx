@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/forms/form-controls";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Eye, FolderArchive } from "lucide-react";
@@ -160,10 +161,10 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
             </TableCell>
             <TableCell className="align-top text-sm">{dateLabel(item.publishedAt)}</TableCell>
             <TableCell className="align-top">
-              <button type="button" onClick={() => setPreviewId(item.id)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Button type="button" onClick={() => setPreviewId(item.id)}
+                size="sm">
                 <Eye className="size-3.5" /> View report
-              </button>
+              </Button>
             </TableCell>
           </TableRow>)}
         </TableBody>
@@ -172,11 +173,11 @@ export function ReportCardArchiveWorkspace({ role }: { role?: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
         <span role="status">Showing {firstShown}–{lastShown} of {data.total}</span>
         <div className="flex items-center gap-2">
-          <button type="button" disabled={data.page <= 1 || archive.isFetching} onClick={() => setPage(data.page - 1)}
-            className="rounded-lg border border-border px-3 py-1.5 font-bold disabled:opacity-40">Previous</button>
+          <Button type="button" disabled={data.page <= 1 || archive.isFetching} onClick={() => setPage(data.page - 1)}
+            variant="outline">Previous</Button>
           <span>Page {data.page} of {totalPages}</span>
-          <button type="button" disabled={data.page >= totalPages || archive.isFetching} onClick={() => setPage(data.page + 1)}
-            className="rounded-lg border border-border px-3 py-1.5 font-bold disabled:opacity-40">Next</button>
+          <Button type="button" disabled={data.page >= totalPages || archive.isFetching} onClick={() => setPage(data.page + 1)}
+            variant="outline">Next</Button>
         </div>
       </div>
     </>}

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useRef } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useForm } from "@tanstack/react-form";
@@ -230,7 +231,7 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
               </div>
               <form.Field name="terms" mode="array">
                 {(field) => (
-                  <button
+                  <Button
                     type="button"
                     disabled={(field.state.value ?? []).length >= 3}
                     onClick={() => {
@@ -242,11 +243,11 @@ export function AcademicYearSetup({ years }: AcademicYearSetupProps) {
                       );
                       if (nextNumber) field.pushValue(blankTerm(nextNumber));
                     }}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/20 bg-card px-3 text-xs font-semibold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    variant="outline" size="sm"
                   >
                     <Plus className="size-3.5" />
                     Add term
-                  </button>
+                  </Button>
                 )}
               </form.Field>
             </div>

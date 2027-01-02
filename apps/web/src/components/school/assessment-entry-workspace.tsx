@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { localPreferences } from "@/lib/browser-storage";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -480,7 +481,7 @@ export function AssessmentEntryWorkspace({
           )}
           <div className="flex flex-wrap items-center gap-3 border-t border-border/60 p-4">
             {editable && !correcting && (
-              <button
+              <Button
                 type="button"
                 disabled={changes.length === 0 || invalid > 0 || save.isPending || clearForExcuse.isPending}
                 onClick={() =>
@@ -493,11 +494,11 @@ export function AssessmentEntryWorkspace({
                     entries: changes.map(({ studentId, componentId, occurrenceIndex, marks, expectedMarks }) => ({ studentId, componentId, occurrenceIndex, marks, expectedMarks })),
                   })
                 }
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                size="sm"
               >
                 {save.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                 Save marks{changes.length ? ` (${changes.length})` : ""}
-              </button>
+              </Button>
             )}
             {editable && !correcting && sheet.students.length > 0 && components.some((component) => component.canEdit) && (
               <BulkImportButton
@@ -510,20 +511,20 @@ export function AssessmentEntryWorkspace({
             {sheet.canSubmit && !correcting && (() => {
               const waiting = sheet.students.filter((student) => !student.complete && !excusedIds.has(student.studentId)).length;
               return (
-                <button
+                <Button
                   type="button"
                   disabled={unsaved || waiting > 0 || excuseConflicts > 0 || submit.isPending || clearForExcuse.isPending}
                   title={unsaved ? "Save your marks first" : excuseConflicts > 0 ? "Clear recorded marks for the selected absent pupils, or uncheck their absence." : waiting > 0 ? `${waiting} pupil${waiting === 1 ? "" : "s"} still need marks or an excuse` : undefined}
                   onClick={() => setConfirming({ kind: "submit" })}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                  variant="outline" size="sm"
                 >
                   {submit.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                   Submit marks{waiting > 0 ? ` (${waiting} to finish)` : ""}
-                </button>
+                </Button>
               );
             })()}
             {sheet.canRequestCorrection && !correcting && (
-              <button type="button" onClick={() => setCorrecting(true)} className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-semibold hover:bg-muted">Request correction</button>
+              <Button type="button" onClick={() => setCorrecting(true)} variant="outline" size="sm">Request correction</Button>
             )}
             {correcting && (
               <div className="flex w-full flex-wrap items-end gap-3">
@@ -538,11 +539,11 @@ export function AssessmentEntryWorkspace({
                     Apply now (admin): change the marks without a second approver
                   </label>
                 )}
-                <button type="button" disabled={changes.length === 0 || invalid > 0 || reason.trim().length < 10 || requestCorrection.isPending} onClick={() => requestCorrection.mutate()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
+                <Button type="button" disabled={changes.length === 0 || invalid > 0 || reason.trim().length < 10 || requestCorrection.isPending} onClick={() => requestCorrection.mutate()}
+                  size="sm">
                   {requestCorrection.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                   {canApplyNow && applyNow ? "Apply correction" : "Send for approval"}{changes.length ? ` (${changes.length})` : ""}
-                </button>
+                </Button>
                 <button type="button" onClick={() => { setCorrecting(false); setDraft({}); setReason(""); }} className="h-9 rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted">Cancel</button>
               </div>
             )}

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { ClipboardCheck, FileSpreadsheet, GraduationCap, Users } from "lucide-react";
 import { useState } from "react";
 import { ClassRegister } from "@/components/school/class-register";
@@ -72,15 +73,15 @@ export function TeacherClassesView({
                   <ul className="flex flex-wrap gap-2">
                     {klass.subjects.map((subject) => (
                       <li key={subject.id}>
-                        <button
+                        <Button
                           type="button"
                           onClick={() => onEnterMarks(klass.id, subject.id)}
                           aria-label={`Enter ${subject.name} marks for ${klass.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground/80 hover:border-primary/30 hover:bg-primary/10"
+                          variant="outline" size="sm"
                         >
                           <FileSpreadsheet className="size-3.5 text-primary" />
                           {subject.name}
-                        </button>
+                        </Button>
                       </li>
                     ))}
                   </ul>

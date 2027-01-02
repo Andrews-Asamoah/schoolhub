@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Copy, GraduationCap, Lock, LockOpen, LoaderCircle, Pencil, Plus, Power, Rocket, SlidersHorizontal, Trash2 } from "lucide-react";
@@ -219,18 +220,18 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
+              <Button
                 type="button"
                 disabled={quickStart.isPending}
                 onClick={() => {  quickStart.mutate(setup); }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                size="sm"
               >
                 {quickStart.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
                 Set up for all classes
-              </button>
-              <button type="button" onClick={() => setEditing("new")} className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
+              </Button>
+              <Button type="button" onClick={() => setEditing("new")} variant="outline" size="sm">
                 Customise assessment
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -267,12 +268,12 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
             <p className="text-xs text-muted-foreground">{setup.term ? `Current term: ${setup.term.name}` : "No academic term is selected, so coverage can't be checked."}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEditing("new-mock")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
+            <Button type="button" onClick={() => setEditing("new-mock")} variant="outline" size="sm">
               <Plus className="size-4" /> New mock exam
-            </button>
-            <button type="button" onClick={() => setEditing("new")} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+            </Button>
+            <Button type="button" onClick={() => setEditing("new")} size="sm">
               <Plus className="size-4" /> New assessment
-            </button>
+            </Button>
           </div>
         </div>
         {setup.templates.length > 0 && (
@@ -295,9 +296,9 @@ export function AssessmentSetupWorkspace({ initialSubjectCode }: { initialSubjec
             <h2 id="scales-heading" className="text-sm font-bold text-foreground">Grading scales</h2>
             <p className="text-xs text-muted-foreground">How marks turn into grades: by score, or by a pupil&rsquo;s position in their class.</p>
           </div>
-          <button type="button" onClick={() => setScaleDialog("new")} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
+          <Button type="button" onClick={() => setScaleDialog("new")} variant="outline" size="sm">
             <Plus className="size-4" /> New grading scale
-          </button>
+          </Button>
         </div>
         {setup.gradingSystems.length === 0 ? (
           <p className="rounded-xl border border-dashed border-input px-4 py-6 text-center text-xs text-muted-foreground">No grading scale yet. Create one, or use the quick start above.</p>

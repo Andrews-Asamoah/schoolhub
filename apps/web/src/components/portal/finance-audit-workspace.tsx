@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
@@ -185,9 +186,9 @@ export function FinanceAuditWorkspace() {
         )}
         {query.hasNextPage && (
           <div className="mt-4 flex justify-center">
-            <button type="button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-60">
+            <Button type="button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} variant="outline">
               {query.isFetchingNextPage ? "Loading…" : "Load older entries"}
-            </button>
+            </Button>
           </div>
         )}
       </section>

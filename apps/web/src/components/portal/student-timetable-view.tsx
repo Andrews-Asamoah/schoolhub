@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -182,15 +183,15 @@ function RetryMessage({
         <RefreshCw className={cn("size-5", isFetching && "animate-spin")} />
       </div>
       <p className="mt-3 text-sm font-semibold text-foreground ">{message}</p>
-      <button
+      <Button
         type="button"
         onClick={onRetry}
         disabled={isFetching}
-        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-primary disabled:cursor-wait disabled:opacity-60"
+        size="sm" className="mt-4"
       >
         <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
         {isFetching ? "Refreshing…" : "Refresh timetable"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -423,15 +424,15 @@ export function StudentTimetableView() {
           <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">
             {!data?.class ? "There is no current class enrollment linked to your student account." : "There are no published periods for your current class yet."} Check back later or contact your school office if you expect to see your schedule.
           </p>
-          <button
+          <Button
             type="button"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-primary disabled:opacity-50"
+            size="sm" className="mt-4"
           >
             <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
             Refresh timetable
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -626,14 +627,14 @@ export function StudentTimetableView() {
                   Your current period updates automatically as the day moves on.
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsPrinting(true)}
                 disabled={entries.length === 0}
-                className="inline-flex w-fit items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-bold text-foreground shadow-sm transition hover:border-primary/20 hover:bg-primary/10 disabled:opacity-50    "
+                variant="outline" size="sm" className="w-fit"
               >
                 <Printer className="size-4" /> Print schedule
-              </button>
+              </Button>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-3 shadow-sm   sm:p-4">

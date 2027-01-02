@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { FormModal } from "@/components/ui/form-modal";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -288,7 +289,7 @@ export function ClassesWorkspace({
             className: "text-right",
             cell: (schoolClass: ClassRecord) => (
               <div className="inline-flex items-center gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     classMutation.reset();
@@ -297,18 +298,18 @@ export function ClassesWorkspace({
                     setEditingClass(schoolClass);
                   }}
                   aria-label={`Edit ${schoolClass.name}`}
-                  className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  variant="outline"
                 >
                   <Pencil className="size-4" />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => setManagingTeacherClass(schoolClass)}
                   aria-label={`Manage class teacher for ${schoolClass.name}`}
-                  className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  variant="outline"
                 >
                   <CalendarClock className="size-4" />
-                </button>
+                </Button>
               </div>
             ),
           },
@@ -358,16 +359,16 @@ export function ClassesWorkspace({
             {canManage && (
               <div className="flex flex-wrap gap-2">
                 <BulkImportButton aria-label="Bulk upload classes" onClick={() => setShowClassImport(true)} disabled={!availableDepartments.length} title={!availableDepartments.length ? "Create a department first" : undefined} />
-                <button
+                <Button
                   type="button"
                   onClick={openClassForm}
                   disabled={!availableDepartments.length}
                   title={!availableDepartments.length ? "Create a department first" : undefined}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  
                 >
                   <Plus className="size-4" />
                   Create class
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -397,18 +398,18 @@ export function ClassesWorkspace({
           {canManage && (
             <div className="flex flex-wrap gap-2">
               <BulkImportButton aria-label="Bulk upload departments" onClick={() => setShowDepartmentImport(true)} />
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   departmentMutation.reset();
                   departmentForm.reset();
                   setShowDepartmentForm((isOpen) => !isOpen);
                 }}
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-background px-3.5 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                variant="outline"
               >
                 {showDepartmentForm ? <X className="size-4" /> : <Plus className="size-4" />}
                 {showDepartmentForm ? "Close form" : "Add department"}
-              </button>
+              </Button>
             </div>
           )}
         </div>

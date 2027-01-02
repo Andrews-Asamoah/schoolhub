@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { gradeScaleProblems, saveGradingSystemSchema } from "@schoolhub/shared";
 import { CircleAlert, LoaderCircle, Plus, Trash2, Wand2, X } from "lucide-react";
@@ -142,13 +143,13 @@ export function GradingSystemDialog({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground/70">Grades</h3>
-              <button
+              <Button
                 type="button"
                 onClick={() => setRows(toRows(STANDARD_BANDS))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-foreground/80 hover:bg-muted/50"
+                variant="outline" size="sm"
               >
                 <Wand2 className="size-3.5" /> Use the standard A to F scale
-              </button>
+              </Button>
             </div>
             <div className="grid grid-cols-[4rem_1fr_5rem_5rem_5rem_2rem] gap-2 px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70" aria-hidden="true">
               <span>Grade</span><span>Meaning</span><span>From</span><span>To</span><span>Point</span><span />
@@ -199,13 +200,13 @@ export function GradingSystemDialog({
           )}
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} disabled={save.isPending} className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-semibold text-foreground/80 hover:bg-muted/50">
+            <Button type="button" onClick={onClose} disabled={save.isPending} variant="outline" size="sm">
               Cancel
-            </button>
-            <button type="submit" disabled={save.isPending} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            </Button>
+            <Button type="submit" disabled={save.isPending} size="sm">
               {save.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
               {editing ? "Save changes" : "Create grading scale"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
