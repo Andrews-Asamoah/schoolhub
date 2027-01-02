@@ -200,7 +200,7 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
           <div id="tracking-panel" role="tabpanel" aria-labelledby={`tracking-tab-${tab}`} className="space-y-5 print:space-y-3">
           {tab === "sheets" && <SheetsTable sheets={data.sheets} onExtend={setExtending} onReopen={setReopening} />}
           {tab === "teachers" && (
-            <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
+            <section className="mobile-cards overflow-x-auto rounded-2xl border border-border/80 bg-card">
               <Table scroll={false} className="w-full text-left text-xs">
                 <TableHeader className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground/70">
                   <TableRow><TableHead>Teacher</TableHead><TableHead className="min-w-56">Subject / teaching area</TableHead><TableHead>Sheets</TableHead><TableHead>Submitted</TableHead><TableHead>Overdue</TableHead><TableHead className="min-w-48">Pupils done</TableHead></TableRow>
@@ -211,11 +211,11 @@ export function AssessmentTrackingWorkspace({ role }: { role?: string }) {
                       <TableHead scope="row" className="text-left">
                         {row.teacherId ? <button type="button" className="hover:underline" onClick={() => { setTeacherId(row.teacherId!); setTab("sheets"); }}>{row.name}</button> : row.name}
                       </TableHead>
-                      <TableCell>{row.subjectAreas.length ? row.subjectAreas.join(", ") : <span className="text-muted-foreground">—</span>}</TableCell>
-                      <TableCell className="tabular-nums">{row.sheets}</TableCell>
-                      <TableCell className="tabular-nums">{row.submitted}</TableCell>
-                      <TableCell className={cn("tabular-nums", row.overdue > 0 && "font-semibold text-destructive")}>{row.overdue}</TableCell>
-                      <TableCell><Progress percent={row.percent} label={`${row.done}/${row.pupils}`} /></TableCell>
+                      <TableCell data-label="Subject">{row.subjectAreas.length ? row.subjectAreas.join(", ") : <span className="text-muted-foreground">—</span>}</TableCell>
+                      <TableCell data-label="Sheets" className="tabular-nums">{row.sheets}</TableCell>
+                      <TableCell data-label="Submitted" className="tabular-nums">{row.submitted}</TableCell>
+                      <TableCell data-label="Overdue" className={cn("tabular-nums", row.overdue > 0 && "font-semibold text-destructive")}>{row.overdue}</TableCell>
+                      <TableCell data-label="Pupils done"><Progress percent={row.percent} label={`${row.done}/${row.pupils}`} /></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -257,7 +257,7 @@ function Progress({ percent, label }: { percent: number; label: string }) {
 function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; onExtend: (sheet: TrackingSheet) => void; onReopen: (sheet: TrackingSheet) => void }) {
   if (sheets.length === 0) return <p className="rounded-2xl border border-dashed border-input p-8 text-center text-xs text-muted-foreground">No class sheets match these filters.</p>;
   return (
-    <section className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
+    <section className="mobile-cards overflow-x-auto rounded-2xl border border-border/80 bg-card">
       <Table scroll={false} className="w-full text-left text-xs">
         <TableHeader className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground/70">
           <TableRow><TableHead>Class</TableHead><TableHead>Subject / teaching area</TableHead><TableHead>Teacher</TableHead><TableHead className="min-w-48">Progress</TableHead><TableHead>Status</TableHead><TableHead>Deadline</TableHead><TableHead className="print:hidden"><span className="sr-only">Actions</span></TableHead></TableRow>
@@ -266,16 +266,16 @@ function SheetsTable({ sheets, onExtend, onReopen }: { sheets: TrackingSheet[]; 
           {sheets.map((sheet) => (
             <TableRow key={`${sheet.classId}|${sheet.subjectId}|${sheet.subjectStrandId ?? "subject"}`}>
               <TableHead scope="row" className="text-left">{sheet.className}</TableHead>
-              <TableCell>{sheet.subjectName}{(sheet.subjectStrandCode || sheet.subjectStrandName) && <span className="font-medium text-muted-foreground"> ({sheet.subjectStrandCode || sheet.subjectStrandName})</span>}</TableCell>
-              <TableCell>{sheet.teachers.length ? sheet.teachers.map((teacher) => teacher.name).join(", ") : <span className="text-warning">Not assigned</span>}</TableCell>
-              <TableCell>
+              <TableCell data-label="Subject">{sheet.subjectName}{(sheet.subjectStrandCode || sheet.subjectStrandName) && <span className="font-medium text-muted-foreground"> ({sheet.subjectStrandCode || sheet.subjectStrandName})</span>}</TableCell>
+              <TableCell data-label="Teacher">{sheet.teachers.length ? sheet.teachers.map((teacher) => teacher.name).join(", ") : <span className="text-warning">Not assigned</span>}</TableCell>
+              <TableCell data-label="Progress">
                 {sheet.total === 0 ? <span className="text-muted-foreground">No pupils</span> : <Progress percent={sheet.percent} label={`${sheet.done}/${sheet.total}${sheet.excused ? ` · ${sheet.excused} excused` : ""}`} />}
               </TableCell>
-              <TableCell>
+              <TableCell data-label="Status">
                 <Badge variant={STATUS_VARIANT[sheet.status]}>{STATUS_LABEL[sheet.status]}</Badge>
                 {sheet.hasPendingCorrection && <Badge variant="warning" className="ml-1">Correction pending</Badge>}
               </TableCell>
-              <TableCell className="tabular-nums text-muted-foreground">{formatDate(sheet.deadline)}</TableCell>
+              <TableCell data-label="Deadline" className="tabular-nums text-muted-foreground">{formatDate(sheet.deadline)}</TableCell>
               <TableCell className="print:hidden">
                 <div className="flex justify-end gap-1.5">
                   {sheet.status === "SUBMITTED" ? (

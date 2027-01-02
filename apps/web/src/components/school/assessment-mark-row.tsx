@@ -47,7 +47,7 @@ export const MarkRow = memo(function MarkRow({
           const number = value.trim() === "" ? null : Number(value);
           const bad = number !== null && (!Number.isFinite(number) || number < 0 || number > component.maxMarks);
           return (
-            <TableCell key={key} className="text-center">
+            <TableCell key={key} data-label={`${component.name}${component.slots > 1 ? ` ${slot + 1}` : ""} (out of ${component.maxMarks})`} className="text-center">
               <input
                 type="number"
                 inputMode="decimal"
@@ -79,20 +79,20 @@ export const MarkRow = memo(function MarkRow({
           );
         }),
       )}
-      <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.marks.length ? `${student.percentage}%` : "—"}</TableCell>
+      <TableCell data-label={hasArea ? "Area score" : "Total"} className="text-center font-semibold tabular-nums text-foreground">{student.marks.length ? `${student.percentage}%` : "—"}</TableCell>
       {hasArea && (
-        <TableCell className="text-center font-semibold tabular-nums text-foreground">{student.aggregateComplete ? `${student.aggregatePercentage}%` : "In progress"}</TableCell>
+        <TableCell data-label="Subject total" className="text-center font-semibold tabular-nums text-foreground">{student.aggregateComplete ? `${student.aggregatePercentage}%` : "In progress"}</TableCell>
       )}
-      <TableCell className="text-center">
+      <TableCell data-label="Grade" className="text-center">
         {student.grade ? (
           <span className="rounded-md bg-primary/10 px-2 py-0.5 font-bold text-primary">{student.grade}</span>
         ) : (
           <span className="text-muted-foreground/70" title={student.marks.length ? "Waiting for the remaining marks" : undefined}>{student.marks.length ? "Incomplete" : "—"}</span>
         )}
       </TableCell>
-      <TableCell className="text-muted-foreground">{student.grade ? gradeDescriptions.get(student.grade) || "—" : "—"}</TableCell>
-      <TableCell className="text-center tabular-nums text-muted-foreground">{student.position ?? "—"}</TableCell>
-      <TableCell className="text-center">
+      <TableCell data-label="Description" className="text-muted-foreground">{student.grade ? gradeDescriptions.get(student.grade) || "—" : "—"}</TableCell>
+      <TableCell data-label="Position" className="text-center tabular-nums text-muted-foreground">{student.position ?? "—"}</TableCell>
+      <TableCell data-label="Absent / excused" className="text-center">
         <input
           type="checkbox"
           aria-label={`${student.name} is absent or excused`}

@@ -311,6 +311,34 @@ export function DataTable<T extends RowData>({
         </div>
       )}
 
+      {/* Phones show rows as cards with no header row, so sorting and selection move here. */}
+      {!compact && table.getRowModel().rows.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs sm:hidden">
+          {canExport && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-primary" checked={table.getIsAllPageRowsSelected()}
+                onChange={(event) => table.toggleAllPageRowsSelected(event.target.checked)} />
+              Select page
+            </label>
+          )}
+          <label className="ml-auto flex min-w-0 items-center gap-2">
+            Sort by
+            <select className="h-9 min-w-0 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+              value={sorting[0] ? `${sorting[0].desc ? "desc" : "asc"}:${sorting[0].id}` : ""}
+              onChange={(event) => {
+                const [direction, ...id] = event.target.value.split(":");
+                setSorting(id.length ? [{ id: id.join(":"), desc: direction === "desc" }] : []);
+              }}>
+              <option value="">Default order</option>
+              {table.getVisibleLeafColumns().filter((column) => column.getCanSort()).flatMap((column) => [
+                <option key={`asc:${column.id}`} value={`asc:${column.id}`}>{String(column.columnDef.header)} (A–Z, low–high)</option>,
+                <option key={`desc:${column.id}`} value={`desc:${column.id}`}>{String(column.columnDef.header)} (Z–A, high–low)</option>,
+              ])}
+            </select>
+          </label>
+        </div>
+      )}
+
       <div className="mobile-cards">
       <Table>
         <TableHeader>
@@ -351,8 +379,8 @@ export function DataTable<T extends RowData>({
                 {row.getVisibleCells().map((cell) => {
                   const meta = cell.column.columnDef.meta as { className?: string } | undefined;
                   return (
-                    <TableCell key={cell.id} className={meta?.className}
-                      data-label={typeof cell.column.columnDef.header === "string" && cell.column.columnDef.header !== "Actions" ? cell.column.columnDef.header : undefined}>
+                    <TableCell key={cell.id} className={meta?.className} data-select={cell.column.id === "__select" || undefined}
+                      data-label={typeof cell.column.columnDef.header === "string" && !isActionColumn({ header: cell.column.columnDef.header }) ? cell.column.columnDef.header : undefined}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   );
