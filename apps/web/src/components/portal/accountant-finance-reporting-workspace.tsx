@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { ReconciliationJournalsWorkspace } from "./reconciliation-journals-workspace";
 import { useViewedPeriod } from "@/lib/viewed-period";
 import { PeriodCloseWorkspace } from "./period-close-workspace";
@@ -92,7 +93,7 @@ interface TrialBalance {
     cachedBalance: string; discrepancy: string;
   }>;
 }
-const inputClass = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring/30";
+const inputClass = `${formFieldClass} w-full`;
 const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50";
 
 export function AccountantFinanceReportingWorkspace() {

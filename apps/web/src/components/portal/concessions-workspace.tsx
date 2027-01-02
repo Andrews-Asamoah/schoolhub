@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/page-header";
+import { formFieldClass } from "@/components/forms/field-class";
 import { toast } from "@/components/ui/toaster";
 import { confirmAction } from "@/components/ui/confirm-host";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -38,7 +40,7 @@ type ConcessionsResponse = { siblingPolicies: SiblingPolicy[]; scholarships: Sch
 type StudentSearchResponse = { students: StudentOption[]; hasMore: boolean };
 
 const MAX_AWARD_STUDENTS = 100;
-const field = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring/30";
+const field = `${formFieldClass} w-full`;
 const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:opacity-50";
 const periodLabel = (award: Scholarship, years: SchoolYear[]) => {
@@ -185,11 +187,11 @@ export function ConcessionsWorkspace() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Finance & bursary</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Scholarships & sibling discounts</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Set school-wide family discount rules and award individual scholarships. Concessions are recorded against each new bill, with a clear audit trail; existing bills are never silently rewritten.</p>
-      </section>
+      <PageHeader
+        eyebrow="Finance & bursary"
+        title={"Scholarships & sibling discounts"}
+        description={"Set school-wide family discount rules and award individual scholarships. Concessions are recorded against each new bill, with a clear audit trail; existing bills are never silently rewritten."}
+      />
 
 
 

@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import {useEffect,useMemo,useState} from "react";
@@ -37,7 +38,7 @@ type Summary={
     grades:Distribution[]}[];
 };
 type Draft={status:"UNRECORDED"|Status;grade:string;indexNumber:string};
-const field="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground";
+const field=`${formFieldClass} w-full`;
 const button="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold disabled:opacity-40";
 const primary="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40";
 const label=(error:unknown)=>error instanceof Error?error.message:"Unable to complete this action.";

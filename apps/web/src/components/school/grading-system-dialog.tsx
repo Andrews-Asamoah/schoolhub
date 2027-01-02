@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { gradeScaleProblems, saveGradingSystemSchema } from "@schoolhub/shared";
@@ -16,7 +17,7 @@ interface Row {
 }
 
 const input =
-  "h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:bg-muted/50 disabled:text-muted-foreground";
+  `${formFieldClass} w-full`;
 
 let rowKey = 0;
 const toRows = (bands: SetupBand[]): Row[] =>

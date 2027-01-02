@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { FormSelect } from "@/components/forms/form-controls";
 import {
@@ -96,7 +97,7 @@ interface Analysis {
 }
 
 const field =
-  "rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground";
+  formFieldClass;
 const tooltipStyle = {
   backgroundColor: "var(--popover)",
   border: "1px solid var(--border)",

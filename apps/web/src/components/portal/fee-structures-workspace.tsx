@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/page-header";
+import { formFieldClass } from "@/components/forms/field-class";
 import { DialogOverlay } from "@/components/ui/dialog-overlay";
 import { toast } from "@/components/ui/toaster";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -84,7 +86,7 @@ const freshDraft = (): StructureDraft => ({
   targetClassIds: [],
   items: [blankItem()],
 });
-const fieldClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+const fieldClass = `${formFieldClass} w-full`;
 const primaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -293,17 +295,12 @@ export function FeeStructuresWorkspace() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-6">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Finance & bursary</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Fee structures</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Build reusable fee templates from standard fee items and assign them to classes. Once a structure has generated student bills, it becomes read-only; duplicate it to reuse the details with different amounts.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canWrite && <button type="button" className={secondaryButton} onClick={() => {  setRegistryOpen(true); }}><Tags className="size-4" /> Fee item categories</button>}
-          {canWrite && <button type="button" className={primaryButton} onClick={beginCreate}><Plus className="size-4" /> Create structure</button>}
-        </div>
-      </section>
+      <PageHeader
+        eyebrow="Finance & bursary"
+        title={"Fee structures"}
+        description={"Build reusable fee templates from standard fee items and assign them to classes. Once a structure has generated student bills, it becomes read-only; duplicate it to reuse the details with different amounts."}
+        actions={<>{canWrite && <button type="button" className={secondaryButton} onClick={() => {  setRegistryOpen(true); }}><Tags className="size-4" /> Fee item categories</button>}{canWrite && <button type="button" className={primaryButton} onClick={beginCreate}><Plus className="size-4" /> Create structure</button>}</>}
+      />
 
       {!canWrite && <FinanceReadOnlyNotice />}
 

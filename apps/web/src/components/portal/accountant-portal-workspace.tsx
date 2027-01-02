@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { useViewedPeriod } from "@/lib/viewed-period";
@@ -258,7 +259,7 @@ const studentName = (student?: StudentSummary | null) => {
 };
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+  `${formFieldClass} w-full`;
 const buttonPrimary =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const buttonSecondary =

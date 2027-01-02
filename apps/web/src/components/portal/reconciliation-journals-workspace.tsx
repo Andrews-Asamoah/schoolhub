@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { FormSelect } from "@/components/forms/form-controls";
 import { toast } from "@/components/ui/toaster";
 import { useFinanceApproval } from "@/lib/finance-approval";
@@ -5,7 +6,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useSchoolRole } from "@/components/school/school-role-switcher";
-const field="rounded-lg border border-input bg-background p-2 text-sm";
+const field=formFieldClass;
 export function ReconciliationJournalsWorkspace(){
  const {activeRole}=useSchoolRole(),client=useQueryClient();
  const approval=useFinanceApproval('MANUAL_JOURNAL');

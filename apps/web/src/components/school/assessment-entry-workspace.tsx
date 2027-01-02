@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { localPreferences } from "@/lib/browser-storage";
 import { toast } from "@/components/ui/toaster";
@@ -48,7 +49,7 @@ const isDraftCell = (value: unknown): value is DraftCell => {
   return !!row && typeof row.value === "string" && (row.expectedMarks === null || typeof row.expectedMarks === "number");
 };
 const field =
-  "h-9 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground/80 outline-none focus:border-primary/50";
+  formFieldClass;
 
 /**
  * Marks entry. Teachers pick one of their own class and subject pairs;

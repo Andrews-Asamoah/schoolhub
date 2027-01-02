@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { toast } from "@/components/ui/toaster";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,7 @@ interface SettingsResponse { taxSchedules: TaxSchedule[]; schemes: Scheme[] }
 interface Template { taxSchedule: { name: string; effectiveFrom: string; nonResidentRate: string; sourceNote: string; bands: Array<{ width: string | null; rate: string }> } }
 type Kind = "tax" | "scheme";
 
-const fieldClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+const fieldClass = `${formFieldClass} w-full`;
 const primaryButton = "inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton = "inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
 const day = (value: string | null) => (value ? value.slice(0, 10) : "open-ended");

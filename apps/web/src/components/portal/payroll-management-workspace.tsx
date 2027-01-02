@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/page-header";
+import { formFieldClass } from "@/components/forms/field-class";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
 import type { ExportTable } from "@/lib/table-export";
@@ -85,7 +87,7 @@ interface TransitionTarget {
 }
 const monthName = (month: number, year: number) => new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
 const statusTone = (status: string) => status === "PAID" ? "bg-success/10 text-success" : status === "APPROVED" ? "bg-primary/10 text-primary" : status === "CANCELLED" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-foreground";
-const fieldClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+const fieldClass = `${formFieldClass} w-full`;
 const primaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
 function personName(payslip: Payslip) {
@@ -295,10 +297,12 @@ export function PayrollManagementWorkspace() {
       .payroll-slips-full-print { display: block !important; }
       @page { size: A4 landscape; margin: 8mm; }
     }`}</style>
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-6">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Finance & bursary</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Payroll</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Generate payroll drafts from employee salary records, review statutory deductions, approve runs and record confirmed disbursements.</p></div>
-      <div className="flex flex-wrap gap-2">{canExportPayroll && <><TableExportMenu build={buildPayrollRegisterExport} note="Confidential payroll data. Export access is restricted." /><ServerExportButton endpoint="/finance/exports/payroll.xlsx" label="All-run Excel" className={secondaryButton} /></>}<button type="button" className={secondaryButton} onClick={() => setShowSettings(true)}><Settings2 className="size-4" /> Payroll settings</button>{canWrite && <button type="button" className={primaryButton} onClick={() => {  setShowGenerate(true); }}><PlayCircle className="size-4" /> Generate payroll draft</button>}</div>
-    </section>
+    <PageHeader
+        eyebrow="Finance & bursary"
+        title={"Payroll"}
+        description={"Generate payroll drafts from employee salary records, review statutory deductions, approve runs and record confirmed disbursements."}
+        actions={<>{canExportPayroll && <><TableExportMenu build={buildPayrollRegisterExport} note="Confidential payroll data. Export access is restricted." /><ServerExportButton endpoint="/finance/exports/payroll.xlsx" label="All-run Excel" className={secondaryButton} /></>}<button type="button" className={secondaryButton} onClick={() => setShowSettings(true)}><Settings2 className="size-4" /> Payroll settings</button>{canWrite && <button type="button" className={primaryButton} onClick={() => {  setShowGenerate(true); }}><PlayCircle className="size-4" /> Generate payroll draft</button>}</>}
+      />
     {approval.error && <ErrorState message={`Payroll approval settings could not be loaded. ${approval.error.message}`} />}
     {approvalSetting && <p role="note" className="rounded-xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
       {approvalSetting.required

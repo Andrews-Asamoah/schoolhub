@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +28,7 @@ interface Row {
 }
 
 const box =
-  "h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs text-foreground outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 disabled:bg-muted/50 disabled:text-muted-foreground";
+  `${formFieldClass} w-full`;
 const label = "grid gap-1 text-xs font-medium text-muted-foreground";
 const heading = "text-xs font-semibold uppercase tracking-wide text-muted-foreground/70";
 

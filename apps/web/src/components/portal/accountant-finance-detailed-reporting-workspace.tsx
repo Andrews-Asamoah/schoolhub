@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { formatPersonName } from "@schoolhub/shared";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DataTable, TableExportMenu, type DataTableColumn } from "@/components/ui/data-table";
@@ -234,7 +235,7 @@ function paymentClassAllocations(payment: FinancePayment, billsById: Map<string,
 }
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring/30";
+  `${formFieldClass} w-full`;
 
 const secondaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted";

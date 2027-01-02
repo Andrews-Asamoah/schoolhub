@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { FormSelect } from "@/components/forms/form-controls";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -13,7 +14,7 @@ type Plan={fromYearId:string;fromTermId:string;toYearId:string;toTermId:string;p
 type Options={years:{id:string;name:string;isCurrent:boolean;terms:{id:string;name:string}[]}[];classes:{id:string;name:string;level:string;academicYearId:string|null}[]};
 type Cohort={studentId:string;classId:string;student:{admissionNumber:string|null;profile:{firstName:string;otherNames?:string|null;lastName:string}};class:{name:string;isGraduatingClass:boolean;nextPromotionClassId:string|null}};
 type Batch={id:string;status:string;createdById:string;approvedById:string|null;approvalNote:string|null;plan:Plan;reviewSnapshot:{cohort:{studentId:string;name:string;className:string}[];reports:{id:string;studentId:string}[]};rollbackReason:string|null;appliedAt:string|null};
-const input='rounded-lg border border-input bg-background px-3 py-2 text-sm';
+const input=formFieldClass;
 export function AcademicRolloverWorkspace(){const {activeRole}=useSchoolRole();return ['owner','admin','headteacher'].includes(activeRole??'')?<RolloverManager/>:null;}
 function RolloverManager(){
  const {activeRole}=useSchoolRole(),client=useQueryClient();

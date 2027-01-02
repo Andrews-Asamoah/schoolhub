@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMemo, useState, type FormEvent } from "react";
@@ -63,7 +64,7 @@ interface AccountantRecordPaymentDialogProps {
 }
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+  `${formFieldClass} w-full`;
 const primaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton =

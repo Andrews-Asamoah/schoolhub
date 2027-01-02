@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -27,7 +28,7 @@ import { nextTabIndex } from "@/lib/tabs";
 import { SchoolDocumentHeader, type SchoolDocumentIdentity } from "@/components/portal/school-document-header";
 
 const ALL = "__all__";
-const field = "h-9 min-w-40 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground/80 outline-none focus:border-primary/50";
+const field = `${formFieldClass} min-w-40`;
 const label = "grid gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground/70";
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) });
 const APPROVER_ROLES = ["owner", "admin", "headteacher"];

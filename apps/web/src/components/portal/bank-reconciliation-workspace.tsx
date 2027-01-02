@@ -1,3 +1,4 @@
+import { formFieldClass } from "@/components/forms/field-class";
 import { FormSelect } from "@/components/forms/form-controls";
 import { toast } from "@/components/ui/toaster";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -8,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiDownload } from "@/lib/api";
 import { useSchoolRole } from "@/components/school/school-role-switcher";
 type Reconciliation = { version: number; supersedesId: string | null; id: string; accountId: string; periodEnd: string; status: string; contentHash: string | null; snapshot: {bookBalance:string;statementBalance:string;difference:string;outstandingItems:{transactionId:string;outstanding:string}[]}|null; statement: { lines: { id: string; date: string; amount: string; description: string; matches: { id: string; amount: string }[] }[] } };
-const field = "rounded-lg border border-input bg-background p-2 text-sm";
+const field = formFieldClass;
 export function BankReconciliationWorkspace() {
   const client = useQueryClient();
   const { activeRole } = useSchoolRole();

@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/page-header";
+import { formFieldClass } from "@/components/forms/field-class";
 import { toast } from "@/components/ui/toaster";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -80,7 +82,7 @@ const initialDraft = (): ScheduleDraft => ({
   dueDate: today(),
   sendDate: today(),
 });
-const fieldClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30";
+const fieldClass = `${formFieldClass} w-full`;
 const primaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -191,10 +193,12 @@ export function FeeReminderWorkspace() {
   }
 
   return <div className="mx-auto w-full min-w-0 max-w-screen-2xl space-y-6">
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between sm:p-6">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Finance & bursary</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Fee reminders</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Prepare targeted fee reminders, preview eligible families and send controlled in-app notices from verified outstanding balances.</p></div>
-      {canWrite && <button type="button" className={primaryButton} onClick={() => {  setDraft(initialDraft()); setCreateOpen(true); }}><Plus className="size-4" /> New schedule</button>}
-    </section>
+    <PageHeader
+        eyebrow="Finance & bursary"
+        title={"Fee reminders"}
+        description={"Prepare targeted fee reminders, preview eligible families and send controlled in-app notices from verified outstanding balances."}
+        actions={<>{canWrite && <button type="button" className={primaryButton} onClick={() => {  setDraft(initialDraft()); setCreateOpen(true); }}><Plus className="size-4" /> New schedule</button>}</>}
+      />
     {!canWrite && <FinanceReadOnlyNotice />}
 
     <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="text-sm font-semibold text-foreground">Delivery is in-app only</p><p className="mt-1 text-sm leading-5 text-muted-foreground">SMS and email reminders are not connected in this SchuleHub implementation. Preview and confirm before sending; reminders are sent only to linked guardian portal accounts, and recipients without a login are reported as skipped.</p></div></div></div>
