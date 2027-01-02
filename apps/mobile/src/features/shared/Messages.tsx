@@ -42,7 +42,13 @@ export default function MessagesScreen() {
         <Button
           label="Compose"
           block={false}
-          icon={<SquarePen size={17} color="#FFFFFF" accessible={false} />}
+          icon={
+            <SquarePen
+              size={17}
+              color={colors.primaryForeground}
+              accessible={false}
+            />
+          }
           onPress={() => openPortalTool("/messages-new")}
         />
       }

@@ -352,7 +352,11 @@ export default function ComposeMessageScreen() {
                         ]}
                       >
                         {selected ? (
-                          <Check size={15} color="#FFFFFF" strokeWidth={3} />
+                          <Check
+                            size={15}
+                            color={colors.primaryForeground}
+                            strokeWidth={3}
+                          />
                         ) : null}
                       </View>
                     </Pressable>
@@ -423,7 +427,7 @@ export default function ComposeMessageScreen() {
                 onPress={() => void form.handleSubmit()}
                 loading={isSubmitting || mutation.isPending}
                 disabled={!selectedRecipients.length}
-                icon={<Send size={17} color="#FFFFFF" />}
+                icon={<Send size={17} color={colors.primaryForeground} />}
               />
             )}
           </form.Subscribe>

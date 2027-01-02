@@ -210,7 +210,13 @@ export default function MessageDetail() {
                 <Button
                   label="Send"
                   block={false}
-                  icon={<Send size={16} color="#FFFFFF" accessible={false} />}
+                  icon={
+                    <Send
+                      size={16}
+                      color={colors.primaryForeground}
+                      accessible={false}
+                    />
+                  }
                   disabled={!reply.trim()}
                   loading={send.isPending}
                   onPress={() => void submit()}
