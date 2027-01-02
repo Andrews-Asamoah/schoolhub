@@ -2,11 +2,19 @@ import { formatDue } from "@/lib/dates";
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { openPortalTool } from "@/lib/portal-tools";
 import { router, type Href } from "expo-router";
-import { ClipboardList, Clock3, Megaphone } from "lucide-react-native";
+import {
+  CalendarDays,
+  ClipboardList,
+  Clock3,
+  FileText,
+  Megaphone,
+  MessageSquare,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { ProgressRing } from "@/components/Charts";
 import { HeroCard } from "@/components/HeroCard";
+import { QuickActions } from "@/components/QuickActions";
 import { ListRow } from "@/components/ListRow";
 import { SectionHeader, StatusPill } from "@/components/ModulePrimitives";
 import { Screen } from "@/components/Screen";
@@ -110,6 +118,35 @@ export default function StudentHomeScreen() {
             message="Ask your school to link a student record to your account."
           />
         )}
+
+        <QuickActions
+          actions={[
+            {
+              label: "Timetable",
+              hue: "violet",
+              icon: <CalendarDays size={22} color={colors.primary} />,
+              onPress: go("/(student)/my-timetable"),
+            },
+            {
+              label: "Learning",
+              hue: "sky",
+              icon: <ClipboardList size={22} color={colors.primary} />,
+              onPress: go("/(student)/my-learning"),
+            },
+            {
+              label: "Reports",
+              hue: "emerald",
+              icon: <FileText size={22} color={colors.primary} />,
+              onPress: go("/(student)/student-reports"),
+            },
+            {
+              label: "Messages",
+              hue: "amber",
+              icon: <MessageSquare size={22} color={colors.primary} />,
+              onPress: go("/(student)/student-messages"),
+            },
+          ]}
+        />
 
         <TodaySchedule
           entries={timetable.data?.entries}

@@ -8,6 +8,8 @@ import {
 import {
   CalendarDays,
   ClipboardCheck,
+  PenLine,
+  Table2,
   ListChecks,
   UsersRound,
 } from "lucide-react-native";
@@ -39,6 +41,7 @@ import { StatusPill } from "@/components/ModulePrimitives";
 import { formatDateTime } from "@/features/shared/format";
 import { radius, spacing, useTheme } from "@/theme/theme";
 import { HeroCard } from "@/components/HeroCard";
+import { QuickActions } from "@/components/QuickActions";
 export { default as TeacherTimetable } from "./TimetableBrowser";
 const go = (path: string, params?: Record<string, string>) =>
   router.push({ pathname: path, params } as Href);
@@ -54,6 +57,7 @@ export function TeacherHome() {
   );
   const { colors } = useTheme();
   const classes = teaching.data?.classes ?? [];
+  const homeroom = classes.find((c) => c.isClassTeacher);
   const openAssignments = assignments.data?.assignments ?? [];
   const toGrade = openAssignments.reduce(
     (total, assignment) =>
@@ -122,6 +126,42 @@ export function TeacherHome() {
           ]}
         />
       </QueryState>
+      <QuickActions
+        actions={[
+          {
+            label: "Register",
+            hue: "emerald",
+            icon: <ClipboardCheck size={22} color={colors.primary} />,
+            onPress: () =>
+              homeroom
+                ? go("/(teacher)/teacher-register", { classId: homeroom.id })
+                : go("/(teacher)/(tabs)/teacher-classes"),
+          },
+          {
+            label: "Marks",
+            hue: "sky",
+            icon: <PenLine size={22} color={colors.primary} />,
+            onPress: () => go("/(teacher)/(tabs)/teacher-assess"),
+          },
+          {
+            label: "Homework",
+            hue: "amber",
+            icon: <ListChecks size={22} color={colors.primary} />,
+            onPress: () => go("/(teacher)/(tabs)/teacher-assignments"),
+          },
+          {
+            label: "Timetable",
+            hue: "violet",
+            icon: <Table2 size={22} color={colors.primary} />,
+            onPress: () => go("/(teacher)/teacher-timetable"),
+          },
+        ]}
+      />
+      {teaching.data?.classes
+        .filter((c) => c.isClassTeacher)
+        .map((c) => (
+          <ClassGaps key={c.id} id={c.id} name={c.name} />
+        ))}
       <Panel title="Today's timetable">
         <QueryState query={timetable} empty={!lessons.length}>
           {upcoming.length ? null : <Copy>No more lessons today.</Copy>}
@@ -147,11 +187,6 @@ export function TeacherHome() {
           href={"/(teacher)/teacher-timetable" as Href}
         />
       </Panel>
-      {teaching.data?.classes
-        .filter((c) => c.isClassTeacher)
-        .map((c) => (
-          <ClassGaps key={c.id} id={c.id} name={c.name} />
-        ))}
       <Panel title="Assignment activity">
         <QueryState query={assignments} empty={!openAssignments.length}>
           <View
@@ -196,6 +231,17 @@ function ClassGaps({ id, name }: { id: string; name: string }) {
             ? "Today’s register is not finished."
             : "Today’s register is up to date."}
         </Copy>
+        {gaps.data?.days.some((d) => d.date === todayIso()) ? (
+          <Button
+            label="Take today’s register"
+            onPress={() =>
+              go("/(teacher)/teacher-register", {
+                classId: id,
+                date: todayIso(),
+              })
+            }
+          />
+        ) : null}
         <Copy>
           {gaps.data?.missingMarks ?? 0} missing marks across{" "}
           {gaps.data?.incompleteDays ?? 0} days

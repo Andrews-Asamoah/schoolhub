@@ -1,9 +1,16 @@
 import { usePullRefresh } from "@/lib/use-pull-refresh";
 import { openPortalTool } from "@/lib/portal-tools";
 import { router, type Href } from "expo-router";
-import { CircleDollarSign, Megaphone } from "lucide-react-native";
+import {
+  CalendarCheck,
+  CircleDollarSign,
+  FileText,
+  Megaphone,
+  MessageSquare,
+} from "lucide-react-native";
 import { View } from "react-native";
 import { HeroCard } from "@/components/HeroCard";
+import { QuickActions } from "@/components/QuickActions";
 import { ListRow } from "@/components/ListRow";
 import { SectionHeader } from "@/components/ModulePrimitives";
 import { Screen } from "@/components/Screen";
@@ -119,6 +126,35 @@ export default function GuardianHomeScreen() {
                   value: timetable.data
                     ? String(entriesForToday(timetable.data.entries).length)
                     : "—",
+                },
+              ]}
+            />
+
+            <QuickActions
+              actions={[
+                {
+                  label: "Fees",
+                  hue: "emerald",
+                  icon: <CircleDollarSign size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/account-fees"),
+                },
+                {
+                  label: "Attendance",
+                  hue: "sky",
+                  icon: <CalendarCheck size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/attendance-history"),
+                },
+                {
+                  label: "Reports",
+                  hue: "violet",
+                  icon: <FileText size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/reports"),
+                },
+                {
+                  label: "Messages",
+                  hue: "amber",
+                  icon: <MessageSquare size={22} color={colors.primary} />,
+                  onPress: go("/(guardian)/guardian-messages"),
                 },
               ]}
             />
