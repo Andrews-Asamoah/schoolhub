@@ -9,6 +9,7 @@ import {
   ArrowRight, BookOpen, Building2, CalendarDays, CircleAlert, GraduationCap,
   Lock, UsersRound, WalletCards, UserRoundPlus, type LucideIcon,
 } from "lucide-react";
+import { QuickActions } from "@/components/school/dashboard/quick-actions";
 import { DashboardAttendance } from "@/components/school/dashboard/dashboard-attendance";
 import { RecentActivityCard, SchoolYearCard } from "@/components/school/dashboard/dashboard-activity";
 import type { DashboardAnalytics } from "@/components/school/dashboard/dashboard-data";
@@ -151,7 +152,15 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
 
   if (!activeRole) return <p role="status">Loading your role…</p>;
   if (activeRole === "guardian") return <main className="px-4 py-7 sm:px-6"><AttendanceWarnings /><Suspense fallback={<p role="status">Loading family hub…</p>}><GuardianPortalWorkspace showSectionNav={false} /></Suspense></main>;
-  if (activeRole === "teacher") return <main className="px-4 py-7 sm:px-6"><AttendanceWarnings /><PortalWorkQueue /></main>;
+  if (activeRole === "teacher") return (
+    <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6">
+      <p className="text-xs font-medium text-muted-foreground">{today}</p>
+      <h1 className="mb-4 mt-1 text-2xl font-bold tracking-tight text-foreground">Good day, {greetingName}</h1>
+      <QuickActions role="teacher" />
+      <PortalWorkQueue />
+      <AttendanceWarnings />
+    </main>
+  );
   if (activeRole === "student") return <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 lg:px-9 lg:py-9"><StudentOverview /></main>;
 
   return (
@@ -162,6 +171,7 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
         <p className="mt-1.5 text-sm text-muted-foreground">A live overview of your school&apos;s records and activity.</p>
       </div>
 
+      <QuickActions role={activeRole} />
       {isManagementRole && <PortalWorkQueue />}
       {activeRole === "accountant" && <div className="mb-6"><AccountantActionCentre /></div>}
       {isManagementRole && activeRole !== "headteacher" && (completedSteps < setupItems.length || setupHasError) && <section className="mb-6 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
@@ -173,7 +183,7 @@ export function DashboardContent({ today, greetingName }: DashboardContentProps)
         <div className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">{setupItems.map(({ title, detail, complete, icon: Icon, page }) => <Link key={page} to="/$page" params={{ page }} className="group flex min-h-24 items-start gap-3 bg-card p-4 transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${complete ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>{complete ? <ArrowRight className="size-4" /> : <Icon className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-foreground">{title}</span><span className="mt-1 block text-xs leading-4 text-muted-foreground">{complete ? "Complete" : detail}</span></span></Link>)}</div>
       </section>}
 
-      {!isManagementRole && <section className="mb-5 rounded-2xl border border-border bg-card p-5"><p className="text-xs font-semibold uppercase tracking-wide text-primary">{schoolRoleLabel(activeRole)}</p><p className="mt-1 text-sm text-muted-foreground">Quick links for your workspace</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{roleLinks.map((item) => <Link key={item.id} to="/$page" params={{ page: item.id }} className="flex items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-muted/50"><span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><item.icon className="size-4" /></span><span><span className="block text-sm font-semibold text-foreground">{item.label}</span><span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span></span></Link>)}</div></section>}
+      {!isManagementRole && activeRole !== "accountant" && <section className="mb-5 rounded-2xl border border-border bg-card p-5"><p className="text-xs font-semibold uppercase tracking-wide text-primary">{schoolRoleLabel(activeRole)}</p><p className="mt-1 text-sm text-muted-foreground">Quick links for your workspace</p><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{roleLinks.map((item) => <Link key={item.id} to="/$page" params={{ page: item.id }} className="flex items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-muted/50"><span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><item.icon className="size-4" /></span><span><span className="block text-sm font-semibold text-foreground">{item.label}</span><span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span></span></Link>)}</div></section>}
 
       <Metrics data={data} isLoading={analyticsQuery.isPending} isError={analyticsQuery.isError} />
       {isManagementRole && <DashboardAttendance />}
